@@ -20,7 +20,7 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
 - **Pinwand:** Videos, Bilder und Ordner frei anordnen – beliebig groß (höchstens Bildschirmgröße), gedreht und überlappend, mit Schatten, auf einer Hintergrundfarbe oder einem Hintergrundbild.
   - Rahmenstile: Schmal, Klassisch, Polaroid, Abgerundet, mit Klebeband, mit Pinnnadel – in frei wählbaren Farben.
   - Editor mit Live-Vorschau auf dem Desktop: verschieben, skalieren, drehen, Ebenen, Rückgängig/Wiederholen, Drag & Drop aus dem Explorer.
-  - Ein Ordner-Element zeigt seine Videos und Bilder nacheinander.
+  - Ein Ordner-Element zeigt seine Videos und Bilder nacheinander, nach Name oder zufällig. Mehrere Elemente mit demselben Ordner zeigen verschiedene Dateien.
   - Gezeichnet wird mit Direct3D/Direct2D in einem einzigen Fenster, Videos werden in Hardware dekodiert (Media Engine). Höchstens 30 Bilder pro Sekunde, ohne bewegte Inhalte kein Neuzeichnen.
 
 ## Bedienung

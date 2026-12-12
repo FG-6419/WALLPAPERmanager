@@ -23,6 +23,23 @@ public sealed class PinboardLayout
 
 public enum PinFit { Fill, Fit }
 
+/// <summary>Merkt sich für 30 s, ob ein Pfad ein Ordner ist (langsame oder nicht erreichbare Laufwerke).</summary>
+internal static class PathCache
+{
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (bool IsFolder, DateTime Until)> Folders =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsFolder(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        var now = DateTime.UtcNow;
+        if (Folders.TryGetValue(path, out var e) && e.Until > now) return e.IsFolder;
+        bool f = Directory.Exists(path);
+        Folders[path] = (f, now.AddSeconds(30));
+        return f;
+    }
+}
+
 public enum PinFrameStyle { None, Thin, Classic, Polaroid, Rounded, Tape, Pin }
 
 public static class PinColors
@@ -140,11 +157,15 @@ public sealed class PinItem
     public bool Shadow { get; set; } = true;
     public bool Sound { get; set; }
     public PinFit Fit { get; set; } = PinFit.Fill;
+    /// <summary>Ordner: zufällige Reihenfolge statt nach Name.</summary>
     public bool Shuffle { get; set; }
+    /// <summary>Ordner: Elemente mit demselben Ordner zeigen verschiedene Dateien (gemeinsame Liste).</summary>
+    public bool FolderDistinct { get; set; } = true;
     /// <summary>Anzeigedauer von Bildern in einem Ordner (Sekunden).</summary>
     public int ImageSeconds { get; set; } = 10;
 
-    [JsonIgnore] public bool IsFolder => Directory.Exists(Source);
+    /// <summary>Ordner? (zwischengespeichert, damit Zeichnen/Ziehen nicht ständig das Laufwerk fragt)</summary>
+    [JsonIgnore] public bool IsFolder => PathCache.IsFolder(Source);
     [JsonIgnore] public bool IsImage => !IsFolder && Playlist.IsImage(Source);
 
     public PinItem Clone()
@@ -156,5 +177,8 @@ public sealed class PinItem
     /// <summary>Gleicher Inhalt (Datei/Ordner und Wiedergabe) – dann muss der Renderer nichts neu laden.</summary>
     public bool SameContent(PinItem o) =>
         string.Equals(Source, o.Source, StringComparison.OrdinalIgnoreCase) && Shuffle == o.Shuffle
-        && ImageSeconds == o.ImageSeconds;
+        && FolderDistinct == o.FolderDistinct && ImageSeconds == o.ImageSeconds;
+
+    /// <summary>Schlüssel der gemeinsamen Ordner-Liste (gleicher Ordner + gleiche Reihenfolge).</summary>
+    [JsonIgnore] public string FolderKey => Source.TrimEnd('\\', '/').ToLowerInvariant() + (Shuffle ? "|zufall" : "|name");
 }

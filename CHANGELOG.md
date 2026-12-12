@@ -2,6 +2,15 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.006 · 2026-12-12 12:56
+
+- Pinwand: Mehrere Elemente mit demselben Ordner zeigten immer dieselben Videos, weil jedes Element den Ordner für sich ab der ersten Datei abspielte. Jetzt teilen sie sich eine Liste: Jedes Element nimmt die nächste Datei, die gerade in keinem anderen läuft – wie bei den Kacheln.
+- Pinwand-Editor: Für Ordner-Elemente „Reihenfolge“ (nach Name oder zufällig) und „Verschiedene Dateien zeigen“ (an = siehe oben, aus = jedes Element für sich). Beides gilt für alle Elemente mit demselben Ordner.
+- Pinwand-Editor: Die Vorschau zeigt bei Ordnern mit verschiedenen Dateien auch verschiedene Vorschaubilder, so wie die Pinwand beim Start verteilt.
+- Pinwand-Editor: Ob eine Quelle ein Ordner ist, wird kurz zwischengespeichert – langsame oder nicht erreichbare Laufwerke bremsen das Zeichnen nicht mehr aus.
+- Einstellungen: Ist die Pinwand gewählt, sind die Optionen unter „Darstellung“ und die Ordner-Reihenfolge unter „Allgemein“ ausgegraut, mit Hinweis, dass sie nur für „Video oder Ordner“ gelten.
+- Bestehende Pinwände zeigen automatisch verschiedene Dateien.
+
 ## 1.0.005 · 2026-12-12 12:35
 
 - Neues Einstellungsfenster (Tray-Menü → „Einstellungen…“ oder Start mit `--settings`) statt des Untermenüs „Optionen“. Navigation links wie in den Windows-Einstellungen, zu jeder Option eine kurze Erklärung.

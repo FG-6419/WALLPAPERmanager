@@ -337,7 +337,8 @@ internal sealed class PinboardCanvas : Control
     private CachedItem GetCached(PinItem item, float w, float h, float scale)
     {
         int pw = Math.Max(1, (int)Math.Round(w * scale)), ph = Math.Max(1, (int)Math.Round(h * scale));
-        string key = $"{item.Source}|{item.FrameStyle}|{item.FrameColor}|{item.AccentColor}|{item.Fit}|{item.Shadow}|{pw}x{ph}";
+        string thumbSource = ThumbnailSource(item);
+        string key = $"{thumbSource}|{item.FrameStyle}|{item.FrameColor}|{item.AccentColor}|{item.Fit}|{item.Shadow}|{pw}x{ph}";
         if (_cache.TryGetValue(item.Id, out var c) && c.Key == key) return c;
         c?.Bitmap.Dispose();
 
@@ -350,7 +351,7 @@ internal sealed class PinboardCanvas : Control
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.TranslateTransform(bmp.Width / 2f, bmp.Height / 2f);
             g.ScaleTransform(pw / w, ph / h);
-            DrawItemBody(g, item, w, h);
+            DrawItemBody(g, item, w, h, thumbSource);
         }
         c = new CachedItem(key, bmp, m / scale);
         _cache[item.Id] = c;
@@ -403,7 +404,25 @@ internal sealed class PinboardCanvas : Control
     }
 
     /// <summary>Zeichnet ein Element ungedreht mit Mittelpunkt im Ursprung (Rahmen, Inhalt, Verzierungen).</summary>
-    private static void DrawItemBody(Graphics g, PinItem item, float w, float h)
+    /// <summary>
+    /// Welche Datei die Vorschau zeigt. Ordner mit "verschiedene Dateien": das n-te Element dieses Ordners
+    /// zeigt die n-te Datei – so wie die Pinwand auf dem Desktop beim Start verteilt.
+    /// </summary>
+    private string ThumbnailSource(PinItem item)
+    {
+        if (!item.IsFolder || !item.FolderDistinct) return item.Source;
+        var files = ShellThumbnail.FolderFiles(item.Source);
+        if (files.Length == 0) return item.Source;
+        int k = 0;
+        foreach (var other in _layout.Items)
+        {
+            if (other == item) break;
+            if (other.IsFolder && other.FolderDistinct && other.FolderKey == item.FolderKey) k++;
+        }
+        return files[k % files.Length];
+    }
+
+    private static void DrawItemBody(Graphics g, PinItem item, float w, float h, string thumbSource)
     {
         var st = g.Save();
         var outer = new RectangleF(-w / 2, -h / 2, w, h);
@@ -437,7 +456,7 @@ internal sealed class PinboardCanvas : Control
         Region? oldClip = null;
         if (inner > 0) { oldClip = g.Clip; clip = RoundedRect(content, inner); g.SetClip(clip, CombineMode.Intersect); }
 
-        var thumb = ShellThumbnail.Get(item.Source);
+        var thumb = ShellThumbnail.Get(thumbSource);
         if (thumb != null)
         {
             if (item.Fit == PinFit.Fill) DrawCover(g, thumb, content);

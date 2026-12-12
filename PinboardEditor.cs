@@ -36,7 +36,8 @@ internal sealed class PinboardEditor : Form
     private readonly CheckBox _chkShadow = new() { Text = "Schatten", AutoSize = true };
     private readonly Button _btnApplyAll = new() { Text = "Rahmen für alle übernehmen", Width = 196, Height = 28, Margin = new Padding(3, 8, 3, 3) };
     private readonly CheckBox _chkSound = new() { Text = "Ton (wenn Ton an)", AutoSize = true };
-    private readonly CheckBox _chkShuffle = new() { Text = "Ordner zufällig", AutoSize = true };
+    private readonly ComboBox _cmbOrder = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 196 };
+    private readonly CheckBox _chkDistinct = new() { Text = "Verschiedene Dateien zeigen", AutoSize = true, Margin = new Padding(3, 6, 3, 2) };
     private readonly ComboBox _cmbFit = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 196 };
     private readonly NumericUpDown _numRotation = new() { Minimum = -180, Maximum = 180, DecimalPlaces = 1, Increment = 1, Width = 80 };
     private readonly NumericUpDown _numSeconds = new() { Minimum = 1, Maximum = 3600, Width = 80 };
@@ -175,7 +176,14 @@ internal sealed class PinboardEditor : Form
         flow.Controls.Add(_numRotation);
 
         flow.Controls.Add(Caption("Ordner"));
-        flow.Controls.Add(_chkShuffle);
+        flow.Controls.Add(new Label { Text = "Reihenfolge", AutoSize = true, Margin = new Padding(3, 2, 3, 2) });
+        _cmbOrder.Items.AddRange(new object[] { "Nach Name (Ordnerreihenfolge)", "Zufällig" });
+        flow.Controls.Add(_cmbOrder);
+        flow.Controls.Add(_chkDistinct);
+        _tip.SetToolTip(_chkDistinct,
+            "Mehrere Elemente mit demselben Ordner zeigen verschiedene Videos/Bilder:\n" +
+            "jedes nimmt die nächste Datei, die gerade in keinem anderen läuft.\n" +
+            "Aus: jedes Element läuft den Ordner für sich ab (zeigt dann oft dasselbe).");
         flow.Controls.Add(new Label { Text = "Bilder anzeigen (Sekunden):", AutoSize = true, Margin = new Padding(3, 6, 3, 0) });
         flow.Controls.Add(_numSeconds);
 
@@ -201,7 +209,10 @@ internal sealed class PinboardEditor : Form
         _chkShadow.CheckedChanged += (_, _) => EditStyle(i => i.Shadow = _chkShadow.Checked);
         _btnApplyAll.Click += (_, _) => ApplyFrameToAll();
         _chkSound.CheckedChanged += (_, _) => Edit(i => i.Sound = _chkSound.Checked);
-        _chkShuffle.CheckedChanged += (_, _) => Edit(i => i.Shuffle = _chkShuffle.Checked);
+        // Reihenfolge und "verschiedene Dateien" gelten für alle Elemente mit demselben Ordner,
+        // sonst könnten sie sich keine gemeinsame Liste teilen.
+        _cmbOrder.SelectedIndexChanged += (_, _) => EditFolderGroup(i => i.Shuffle = _cmbOrder.SelectedIndex == 1);
+        _chkDistinct.CheckedChanged += (_, _) => EditFolderGroup(i => i.FolderDistinct = _chkDistinct.Checked);
         _cmbFit.SelectedIndexChanged += (_, _) => Edit(i => i.Fit = _cmbFit.SelectedIndex == 1 ? PinFit.Fit : PinFit.Fill);
         _numRotation.ValueChanged += (_, _) => Edit(i => i.Rotation = (double)_numRotation.Value);
         _numSeconds.ValueChanged += (_, _) => Edit(i => i.ImageSeconds = (int)_numSeconds.Value);
@@ -285,6 +296,17 @@ internal sealed class PinboardEditor : Form
         _canvas.NotifyChanged();
     }
 
+    /// <summary>Ordner-Einstellung für alle Elemente mit demselben Ordner übernehmen.</summary>
+    private void EditFolderGroup(Action<PinItem> change)
+    {
+        var sel = _canvas.Selected;
+        if (_updatingProps || sel == null || !sel.IsFolder) return;
+        string folder = sel.Source.TrimEnd('\\', '/');
+        foreach (var i in _canvas.Board.Items.Where(i => string.Equals(i.Source.TrimEnd('\\', '/'), folder, StringComparison.OrdinalIgnoreCase)))
+            change(i);
+        _canvas.NotifyChanged();
+    }
+
     /// <summary>Rahmen-Änderung: gilt fürs Element und als Vorlage für neue Elemente.</summary>
     private void EditStyle(Action<PinItem> change)
     {
@@ -323,7 +345,7 @@ internal sealed class PinboardEditor : Form
         _updatingProps = true;
         foreach (Control c in new Control[] { _cmbFrame, _frameColor, _accentColor, _chkShadow, _btnApplyAll, _chkSound, _cmbFit, _numRotation })
             c.Enabled = i != null;
-        _chkShuffle.Enabled = _numSeconds.Enabled = i?.IsFolder == true;
+        _cmbOrder.Enabled = _chkDistinct.Enabled = _numSeconds.Enabled = i?.IsFolder == true;
         foreach (var b in _needsSelection) b.Enabled = i != null;
         if (i != null)
         {
@@ -334,7 +356,8 @@ internal sealed class PinboardEditor : Form
             UpdateStyleEnabled(i);
             _chkShadow.Checked = i.Shadow;
             _chkSound.Checked = i.Sound;
-            _chkShuffle.Checked = i.Shuffle;
+            _cmbOrder.SelectedIndex = i.Shuffle ? 1 : 0;
+            _chkDistinct.Checked = i.FolderDistinct;
             _cmbFit.SelectedIndex = i.Fit == PinFit.Fit ? 1 : 0;
             _numRotation.Value = (decimal)Math.Clamp(i.Rotation, -180, 180);
             _numSeconds.Value = Math.Clamp(i.ImageSeconds, 1, 3600);

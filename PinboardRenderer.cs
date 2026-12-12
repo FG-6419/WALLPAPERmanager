@@ -257,11 +257,12 @@ internal sealed class PinboardRenderer : IWallpaperSurface
                 slot.Item = item;
             else
             {
-                slot?.Dispose();
+                if (slot != null) { slot.Dispose(); _slots.Remove(item.Id); }
                 _slots[item.Id] = new Slot(this, item);
             }
             _slots[item.Id].Layout();
         }
+        PruneSharedPlaylists();
         if (_backgroundPath != _layout.BackgroundImage)
         {
             _background?.Dispose();
@@ -529,6 +530,41 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         return 1;
     }
 
+    // ------------------------------------------------------------ Gemeinsame Ordner-Listen
+
+    // Elemente mit demselben Ordner (und derselben Reihenfolge) teilen sich eine Liste. Jedes nimmt
+    // die nächste Datei, die gerade in keinem anderen dieser Elemente läuft – wie bei den Kacheln.
+    private readonly Dictionary<string, Playlist> _shared = new();
+
+    private Playlist SharedPlaylist(PinItem item)
+    {
+        if (!_shared.TryGetValue(item.FolderKey, out var pl))
+            _shared[item.FolderKey] = pl = new Playlist(item.Source, item.Shuffle, includeImages: true);
+        return pl;
+    }
+
+    private string? NextDistinct(Slot slot, Playlist pl)
+    {
+        string? first = pl.Next();
+        if (first == null) return null;
+        string? p = first;
+        for (int i = 0; i < pl.Count; i++)
+        {
+            bool inUse = _slots.Values.Any(s => s != slot && s.Playlist == pl &&
+                string.Equals(s.CurrentFile, p, StringComparison.OrdinalIgnoreCase));
+            if (!inUse) return p;
+            p = pl.Next();
+            if (p == null) break;
+        }
+        return first;   // weniger Dateien als Elemente: Wiederholung unvermeidlich
+    }
+
+    private void PruneSharedPlaylists()
+    {
+        var used = _slots.Values.Where(s => s.Item.FolderDistinct && s.Item.IsFolder).Select(s => s.Item.FolderKey).ToHashSet();
+        foreach (var key in _shared.Keys.Where(k => !used.Contains(k)).ToList()) _shared.Remove(key);
+    }
+
     // ------------------------------------------------------------ Ein Element der Pinwand
 
     private sealed class Slot : IDisposable
@@ -550,12 +586,17 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         public string? CurrentFile { get; private set; }
         public ID2D1Bitmap1? Bitmap => _isVideo ? (_hasFrame ? _videoBitmap : null) : _image;
         public Size ContentSize => _isVideo ? _texSize : _imageSize;
+        /// <summary>Liste dieses Ordner-Elements; bei "verschiedene Dateien" mit anderen Elementen geteilt.</summary>
+        public Playlist? Playlist => _playlist;
 
         public Slot(PinboardRenderer r, PinItem item)
         {
             _r = r;
             Item = item;
-            if (item.IsFolder) _playlist = new Playlist(item.Source, item.Shuffle, includeImages: true);
+            if (item.IsFolder)
+                _playlist = item.FolderDistinct
+                    ? r.SharedPlaylist(item)
+                    : new Playlist(item.Source, item.Shuffle, includeImages: true);
             Advance();
         }
 
@@ -568,7 +609,9 @@ internal sealed class PinboardRenderer : IWallpaperSurface
 
         public void Advance()
         {
-            string? path = _playlist != null ? _playlist.Next() : Item.Source;
+            string? path = _playlist == null ? Item.Source
+                : Item.FolderDistinct ? _r.NextDistinct(this, _playlist)
+                : _playlist.Next();
             if (path == null || !File.Exists(path)) { Clear(); CurrentFile = null; return; }
             Open(path);
         }

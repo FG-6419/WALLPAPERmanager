@@ -26,16 +26,28 @@ internal static class ShellThumbnail
 
     private static readonly ConcurrentDictionary<string, Bitmap?> Cache = new(StringComparer.OrdinalIgnoreCase);
 
+    private static readonly ConcurrentDictionary<string, string[]> FolderCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Videos und Bilder eines Ordners nach Name (zwischengespeichert).</summary>
+    public static string[] FolderFiles(string folder) => FolderCache.GetOrAdd(folder, f =>
+    {
+        try
+        {
+            return Directory.Exists(f)
+                ? Directory.EnumerateFiles(f).Where(x => Playlist.IsVideo(x) || Playlist.IsImage(x))
+                    .OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToArray()
+                : Array.Empty<string>();
+        }
+        catch { return Array.Empty<string>(); }
+    });
+
     /// <summary>Vorschau für Datei oder Ordner (erstes Video/Bild darin). null, wenn keine verfügbar.</summary>
     public static Bitmap? Get(string path, int size = 320)
     {
         if (Cache.TryGetValue(path, out var cached)) return cached;
         string? file = path;
         if (Directory.Exists(path))
-            file = Directory.EnumerateFiles(path)
-                .Where(f => Playlist.IsVideo(f) || Playlist.IsImage(f))
-                .OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase)
-                .FirstOrDefault();
+            file = FolderFiles(path).FirstOrDefault();
         Bitmap? bmp = file != null ? Load(file, size) : null;
         Cache[path] = bmp;
         return bmp;

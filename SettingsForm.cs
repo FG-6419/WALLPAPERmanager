@@ -28,6 +28,18 @@ internal sealed class SettingsForm : Form
     private readonly RadioButton _rbPinboard = Radio("Pinwand");
     private readonly TextBox _txtSource = new() { ReadOnly = true, Width = 360, BackColor = Color.White };
     private readonly CheckBox _chkShuffle = Check("Zufällige Reihenfolge");
+    private readonly Label _lblDisplayHint = new()
+    {
+        AutoSize = true, MaximumSize = new Size(560, 0), Padding = new Padding(10, 8, 10, 8), Margin = new Padding(0, 0, 0, 6),
+        BackColor = Color.FromArgb(255, 244, 206), ForeColor = Color.FromArgb(80, 60, 0),
+        Text = "Diese Einstellungen gelten nur für „Video oder Ordner“. Gerade ist die Pinwand gewählt – deren Elemente, " +
+               "Rahmen und Ordner-Reihenfolge stellst du im Pinwand-Editor ein.",
+    };
+    private readonly Label _lblGeneralHint = new()
+    {
+        AutoSize = true, MaximumSize = new Size(560, 0), ForeColor = Color.DimGray, Margin = new Padding(0, 0, 0, 4),
+        Text = "Gerade ist die Pinwand gewählt. Video/Ordner wählen schaltet auf „Video oder Ordner“ um.",
+    };
     private readonly CheckBox _chkAllMonitors = Check("Auf allen Monitoren anzeigen");
     private readonly CheckBox _chkAutostart = Check("Mit Windows starten");
     private readonly RadioButton[] _rbScale =
@@ -159,6 +171,7 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(Hint("Frei angeordnete Videos, Bilder und Ordner – gestaltet im Pinwand-Editor."));
 
         p.Controls.Add(Section("Video oder Ordner"));
+        p.Controls.Add(_lblGeneralHint);
         var btnFile = new Button { Text = "Video…", Width = 90, Height = 27 };
         var btnFolder = new Button { Text = "Ordner…", Width = 90, Height = 27 };
         btnFile.Click += (_, _) => ChooseFile();
@@ -179,6 +192,7 @@ internal sealed class SettingsForm : Form
     private Control PageDisplay()
     {
         var p = Page("Darstellung");
+        p.Controls.Add(_lblDisplayHint);
         p.Controls.Add(Section("Skalierung (Video oder Ordner)"));
         foreach (var rb in _rbScale) p.Controls.Add(rb);
 
@@ -321,9 +335,13 @@ internal sealed class SettingsForm : Form
         // Als Ordner gilt alles, was keine Videodatei ist – auch wenn das Laufwerk gerade nicht erreichbar ist
         string src = _txtSource.Text;
         bool folder = !string.IsNullOrWhiteSpace(src) && !Playlist.IsVideo(src);
-        _cmbTiles.Enabled = tiles;
-        _chkTileDifferent.Enabled = tiles && folder;
-        _chkShuffle.Enabled = folder;
+        bool classic = _rbClassic.Checked;
+        foreach (var rb in _rbScale) rb.Enabled = classic;
+        _cmbTiles.Enabled = classic && tiles;
+        _chkTileDifferent.Enabled = classic && tiles && folder;
+        _chkShuffle.Enabled = classic && folder;
+        _lblDisplayHint.Visible = !classic;
+        _lblGeneralHint.Visible = !classic;
         _trkVolume.Enabled = _chkSound.Checked;
         _lblFps.Text = $"{_trkFps.Value} Bilder/s";
         _lblVolume.Text = $"{_trkVolume.Value} %";
