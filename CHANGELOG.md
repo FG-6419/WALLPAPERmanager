@@ -2,6 +2,16 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.002 · 2026-12-12 11:45
+
+- Neu: Pinwand. Videos, Bilder und Ordner frei auf dem Desktop anordnen – in beliebiger Größe (höchstens so groß wie der Bildschirm), um beliebige Winkel gedreht und überlappend, wahlweise mit weißem Rahmen und Schatten.
+- Pinwand-Editor (Tray-Menü → „Pinwand bearbeiten…“ oder Start mit `--editor`): Elemente hinzufügen (auch per Drag & Drop aus dem Explorer), verschieben, an Ecken und Kanten skalieren, am runden Griff drehen (Umschalt = 15°-Schritte), Ebenen nach vorn/hinten, zufällig neigen, gerade ausrichten, Hintergrundfarbe oder -bild. Änderungen erscheinen sofort live auf dem Desktop, „Abbrechen“ stellt den alten Stand wieder her.
+- Pinwand-Elemente können Videos, Bilder oder Ordner sein. Ein Ordner zeigt seine Videos und Bilder nacheinander, Bilder für eine einstellbare Dauer.
+- Die Pinwand zeichnet alles mit Direct3D/Direct2D in ein einziges Fenster; Videos werden über die Media Engine in Hardware dekodiert und direkt als GPU-Textur übernommen. Bildrate höchstens 30 pro Sekunde, ohne bewegte Inhalte wird gar nicht neu gezeichnet. Pausiert wie bisher bei verdecktem Desktop.
+- Drehung von Handyvideos und EXIF-Drehung von Fotos werden berücksichtigt.
+- Tray-Menü: „Pinwand anzeigen“ schaltet zwischen Pinwand und klassischem Video/Ordner um.
+- Nicht lesbare Einstellungsdateien werden jetzt im Fehlerprotokoll vermerkt, statt still auf Standardwerte zurückzufallen.
+
 ## 1.0.001 · 2026-12-12 11:21
 
 Erste Version mit Versionsnummer, neuer Name WALLPAPERmanager (vorher „VideoWallpaper“). Enthält:

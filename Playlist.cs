@@ -7,16 +7,20 @@ namespace WALLPAPERmanager;
 public sealed class Playlist
 {
     public static readonly string[] Extensions = { ".mp4", ".m4v", ".mov", ".wmv", ".mkv", ".avi" };
+    public static readonly string[] ImageExtensions = { ".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".heic", ".jxr" };
 
     private readonly string _source;
     private readonly bool _shuffle;
+    private readonly bool _includeImages;
     private List<string> _items = new();
     private int _index = -1;
 
-    public Playlist(string source, bool shuffle)
+    /// <param name="includeImages">Bilder mit aufnehmen (Pinwand-Ordner).</param>
+    public Playlist(string source, bool shuffle, bool includeImages = false)
     {
         _source = source;
         _shuffle = shuffle;
+        _includeImages = includeImages;
     }
 
     public int Count => _items.Count;
@@ -24,6 +28,11 @@ public sealed class Playlist
 
     public static bool IsVideo(string path) =>
         Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsImage(string path) =>
+        ImageExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
+    private bool Accept(string path) => IsVideo(path) || (_includeImages && IsImage(path));
 
     private void Rebuild()
     {
@@ -33,7 +42,7 @@ public sealed class Playlist
             list = new List<string> { _source };
         else if (Directory.Exists(_source))
             list = Directory.EnumerateFiles(_source)
-                .Where(IsVideo)
+                .Where(Accept)
                 .OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
         else

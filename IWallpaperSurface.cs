@@ -1,0 +1,19 @@
+namespace WALLPAPERmanager;
+
+public enum WallpaperMode { Classic, Pinboard }
+
+/// <summary>Was auf einem Monitor läuft: klassisch (1..n Kacheln) oder eine Pinwand.</summary>
+internal interface IWallpaperSurface : IDisposable
+{
+    Rectangle Bounds { get; }
+    /// <summary>Für Tooltip und "Im Explorer zeigen".</summary>
+    string? CurrentFile { get; }
+    /// <summary>Kann auf einem beliebigen Thread ausgelöst werden.</summary>
+    event Action? CurrentChanged;
+
+    bool Start();
+    void SetUserPaused(bool paused);
+    void SetAutoPaused(bool paused);
+    void ApplySettings(Settings s);
+    void Next();
+}

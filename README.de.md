@@ -2,7 +2,7 @@
 
 [English](README.md) | **Deutsch**
 
-WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V, MOV, WMV, MKV, AVI) als Desktop-Hintergrund abspielt, hinter den Desktop-Symbolen.
+WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V, MOV, WMV, MKV, AVI) als Desktop-Hintergrund abspielt, hinter den Desktop-Symbolen, oder Videos und Bilder als Pinwand anordnet.
 
 ## Was es kann
 
@@ -17,10 +17,16 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
   - Jede Kachel dekodiert ihr Video separat (Hardware), die Last steigt also mit der Anzahl. Ton nur aus der ersten Kachel.
   - Drehungs-Metadaten von Handyvideos werden berücksichtigt.
 
+- **Pinwand:** Videos, Bilder und Ordner frei anordnen – beliebig groß (höchstens Bildschirmgröße), gedreht und überlappend, mit weißem Rahmen und Schatten, auf einer Hintergrundfarbe oder einem Hintergrundbild.
+  - Editor mit Live-Vorschau auf dem Desktop: verschieben, skalieren, drehen, Ebenen, Drag & Drop aus dem Explorer.
+  - Ein Ordner-Element zeigt seine Videos und Bilder nacheinander.
+  - Gezeichnet wird mit Direct3D/Direct2D in einem einzigen Fenster, Videos werden in Hardware dekodiert (Media Engine). Höchstens 30 Bilder pro Sekunde, ohne bewegte Inhalte kein Neuzeichnen.
+
 ## Bedienung
 
 - Linksklick auf das Tray-Symbol: Pause / weiter
-- Rechtsklick: Video wählen, Ordner wählen, nächstes Video, Optionen (Ton, Skalierung, Kacheln, alle Monitore, Autostart), Über, Beenden
+- Rechtsklick: Video wählen, Ordner wählen, Pinwand anzeigen, Pinwand bearbeiten, nächstes Video, Optionen (Ton, Skalierung, Kacheln, alle Monitore, Autostart), Über, Beenden
+- `WALLPAPERmanager.exe --editor` öffnet direkt den Pinwand-Editor.
 
 ## Bauen
 

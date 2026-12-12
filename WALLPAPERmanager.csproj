@@ -15,7 +15,7 @@
     <RootNamespace>WALLPAPERmanager</RootNamespace>
     <!-- Versionierung: bei jeder Änderung zählt die letzte Stelle hoch (1.0.1 wird als 1.0.001 angezeigt).
          Der oberste Eintrag in CHANGELOG.md muss zu dieser Nummer passen, sonst bricht der Build ab. -->
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Product>WALLPAPERmanager</Product>
     <AssemblyTitle>WALLPAPERmanager</AssemblyTitle>
     <Description>Videos und Bilder als Desktop-Hintergrund</Description>
@@ -34,6 +34,12 @@
     <EmbeddedResource Include="CHANGELOG.md" LogicalName="CHANGELOG.md" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="Vortice.MediaFoundation" Version="3.8.3" />
+  </ItemGroup>
+
   <!-- Prüft, dass der oberste CHANGELOG-Eintrag zur Version passt (wie der Test im DVDmanager). -->
   <Target Name="CheckChangelogVersion" BeforeTargets="CoreCompile">
     <PropertyGroup>
@@ -45,8 +51,7 @@
       <_VPatch>$(_VBuild.PadLeft(3, '0'))</_VPatch>
       <_VDisplay>$(_VMajor).$(_VMinor).$(_VPatch)</_VDisplay>
     </PropertyGroup>
-    <Error Condition="'$(_ClTop)' != '$(_VDisplay)'"
-           Text="Oberster Eintrag in CHANGELOG.md ($(_ClTop)) passt nicht zur Version im Projekt ($(_VDisplay))." />
+    <Error Condition="'$(_ClTop)' != '$(_VDisplay)'" Text="Oberster Eintrag in CHANGELOG.md ($(_ClTop)) passt nicht zur Version im Projekt ($(_VDisplay))." />
   </Target>
 
 </Project>

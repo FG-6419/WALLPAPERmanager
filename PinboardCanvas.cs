@@ -1,0 +1,412 @@
+using System.Drawing.Drawing2D;
+
+namespace WALLPAPERmanager;
+
+/// <summary>
+/// Arbeitsfläche des Pinwand-Editors: zeigt den Bildschirm verkleinert. Elemente lassen sich
+/// verschieben, an den Ecken (Seitenverhältnis bleibt; Umschalt = frei) und Kanten skalieren
+/// und am runden Griff drehen (Umschalt = 15°-Schritte). Maximal so groß wie der Bildschirm.
+/// </summary>
+internal sealed class PinboardCanvas : Control
+{
+    private const int HandleSize = 9, RotateDistance = 28, MinPixels = 24;
+
+    private readonly Size _screen;
+    private PinboardLayout _layout;
+    private PinItem? _selected;
+
+    private enum DragMode { None, Move, Resize, Rotate }
+    private DragMode _drag;
+    private int _hx, _hy;                 // Griff: -1/0/1 je Achse
+    private PointF _dragStart;            // Bildschirmkoordinaten
+    private PinItem? _dragOrig;
+
+    public event Action? LayoutChanged;   // bei jeder Änderung
+    public event Action? SelectionChanged;
+
+    public PinboardCanvas(Size screen, PinboardLayout layout)
+    {
+        _screen = screen;
+        _layout = layout;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                 ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+        BackColor = Color.FromArgb(40, 40, 40);
+        AllowDrop = true;
+        TabStop = true;
+    }
+
+    public PinboardLayout Board
+    {
+        get => _layout;
+        set { _layout = value; _selected = null; Invalidate(); SelectionChanged?.Invoke(); }
+    }
+
+    public PinItem? Selected
+    {
+        get => _selected;
+        set { _selected = value; Invalidate(); SelectionChanged?.Invoke(); }
+    }
+
+    public void NotifyChanged()
+    {
+        Invalidate();
+        LayoutChanged?.Invoke();
+    }
+
+    // ------------------------------------------------------------ Koordinaten
+
+    private float ViewScale => Math.Min((Width - 20f) / _screen.Width, (Height - 20f) / _screen.Height);
+    private PointF Offset => new((Width - _screen.Width * ViewScale) / 2, (Height - _screen.Height * ViewScale) / 2);
+
+    private PointF ToScreen(Point canvas)
+    {
+        var o = Offset; float s = ViewScale;
+        return new PointF((canvas.X - o.X) / s, (canvas.Y - o.Y) / s);
+    }
+
+    private static (float cx, float cy, float w, float h) Px(PinItem i, Size scr) =>
+        ((float)(i.X * scr.Width), (float)(i.Y * scr.Height), (float)(i.W * scr.Width), (float)(i.H * scr.Height));
+
+    /// <summary>Punkt (Bildschirmkoordinaten) in das gedrehte Koordinatensystem des Elements.</summary>
+    private PointF ToLocal(PinItem i, PointF p)
+    {
+        var (cx, cy, _, _) = Px(i, _screen);
+        double a = -i.Rotation * Math.PI / 180;
+        double dx = p.X - cx, dy = p.Y - cy;
+        return new PointF((float)(dx * Math.Cos(a) - dy * Math.Sin(a)), (float)(dx * Math.Sin(a) + dy * Math.Cos(a)));
+    }
+
+    private PointF FromLocal(PinItem i, PointF l, float cx, float cy)
+    {
+        double a = i.Rotation * Math.PI / 180;
+        return new PointF((float)(cx + l.X * Math.Cos(a) - l.Y * Math.Sin(a)), (float)(cy + l.X * Math.Sin(a) + l.Y * Math.Cos(a)));
+    }
+
+    private PinItem? HitItem(PointF p)
+    {
+        for (int k = _layout.Items.Count - 1; k >= 0; k--)
+        {
+            var i = _layout.Items[k];
+            var l = ToLocal(i, p);
+            var (_, _, w, h) = Px(i, _screen);
+            if (Math.Abs(l.X) <= w / 2 && Math.Abs(l.Y) <= h / 2) return i;
+        }
+        return null;
+    }
+
+    /// <summary>Griff unter dem Mauszeiger beim ausgewählten Element.</summary>
+    private bool HitHandle(PointF p, out int hx, out int hy, out bool rotate)
+    {
+        hx = hy = 0; rotate = false;
+        if (_selected == null) return false;
+        var l = ToLocal(_selected, p);
+        var (_, _, w, h) = Px(_selected, _screen);
+        float tol = (HandleSize + 3) / ViewScale;
+        float rotY = -h / 2 - RotateDistance / ViewScale;
+        if (Math.Abs(l.X) <= tol && Math.Abs(l.Y - rotY) <= tol) { rotate = true; return true; }
+        foreach (int sx in new[] { -1, 0, 1 })
+            foreach (int sy in new[] { -1, 0, 1 })
+            {
+                if (sx == 0 && sy == 0) continue;
+                if (Math.Abs(l.X - sx * w / 2) <= tol && Math.Abs(l.Y - sy * h / 2) <= tol) { hx = sx; hy = sy; return true; }
+            }
+        return false;
+    }
+
+    // ------------------------------------------------------------ Maus
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        Focus();
+        if (e.Button != MouseButtons.Left) return;
+        var p = ToScreen(e.Location);
+        if (HitHandle(p, out _hx, out _hy, out bool rotate))
+            _drag = rotate ? DragMode.Rotate : DragMode.Resize;
+        else
+        {
+            var hit = HitItem(p);
+            if (hit != _selected) Selected = hit;
+            _drag = hit != null ? DragMode.Move : DragMode.None;
+        }
+        if (_drag != DragMode.None && _selected != null)
+        {
+            _dragStart = p;
+            _dragOrig = _selected.Clone();
+            Capture = true;
+        }
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        var p = ToScreen(e.Location);
+        if (_drag == DragMode.None || _selected == null || _dragOrig == null)
+        {
+            Cursor = HitHandle(p, out int hx, out int hy, out bool rot) ? (rot ? Cursors.Hand : ResizeCursor(hx, hy))
+                   : HitItem(p) != null ? Cursors.SizeAll : Cursors.Default;
+            return;
+        }
+
+        var o = _dragOrig;
+        var it = _selected;
+        bool shift = (ModifierKeys & Keys.Shift) != 0;
+        switch (_drag)
+        {
+            case DragMode.Move:
+                it.X = Math.Clamp(o.X + (p.X - _dragStart.X) / _screen.Width, 0, 1);
+                it.Y = Math.Clamp(o.Y + (p.Y - _dragStart.Y) / _screen.Height, 0, 1);
+                break;
+
+            case DragMode.Rotate:
+            {
+                var (cx, cy, _, _) = Px(o, _screen);
+                double ang = Math.Atan2(p.Y - cy, p.X - cx) * 180 / Math.PI + 90;
+                if (shift) ang = Math.Round(ang / 15) * 15;
+                it.Rotation = NormalizeAngle(ang);
+                break;
+            }
+
+            case DragMode.Resize:
+                ResizeItem(o, it, p, shift);
+                break;
+        }
+        NotifyChanged();
+    }
+
+    private void ResizeItem(PinItem o, PinItem it, PointF p, bool free)
+    {
+        var (cx, cy, w, h) = Px(o, _screen);
+        var l = ToLocal(o, p);
+        // gegenüberliegender Punkt bleibt fest
+        float fx = -_hx * w / 2, fy = -_hy * h / 2;
+        float nw = _hx != 0 ? Math.Abs(l.X - fx) : w;
+        float nh = _hy != 0 ? Math.Abs(l.Y - fy) : h;
+        if (_hx != 0 && _hy != 0 && !free)
+        {
+            float s = Math.Max(nw / w, nh / h);   // Ecke: Seitenverhältnis beibehalten
+            nw = w * s; nh = h * s;
+        }
+        // Grenzen: mindestens ein paar Pixel, höchstens Bildschirmgröße
+        float maxScale = Math.Min(_screen.Width / Math.Max(nw, 1), _screen.Height / Math.Max(nh, 1));
+        if (_hx != 0 && _hy != 0 && !free && maxScale < 1) { nw *= maxScale; nh *= maxScale; }
+        nw = Math.Clamp(nw, MinPixels, _screen.Width);
+        nh = Math.Clamp(nh, MinPixels, _screen.Height);
+
+        var newCenterLocal = new PointF(_hx != 0 ? fx + _hx * nw / 2 : 0, _hy != 0 ? fy + _hy * nh / 2 : 0);
+        var c = FromLocal(o, newCenterLocal, cx, cy);
+        it.X = Math.Clamp(c.X / _screen.Width, 0, 1);
+        it.Y = Math.Clamp(c.Y / _screen.Height, 0, 1);
+        it.W = nw / _screen.Width;
+        it.H = nh / _screen.Height;
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        _drag = DragMode.None;
+        _dragOrig = null;
+        Capture = false;
+    }
+
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        if (_selected == null) return;
+        if ((ModifierKeys & Keys.Control) != 0)
+            _selected.Rotation = NormalizeAngle(_selected.Rotation + Math.Sign(e.Delta) * 2);
+        else
+            ScaleSelected(e.Delta > 0 ? 1.05 : 1 / 1.05);
+        NotifyChanged();
+    }
+
+    public void ScaleSelected(double f)
+    {
+        if (_selected == null) return;
+        double max = Math.Min(1 / _selected.W, 1 / _selected.H);
+        f = Math.Min(f, max);
+        double min = Math.Max((double)MinPixels / _screen.Width / _selected.W, (double)MinPixels / _screen.Height / _selected.H);
+        f = Math.Max(f, min);
+        _selected.W *= f;
+        _selected.H *= f;
+    }
+
+    private static double NormalizeAngle(double a)
+    {
+        a %= 360;
+        if (a > 180) a -= 360;
+        if (a < -180) a += 360;
+        return Math.Round(a, 1);
+    }
+
+    private Cursor ResizeCursor(int hx, int hy)
+    {
+        // Richtung grob nach Drehung wählen
+        double ang = Math.Atan2(hy, hx) * 180 / Math.PI + (_selected?.Rotation ?? 0);
+        ang = ((ang % 180) + 180) % 180;
+        if (ang < 22.5 || ang >= 157.5) return Cursors.SizeWE;
+        if (ang < 67.5) return Cursors.SizeNWSE;
+        if (ang < 112.5) return Cursors.SizeNS;
+        return Cursors.SizeNESW;
+    }
+
+    protected override bool IsInputKey(Keys keyData) =>
+        (keyData & Keys.KeyCode) is Keys.Left or Keys.Right or Keys.Up or Keys.Down || base.IsInputKey(keyData);
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (_selected == null) return;
+        double step = e.Shift ? 10 : 1;
+        switch (e.KeyCode)
+        {
+            case Keys.Left: _selected.X -= step / _screen.Width; break;
+            case Keys.Right: _selected.X += step / _screen.Width; break;
+            case Keys.Up: _selected.Y -= step / _screen.Height; break;
+            case Keys.Down: _selected.Y += step / _screen.Height; break;
+            default: return;
+        }
+        _selected.X = Math.Clamp(_selected.X, 0, 1);
+        _selected.Y = Math.Clamp(_selected.Y, 0, 1);
+        e.Handled = true;
+        NotifyChanged();
+    }
+
+    // ------------------------------------------------------------ Drag & Drop aus dem Explorer
+
+    public event Action<string[], PointF>? FilesDropped;
+
+    protected override void OnDragEnter(DragEventArgs e)
+    {
+        e.Effect = e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
+    }
+
+    protected override void OnDragDrop(DragEventArgs e)
+    {
+        if (e.Data?.GetData(DataFormats.FileDrop) is not string[] files) return;
+        var p = ToScreen(PointToClient(new Point(e.X, e.Y)));
+        FilesDropped?.Invoke(files, new PointF(p.X / _screen.Width, p.Y / _screen.Height));
+    }
+
+    // ------------------------------------------------------------ Zeichnen
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
+        var o = Offset; float s = ViewScale;
+        var screenRect = new RectangleF(o.X, o.Y, _screen.Width * s, _screen.Height * s);
+        using (var bg = new SolidBrush(Color.FromArgb(_layout.BackgroundColor)))
+            g.FillRectangle(bg, screenRect);
+        if (!string.IsNullOrEmpty(_layout.BackgroundImage) && ShellThumbnail.Get(_layout.BackgroundImage, 1024) is { } bgImg)
+            DrawCover(g, bgImg, screenRect);
+
+        var state = g.Save();
+        g.SetClip(screenRect);
+        g.TranslateTransform(o.X, o.Y);
+        g.ScaleTransform(s, s);
+        foreach (var item in _layout.Items) DrawItem(g, item);
+        if (_selected != null) DrawSelection(g, _selected, s);
+        g.Restore(state);
+
+        using var border = new Pen(Color.FromArgb(120, 255, 255, 255));
+        g.DrawRectangle(border, screenRect.X, screenRect.Y, screenRect.Width, screenRect.Height);
+        using var font = new Font("Segoe UI", 8.5f);
+        TextRenderer.DrawText(g, $"Bildschirm {_screen.Width} × {_screen.Height}", font,
+            new Point((int)screenRect.X, (int)screenRect.Bottom + 2), Color.FromArgb(170, 255, 255, 255));
+    }
+
+    private void DrawItem(Graphics g, PinItem item)
+    {
+        var (cx, cy, w, h) = Px(item, _screen);
+        var st = g.Save();
+        g.TranslateTransform(cx, cy);
+        g.RotateTransform((float)item.Rotation);
+        var outer = new RectangleF(-w / 2, -h / 2, w, h);
+
+        if (item.Shadow)
+        {
+            float sh = Math.Max(3f, Math.Min(w, h) * 0.018f);
+            for (int i = 1; i <= 4; i++)
+            {
+                float grow = sh * i / 3f;
+                using var b = new SolidBrush(Color.FromArgb(26, 0, 0, 0));
+                g.FillRectangle(b, outer.X + sh * 0.5f - grow, outer.Y + sh * 0.9f - grow, outer.Width + 2 * grow, outer.Height + 2 * grow);
+            }
+        }
+        var content = outer;
+        if (item.Frame)
+        {
+            using var white = new SolidBrush(Color.FromArgb(247, 247, 242));
+            g.FillRectangle(white, outer);
+            float b = Math.Max(4f, Math.Min(w, h) * 0.035f);
+            content = RectangleF.Inflate(outer, -b, -b);
+        }
+
+        var thumb = ShellThumbnail.Get(item.Source);
+        if (thumb != null)
+        {
+            if (item.Fit == PinFit.Fill) DrawCover(g, thumb, content);
+            else
+            {
+                if (!item.Frame) { using var dark = new SolidBrush(Color.FromArgb(30, 30, 30)); g.FillRectangle(dark, content); }
+                float sc = Math.Min(content.Width / thumb.Width, content.Height / thumb.Height);
+                float tw = thumb.Width * sc, th = thumb.Height * sc;
+                g.DrawImage(thumb, content.X + (content.Width - tw) / 2, content.Y + (content.Height - th) / 2, tw, th);
+            }
+        }
+        else
+        {
+            using var dark = new SolidBrush(Color.FromArgb(60, 60, 60));
+            g.FillRectangle(dark, content);
+        }
+
+        // kleines Kennzeichen: Video / Ordner
+        string? badge = item.IsFolder ? "Ordner" : Playlist.IsVideo(item.Source) ? "▶ Video" : null;
+        if (!File.Exists(item.Source) && !item.IsFolder) badge = "fehlt!";
+        if (badge != null)
+        {
+            using var f = new Font("Segoe UI", Math.Max(9f, Math.Min(w, h) * 0.05f), FontStyle.Bold);
+            var size = g.MeasureString(badge, f);
+            var r = new RectangleF(content.X + 6, content.Y + 6, size.Width + 8, size.Height + 2);
+            using var bb = new SolidBrush(Color.FromArgb(150, 0, 0, 0));
+            g.FillRectangle(bb, r);
+            g.DrawString(badge, f, Brushes.White, r.X + 4, r.Y + 1);
+        }
+        g.Restore(st);
+    }
+
+    private void DrawSelection(Graphics g, PinItem item, float scale)
+    {
+        var (cx, cy, w, h) = Px(item, _screen);
+        var st = g.Save();
+        g.TranslateTransform(cx, cy);
+        g.RotateTransform((float)item.Rotation);
+        float px = 1 / scale;
+        using var pen = new Pen(Color.FromArgb(0, 150, 255), 2 * px) { DashStyle = DashStyle.Dash };
+        g.DrawRectangle(pen, -w / 2, -h / 2, w, h);
+
+        float hs = HandleSize * px;
+        float rotY = -h / 2 - RotateDistance * px;
+        using var solid = new Pen(Color.FromArgb(0, 150, 255), 1.5f * px);
+        g.DrawLine(solid, 0, -h / 2, 0, rotY);
+        g.FillEllipse(Brushes.White, -hs / 2 - px, rotY - hs / 2 - px, hs + 2 * px, hs + 2 * px);
+        g.DrawEllipse(solid, -hs / 2 - px, rotY - hs / 2 - px, hs + 2 * px, hs + 2 * px);
+        foreach (int sx in new[] { -1, 0, 1 })
+            foreach (int sy in new[] { -1, 0, 1 })
+            {
+                if (sx == 0 && sy == 0) continue;
+                var r = new RectangleF(sx * w / 2 - hs / 2, sy * h / 2 - hs / 2, hs, hs);
+                g.FillRectangle(Brushes.White, r);
+                g.DrawRectangle(solid, r.X, r.Y, r.Width, r.Height);
+            }
+        g.Restore(st);
+    }
+
+    private static void DrawCover(Graphics g, Image img, RectangleF dst)
+    {
+        float sa = (float)img.Width / img.Height, da = dst.Width / dst.Height;
+        RectangleF src = sa > da
+            ? new RectangleF((img.Width - img.Height * da) / 2, 0, img.Height * da, img.Height)
+            : new RectangleF(0, (img.Height - img.Width / da) / 2, img.Width, img.Width / da);
+        g.DrawImage(img, dst, src, GraphicsUnit.Pixel);
+    }
+}

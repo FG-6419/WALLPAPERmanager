@@ -20,6 +20,12 @@ public sealed class Settings
     public bool TileDifferent { get; set; }          // Ordner: verschiedene Videos nebeneinander
     public bool Paused { get; set; }
 
+    // ---- Pinwand ----
+    public WallpaperMode Mode { get; set; } = WallpaperMode.Classic;
+    public PinboardLayout Pinboard { get; set; } = new();
+    /// <summary>Höchste Bildrate der Pinwand (spart GPU-Last; Videos laufen trotzdem in Echtzeit).</summary>
+    public int PinboardFps { get; set; } = 30;
+
     private static string AppDataDir => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
     private static string FilePath => Path.Combine(AppDataDir, "WALLPAPERmanager", "settings.json");
     // Bis 1.0.001 hieß das Programm "VideoWallpaper"
@@ -37,7 +43,7 @@ public sealed class Settings
             if (File.Exists(FilePath))
                 return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
         }
-        catch { /* defekte Datei -> Standardwerte */ }
+        catch (Exception ex) { Log.Write("Einstellungen nicht lesbar, Standardwerte: " + ex.Message); }
         return new Settings();
     }
 

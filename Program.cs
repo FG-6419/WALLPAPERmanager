@@ -3,7 +3,7 @@ namespace WALLPAPERmanager;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
         using var mutex = new Mutex(true, @"Local\WALLPAPERmanager_SingleInstance", out bool first);
         if (!first)
@@ -14,6 +14,7 @@ internal static class Program
 
         Settings.MigrateAutostart();
         ApplicationConfiguration.Initialize();
-        Application.Run(new App());
+        // --editor: Pinwand-Editor direkt öffnen (z. B. für eine Verknüpfung)
+        Application.Run(new App(openEditor: args.Contains("--editor", StringComparer.OrdinalIgnoreCase)));
     }
 }

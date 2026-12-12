@@ -5,7 +5,7 @@ namespace WALLPAPERmanager;
 /// Kacheln zeigen entweder alle dasselbe Video oder (bei einem Ordner) verschiedene,
 /// im Ordner aufeinanderfolgende Videos.
 /// </summary>
-internal sealed class TileGroup : IDisposable
+internal sealed class TileGroup : IWallpaperSurface
 {
     private const int MaxTiles = 8;
 
@@ -56,7 +56,7 @@ internal sealed class TileGroup : IDisposable
     }
 
     /// <summary>Ton und Skalierung übernehmen (Kachel-Einstellungen erfordern einen Neuaufbau).</summary>
-    public void ApplySettings()
+    public void ApplySettings(Settings s)
     {
         for (int i = 0; i < _tiles.Count; i++)
         {

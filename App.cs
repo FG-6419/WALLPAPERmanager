@@ -11,7 +11,8 @@ internal sealed class App : ApplicationContext
 {
     private readonly Settings _s = Settings.Load();
     private readonly NotifyIcon _tray;
-    private readonly List<TileGroup> _windows = new();   // eine Gruppe (1..n Kacheln) pro Monitor
+    private readonly List<IWallpaperSurface> _windows = new();   // pro Monitor: Kacheln oder Pinwand
+    private readonly SynchronizationContext _ui;
     private readonly Timer _watchTimer = new() { Interval = 1000 };
     private readonly Timer _rebuildTimer = new() { Interval = 1500 };
     private readonly ShellWatcher _shellWatcher;
@@ -20,8 +21,10 @@ internal sealed class App : ApplicationContext
 
     private ToolStripMenuItem _miPause = null!, _miCurrent = null!;
 
-    public App()
+    public App(bool openEditor = false)
     {
+        if (openEditor) Application.Idle += OpenEditorOnce;
+        _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         _tray = new NotifyIcon { Icon = CreateIcon(), Visible = true, Text = "WALLPAPERmanager" };
         _tray.ContextMenuStrip = BuildMenu();
         _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) TogglePause(); };
@@ -36,9 +39,30 @@ internal sealed class App : ApplicationContext
         RebuildWindows();
         _watchTimer.Start();
 
-        if (string.IsNullOrEmpty(_s.Source))
+        if (string.IsNullOrEmpty(_s.Source) && _s.Mode == WallpaperMode.Classic)
             _tray.ShowBalloonTip(5000, "WALLPAPERmanager",
                 "Rechtsklick auf das Symbol → Video oder Ordner wählen.", ToolTipIcon.Info);
+    }
+
+    private bool HasContent => _s.Mode == WallpaperMode.Pinboard
+        ? _s.Pinboard.Items.Count > 0 || !string.IsNullOrEmpty(_s.Pinboard.BackgroundImage)
+        : !string.IsNullOrEmpty(_s.Source);
+
+    private IWallpaperSurface CreateSurface(Screen screen)
+    {
+        if (_s.Mode == WallpaperMode.Classic) return new TileGroup(screen.Bounds, _s);
+        var r = new PinboardRenderer(screen.Bounds, _s.Pinboard, _s);
+        r.Failed += () => _ui.Post(_ => ScheduleRebuild(), null);
+        return r;
+    }
+
+    /// <summary>Live-Vorschau aus dem Editor: Layout an alle Pinwände geben (ohne Neuaufbau).</summary>
+    public void ApplyPinboard(PinboardLayout layout)
+    {
+        _s.Pinboard = layout.Clone();
+        if (_s.Mode != WallpaperMode.Pinboard) { _s.Mode = WallpaperMode.Pinboard; RebuildWindows(); return; }
+        if (_windows.Count == 0) { RebuildWindows(); return; }
+        foreach (var r in _windows.OfType<PinboardRenderer>()) r.Update(_s.Pinboard);
     }
 
     // ------------------------------------------------------------ Fenster
@@ -48,13 +72,13 @@ internal sealed class App : ApplicationContext
         foreach (var w in _windows) w.Dispose();
         _windows.Clear();
 
-        if (!string.IsNullOrEmpty(_s.Source))
+        if (HasContent)
         {
             var screens = _s.AllMonitors ? Screen.AllScreens : new[] { Screen.PrimaryScreen! };
             foreach (var screen in screens)
             {
-                var w = new TileGroup(screen.Bounds, _s);
-                w.CurrentChanged += UpdateCurrentInfo;
+                var w = CreateSurface(screen);
+                w.CurrentChanged += () => _ui.Post(_ => UpdateCurrentInfo(), null);
                 try
                 {
                     if (w.Start()) _windows.Add(w);
@@ -166,6 +190,17 @@ internal sealed class App : ApplicationContext
         menu.Items.Add("Ordner wählen…", null, (_, _) => ChooseFolder());
         menu.Items.Add(new ToolStripSeparator());
 
+        // Pinwand
+        var miPinboard = new ToolStripMenuItem("Pinwand anzeigen", null, (_, _) => TogglePinboard());
+        menu.Items.Add(miPinboard);
+        menu.Items.Add("Pinwand bearbeiten…", null, (_, _) => OpenEditor());
+        menu.Opening += (_, _) =>
+        {
+            miPinboard.Checked = _s.Mode == WallpaperMode.Pinboard;
+            miPinboard.Enabled = _s.Pinboard.Items.Count > 0 || !string.IsNullOrEmpty(_s.Pinboard.BackgroundImage);
+        };
+        menu.Items.Add(new ToolStripSeparator());
+
         _miPause = new ToolStripMenuItem("Pause", null, (_, _) => TogglePause()) { Checked = _s.Paused };
         menu.Items.Add(_miPause);
         menu.Items.Add("Nächstes Video", null, (_, _) => { foreach (var w in _windows) w.Next(); });
@@ -273,7 +308,7 @@ internal sealed class App : ApplicationContext
     private void SaveAndApply()
     {
         _s.Save();
-        foreach (var w in _windows) w.ApplySettings();
+        foreach (var w in _windows) w.ApplySettings(_s);
         CheckVisibility();
     }
 
@@ -330,8 +365,56 @@ internal sealed class App : ApplicationContext
     private void SetSource(string path)
     {
         _s.Source = path;
+        _s.Mode = WallpaperMode.Classic;
         _s.Save();
         RebuildWindows();
+    }
+
+    // ------------------------------------------------------------ Pinwand
+
+    private PinboardEditor? _editor;
+
+    private void OpenEditorOnce(object? sender, EventArgs e)
+    {
+        Application.Idle -= OpenEditorOnce;
+        OpenEditor();
+    }
+
+    private void TogglePinboard()
+    {
+        _s.Mode = _s.Mode == WallpaperMode.Pinboard ? WallpaperMode.Classic : WallpaperMode.Pinboard;
+        _s.Save();
+        RebuildWindows();
+    }
+
+    private void OpenEditor()
+    {
+        if (_editor is { IsDisposed: false }) { _editor.Activate(); return; }
+        var modeBefore = _s.Mode;
+        var screen = Screen.PrimaryScreen!.Bounds.Size;   // Arbeitsfläche = aktuelle Auflösung
+        _editor = new PinboardEditor(_s.Pinboard, screen, ApplyPinboard);
+        _editor.FormClosed += (_, _) =>
+        {
+            var ed = _editor!;
+            if (ed.DialogResult == DialogResult.OK)
+            {
+                _s.Pinboard = ed.Result.Clone();
+                _s.Mode = WallpaperMode.Pinboard;
+                _s.Save();
+                if (_windows.Count == 0 || _windows.Any(w => w is not PinboardRenderer)) RebuildWindows();
+                else foreach (var r in _windows.OfType<PinboardRenderer>()) r.Update(_s.Pinboard);
+            }
+            else
+            {
+                // Abbrechen: alten Stand wiederherstellen
+                _s.Pinboard = ed.Original.Clone();
+                if (modeBefore != _s.Mode) { _s.Mode = modeBefore; RebuildWindows(); }
+                else foreach (var r in _windows.OfType<PinboardRenderer>()) r.Update(_s.Pinboard);
+            }
+            ed.Dispose();
+            _editor = null;
+        };
+        _editor.Show();
     }
 
     private void ShowCurrentInExplorer()
