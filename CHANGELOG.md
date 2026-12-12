@@ -2,6 +2,14 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.007 · 2026-12-12 13:08
+
+- Pinwand direkt auf dem Desktop steuern: Mittelklick (aufs Mausrad drücken) auf einen Rahmen hält ihn an bzw. lässt ihn weiterlaufen. Ein angehaltener Rahmen lädt keine neuen Videos oder Bilder aus seinem Ordner nach und zeigt oben rechts ein Pause-Symbol.
+- Mausrad über einem angehaltenen Rahmen spult langsam vor (Rad hoch) oder zurück (Rad runter), 0,1 s je Raste, mit Umschalt 1 s.
+- Gilt nur, wenn der Mauszeiger wirklich auf dem Desktop steht. Linksklick, Doppelklick und Rechtsklick auf dem Desktop bleiben unverändert; über Programmfenstern passiert nichts.
+- Einstellungen → Pinwand: „Rahmen auf dem Desktop mit der Maus steuern“ (standardmäßig an).
+- Angehaltene Rahmen bleiben angehalten, solange die App läuft – auch nach Änderungen im Editor.
+
 ## 1.0.006 · 2026-12-12 12:56
 
 - Pinwand: Mehrere Elemente mit demselben Ordner zeigten immer dieselben Videos, weil jedes Element den Ordner für sich ab der ersten Datei abspielte. Jetzt teilen sie sich eine Liste: Jedes Element nimmt die nächste Datei, die gerade in keinem anderen läuft – wie bei den Kacheln.

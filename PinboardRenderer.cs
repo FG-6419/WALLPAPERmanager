@@ -97,7 +97,25 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         bool mute = s.Mute; double vol = s.Volume;
         Post(() => { _mute = mute; _volume = vol; foreach (var sl in _slots.Values) sl.ApplyAudio(); });
     }
-    public void Next() => Post(() => { foreach (var sl in _slots.Values) sl.Advance(); _dirty = true; });
+    public void Next() => Post(() => { foreach (var sl in _slots.Values) if (!sl.Frozen) sl.Advance(); _dirty = true; });
+
+    // ---- Steuerung einzelner Rahmen per Maus (Aufruf vom UI-Thread) ----
+
+    private readonly HashSet<Guid> _frozen = new();   // nur Render-Thread
+
+    /// <summary>Rahmen anhalten bzw. fortsetzen.</summary>
+    public void SetFrozen(Guid id, bool frozen) => Post(() =>
+    {
+        if (frozen) _frozen.Add(id); else _frozen.Remove(id);
+        if (_slots.TryGetValue(id, out var s)) s.SetFrozen(frozen);
+        _dirty = true;
+    });
+
+    /// <summary>Angehaltenen Rahmen vor-/zurückspulen.</summary>
+    public void Scrub(Guid id, double seconds) => Post(() =>
+    {
+        if (_slots.TryGetValue(id, out var s)) s.Scrub(seconds);
+    });
 
     private void Post(Action a)
     {
@@ -259,6 +277,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             {
                 if (slot != null) { slot.Dispose(); _slots.Remove(item.Id); }
                 _slots[item.Id] = new Slot(this, item);
+                if (_frozen.Contains(item.Id)) _slots[item.Id].SetFrozen(true);
             }
             _slots[item.Id].Layout();
         }
@@ -379,6 +398,19 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         {
             dc.PopLayer();
             mask.Dispose();
+        }
+
+        // Angehalten: kleines Pause-Symbol oben rechts im Inhalt
+        if (slot.Frozen)
+        {
+            float r = Math.Clamp(Math.Min(content.Width, content.Height) * 0.07f, 10, 34);
+            float x = content.Right - r * 1.5f, y = content.Top + r * 1.5f;
+            brush.Color = new Color4(0, 0, 0, 0.55f);
+            dc.FillEllipse(new Ellipse(new Vector2(x, y), r, r), brush);
+            brush.Color = new Color4(1, 1, 1, 0.95f);
+            float bw = r * 0.26f, bh = r * 0.9f, gap = r * 0.18f;
+            dc.FillRectangle(new Rect(x - gap - bw, y - bh / 2, bw, bh), brush);
+            dc.FillRectangle(new Rect(x + gap, y - bh / 2, bw, bh), brush);
         }
 
         // Verzierungen
@@ -635,6 +667,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             _image?.Dispose(); _image = null;
             _isVideo = true;
             _hasFrame = false;
+            _lastPts = -1;
+            _pauseOnNextFrame = false;
             try
             {
                 EnsureEngine();
@@ -645,7 +679,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
                 ex.Dispose();
                 _engine.Loop = _playlist == null;
                 ApplyAudio();
-                if (!_r._paused) _engine.Play();
+                if (!_r._paused && !Frozen) _engine.Play();
             }
             catch (Exception e)
             {
@@ -685,6 +719,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         public void SetPaused(bool paused)
         {
             if (_engine == null || !_isVideo) return;
+            if (Frozen && !paused) return;   // angehaltene Rahmen bleiben stehen
             try { if (paused) _engine.Pause(); else if (!_ended) _engine.Play(); } catch { }
         }
 
@@ -711,14 +746,24 @@ internal sealed class PinboardRenderer : IWallpaperSurface
                 if (_playlist != null && ++_failCount <= Math.Max(_playlist.Count, 1)) { Advance(); return true; }
                 return false;
             }
-            if (_ended && _playlist != null) { _ended = false; Advance(); return true; }
+            // Angehalten: kein Nachladen der nächsten Datei
+            if (_ended && _playlist != null && !Frozen) { _ended = false; Advance(); return true; }
             if (!_isVideo)
             {
-                if (_playlist != null && now >= _imageUntil) { Advance(); return true; }
+                if (_playlist != null && !Frozen && now >= _imageUntil) { Advance(); return true; }
                 return false;
             }
             if (_engine == null) return false;
-            if (!_engine.OnVideoStreamTick(out _)) return false;
+            if (!_engine.OnVideoStreamTick(out long pts)) return false;
+            // ungültige oder schon gezeigte Bilder überspringen (kommen beim Spulen im Pausenzustand vor)
+            if (pts < 0 || (_hasFrame && pts == _lastPts)) return false;
+            _lastPts = pts;
+            if (_pauseOnNextFrame)
+            {
+                // Spulen: kurz angespielt, damit die Engine das Bild an der neuen Stelle liefert – jetzt wieder anhalten
+                _pauseOnNextFrame = false;
+                try { _engine.Pause(); } catch { }            }
+            _awaitFrameUntil = DateTime.MinValue;   // Bild nach dem Spulen ist da
 
             if (!EnsureTexture()) return false;
             _engine.TransferVideoFrame(_texture!, null, new RawRect(0, 0, _texSize.Width, _texSize.Height), null);
@@ -735,8 +780,61 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             if (_playlist == null) { StopVideo(); _isVideo = false; }
         }
 
+        // ---- Anhalten und Spulen per Maus auf dem Desktop ----
+
+        /// <summary>Angehalten: Video steht, Ordner lädt nichts nach, bis wieder fortgesetzt wird.</summary>
+        public bool Frozen { get; private set; }
+        private DateTime _awaitFrameUntil = DateTime.MinValue;
+        private bool _pauseOnNextFrame;
+        private double _scrubTarget;
+        private long _lastPts = -1;
+
+        public void SetFrozen(bool frozen)
+        {
+            if (Frozen == frozen) return;
+            Frozen = frozen;
+            if (frozen)
+            {
+                if (_engine != null && _isVideo) { try { _engine.Pause(); } catch { } }
+            }
+            else
+            {
+                _pauseOnNextFrame = false;
+                // weiter: Bilder im Ordner bekommen wieder ihre volle Anzeigedauer
+                if (!_isVideo && _playlist != null) _imageUntil = DateTime.UtcNow.AddSeconds(Math.Max(1, Item.ImageSeconds));
+                if (_ended && _playlist != null) { _ended = false; Advance(); }
+                else if (_engine != null && _isVideo && !_r._paused) { try { _engine.Play(); } catch { } }
+            }
+        }
+
+        /// <summary>Im angehaltenen Video um <paramref name="seconds"/> vor/zurück springen.</summary>
+        public void Scrub(double seconds)
+        {
+            if (_engine == null || !_isVideo || !Frozen) return;
+            try
+            {
+                double dur = _engine.Duration;
+                // Ausgangspunkt: Ziel des letzten Spulens (falls das Bild noch nicht da ist), sonst aktuelle Zeit
+                double from = _pauseOnNextFrame ? _scrubTarget : _engine.CurrentTime;
+                double t = from + seconds;
+                if (double.IsFinite(dur) && dur > 0) t = Math.Clamp(t, 0, Math.Max(0, dur - 0.1));
+                else t = Math.Max(0, t);
+                _scrubTarget = t;
+                _engine.CurrentTime = t;
+                _ended = false;
+                // Im Pausenzustand liefert die Engine nach größeren Sprüngen (v. a. zurück) oft kein Bild.
+                // Deshalb kurz anspielen und beim ersten neuen Bild wieder anhalten (siehe Tick).
+                _pauseOnNextFrame = true;
+                _engine.Play();
+                _awaitFrameUntil = DateTime.UtcNow.AddSeconds(2);
+            }
+            catch (Exception ex) { Log.Write("Spulen: " + ex.Message); }
+        }
+
         public long? NextDue(DateTime now, long frameTicks)
         {
+            if (Frozen)
+                return _isVideo && _awaitFrameUntil > now ? frameTicks : null;   // angehalten: nur nach dem Spulen
             if (_isVideo && _engine != null && !_ended) return frameTicks;
             if (!_isVideo && _playlist != null && _imageUntil != DateTime.MaxValue)
                 return Math.Max(TimeSpan.TicksPerMillisecond, (_imageUntil - now).Ticks);

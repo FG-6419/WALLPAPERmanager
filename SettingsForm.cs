@@ -54,6 +54,7 @@ internal sealed class SettingsForm : Form
     private readonly TrackBar _trkFps = new() { Minimum = 10, Maximum = 60, TickFrequency = 10, SmallChange = 5, LargeChange = 10, Width = 320 };
     private readonly Label _lblFps = new() { AutoSize = true, Margin = new Padding(8, 14, 0, 0) };
     private readonly Label _lblPinInfo = new() { AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(3, 6, 3, 3) };
+    private readonly CheckBox _chkMouse = Check("Rahmen auf dem Desktop mit der Maus steuern");
     private readonly CheckBox _chkSound = Check("Ton abspielen");
     private readonly TrackBar _trkVolume = new() { Minimum = 0, Maximum = 100, TickFrequency = 10, SmallChange = 5, LargeChange = 10, Width = 320 };
     private readonly Label _lblVolume = new() { AutoSize = true, Margin = new Padding(8, 14, 0, 0) };
@@ -214,6 +215,12 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(edit);
         p.Controls.Add(_lblPinInfo);
 
+        p.Controls.Add(Section("Steuerung auf dem Desktop"));
+        p.Controls.Add(_chkMouse);
+        p.Controls.Add(Hint("• Mittelklick (aufs Mausrad drücken) auf einen Rahmen: anhalten bzw. weiter. Ein angehaltener Rahmen lädt keine neuen Videos oder Bilder nach und zeigt oben rechts ein Pause-Symbol.\n" +
+                            "• Mausrad über einem angehaltenen Rahmen: langsam vor oder zurück (0,1 s je Raste, mit Umschalt 1 s).\n" +
+                            "Linksklick, Doppelklick und Rechtsklick auf dem Desktop bleiben unverändert."));
+
         p.Controls.Add(Section("Bildrate"));
         p.Controls.Add(Row(_trkFps, _lblFps));
         p.Controls.Add(Hint("Wie oft die Pinwand höchstens pro Sekunde neu gezeichnet wird. Weniger spart Grafikleistung; Videos laufen trotzdem in Echtzeit, zeigen dann aber nicht jedes Bild. Ohne bewegte Inhalte wird gar nicht neu gezeichnet."));
@@ -282,6 +289,7 @@ internal sealed class SettingsForm : Form
         _cmbTiles.SelectedIndex = _s.TileCount <= 0 ? 0 : Math.Clamp(_s.TileCount - 1, 1, 5);
         _chkTileDifferent.Checked = _s.TileDifferent;
         _trkFps.Value = Math.Clamp(_s.PinboardFps, _trkFps.Minimum, _trkFps.Maximum);
+        _chkMouse.Checked = _s.PinboardMouseControl;
         _chkSound.Checked = !_s.Mute;
         _trkVolume.Value = (int)Math.Round(Math.Clamp(_s.Volume, 0, 1) * 100);
         _chkPauseCovered.Checked = _s.PauseWhenCovered;
@@ -302,6 +310,7 @@ internal sealed class SettingsForm : Form
         _s.TileCount = _cmbTiles.SelectedIndex <= 0 ? 0 : _cmbTiles.SelectedIndex + 1;
         _s.TileDifferent = _chkTileDifferent.Checked;
         _s.PinboardFps = _trkFps.Value;
+        _s.PinboardMouseControl = _chkMouse.Checked;
         _s.Mute = !_chkSound.Checked;
         _s.Volume = _trkVolume.Value / 100.0;
         _s.PauseWhenCovered = _chkPauseCovered.Checked;
@@ -310,7 +319,7 @@ internal sealed class SettingsForm : Form
 
     private void WireChanges()
     {
-        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _chkShuffle, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
+        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _chkShuffle, _chkMouse, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
         {
             if (c is RadioButton rb) rb.CheckedChanged += (_, _) => Changed();
             else if (c is CheckBox cb) cb.CheckedChanged += (_, _) => Changed();

@@ -19,6 +19,68 @@ internal sealed class App : ApplicationContext
     private readonly uint _ownPid = (uint)Environment.ProcessId;
     private bool _locked;
 
+    // ------------------------------------------------------------ Pinwand per Maus auf dem Desktop steuern
+    // Mittelklick auf einen Rahmen: anhalten/weiter. Mausrad über einem angehaltenen Rahmen: spulen.
+
+    private DesktopMouseHook? _mouseHook;
+    private readonly HashSet<Guid> _frozenItems = new();
+
+    private void UpdateMouseHook()
+    {
+        bool want = _s.Mode == WallpaperMode.Pinboard && _s.PinboardMouseControl && _windows.Any(w => w is PinboardRenderer);
+        if (want && _mouseHook == null) _mouseHook = new DesktopMouseHook(OnDesktopMouse);
+        else if (!want && _mouseHook != null) { _mouseHook.Dispose(); _mouseHook = null; }
+
+        // angehaltene Rahmen nach einem Neuaufbau wieder anhalten; entfernte vergessen
+        var ids = _s.Pinboard.Items.Select(i => i.Id).ToHashSet();
+        _frozenItems.RemoveWhere(id => !ids.Contains(id));
+        if (_s.Mode != WallpaperMode.Pinboard) _frozenItems.Clear();
+        foreach (var r in _windows.OfType<PinboardRenderer>())
+            foreach (var id in _frozenItems) r.SetFrozen(id, true);
+    }
+
+    private bool OnDesktopMouse(Point pt, DesktopMouseHook.Kind kind, int delta, bool shift)
+    {
+        if (kind == DesktopMouseHook.Kind.MiddleUp) return true;
+        var item = HitPinItem(pt);
+        if (item == null) return false;   // kein Rahmen getroffen: Desktop bekommt das Ereignis normal
+
+        if (kind == DesktopMouseHook.Kind.MiddleDown)
+        {
+            bool freeze = !_frozenItems.Contains(item.Id);
+            if (freeze) _frozenItems.Add(item.Id); else _frozenItems.Remove(item.Id);
+            foreach (var r in _windows.OfType<PinboardRenderer>()) r.SetFrozen(item.Id, freeze);
+            return true;
+        }
+
+        // Mausrad: nur über angehaltenen Rahmen (sonst normal weitergeben)
+        if (!_frozenItems.Contains(item.Id)) return false;
+        double seconds = delta / 120.0 * (shift ? 1.0 : 0.1);   // Rad hoch = vor; Umschalt = große Schritte
+        foreach (var r in _windows.OfType<PinboardRenderer>()) r.Scrub(item.Id, seconds);
+        return true;
+    }
+
+    /// <summary>Oberstes Pinwand-Element unter dem Punkt (Bildschirmkoordinaten), Drehung berücksichtigt.</summary>
+    private PinItem? HitPinItem(Point pt)
+    {
+        foreach (var r in _windows.OfType<PinboardRenderer>())
+        {
+            var b = r.Bounds;
+            if (!b.Contains(pt)) continue;
+            var items = _s.Pinboard.Items;
+            for (int k = items.Count - 1; k >= 0; k--)
+            {
+                var i = items[k];
+                double w = i.W * b.Width, h = i.H * b.Height;
+                double cx = b.X + i.X * b.Width, cy = b.Y + i.Y * b.Height;
+                double a = -i.Rotation * Math.PI / 180, dx = pt.X - cx, dy = pt.Y - cy;
+                double lx = dx * Math.Cos(a) - dy * Math.Sin(a), ly = dx * Math.Sin(a) + dy * Math.Cos(a);
+                if (Math.Abs(lx) <= w / 2 && Math.Abs(ly) <= h / 2) return i;
+            }
+        }
+        return null;
+    }
+
     private ToolStripMenuItem _miPause = null!, _miCurrent = null!;
 
     public App(bool openEditor = false, bool openSettings = false)
@@ -94,6 +156,7 @@ internal sealed class App : ApplicationContext
             }
         }
         if (_windows.Count == 0) RefreshWallpaper();
+        UpdateMouseHook();
         CheckVisibility();
         UpdateCurrentInfo();
     }
@@ -240,6 +303,7 @@ internal sealed class App : ApplicationContext
         _s.TileCount = n.TileCount;
         _s.TileDifferent = n.TileDifferent;
         _s.PinboardFps = n.PinboardFps;
+        _s.PinboardMouseControl = n.PinboardMouseControl;
         _s.Mute = n.Mute;
         _s.Volume = n.Volume;
         _s.PauseWhenCovered = n.PauseWhenCovered;
@@ -406,6 +470,8 @@ internal sealed class App : ApplicationContext
         foreach (var w in _windows) w.Dispose();
         _windows.Clear();
         _shellWatcher.DestroyHandle();
+        _mouseHook?.Dispose();
+        _mouseHook = null;
         _tray.Visible = false;
         _tray.Dispose();
         RefreshWallpaper();   // normales Hintergrundbild wieder zeichnen

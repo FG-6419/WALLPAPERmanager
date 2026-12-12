@@ -25,6 +25,8 @@ public sealed class Settings
     public PinboardLayout Pinboard { get; set; } = new();
     /// <summary>Höchste Bildrate der Pinwand (spart GPU-Last; Videos laufen trotzdem in Echtzeit).</summary>
     public int PinboardFps { get; set; } = 30;
+    /// <summary>Rahmen auf dem Desktop per Mittelklick anhalten und per Mausrad spulen.</summary>
+    public bool PinboardMouseControl { get; set; } = true;
 
     private static string AppDataDir => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
     private static string FilePath => Path.Combine(AppDataDir, "WALLPAPERmanager", "settings.json");
