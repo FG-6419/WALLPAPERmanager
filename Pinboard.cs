@@ -300,6 +300,29 @@ public sealed class PinItem
     /// <summary>Anzeigedauer von Bildern in einem Ordner (Sekunden).</summary>
     public int ImageSeconds { get; set; } = 10;
 
+    // Einzelnes Video: Marker A/B (Sekunden) und ob nur dazwischen in Schleife abgespielt wird
+    public double? LoopA { get; set; }
+    public double? LoopB { get; set; }
+    public bool LoopOn { get; set; }
+
+    /// <summary>Gültiger Abschnitt A–B (sortiert), wenn die Schleife eingeschaltet ist.</summary>
+    public bool TryLoopRange(out double a, out double b)
+    {
+        a = b = 0;
+        if (!LoopOn || LoopA is not double x || LoopB is not double y) return false;
+        a = Math.Min(x, y); b = Math.Max(x, y);
+        return b - a >= 0.2;
+    }
+
+    /// <summary>Zeit als "m:ss,f" (ohne Kulturdaten, siehe InvariantGlobalization).</summary>
+    public static string TimeLabel(double seconds)
+    {
+        seconds = Math.Max(0, seconds);
+        int m = (int)(seconds / 60);
+        double s = seconds - m * 60;
+        return m + ":" + s.ToString("00.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+    }
+
     /// <summary>Ordner? (zwischengespeichert, damit Zeichnen/Ziehen nicht ständig das Laufwerk fragt)</summary>
     [JsonIgnore] public bool IsFolder => PathCache.IsFolder(Source);
     [JsonIgnore] public bool IsImage => !IsFolder && Playlist.IsImage(Source);

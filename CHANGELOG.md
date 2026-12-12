@@ -2,6 +2,12 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.014 · 2026-12-12 19:50
+
+- Rahmen-Menü auf dem Desktop (Umschalt+Mittelklick): Marker A und B für direkt gewählte Videos (nicht bei Ordnern). „Marker A/B hier setzen“ nimmt die gerade gezeigte Stelle, am besten nach Anhalten und Spulen mit dem Mausrad. Sind beide gesetzt, läuft das Video nur noch zwischen A und B in Schleife – auch bei „Schleife vor / zurück“ in jedem Tempo. „Nur zwischen A und B abspielen“ schaltet das ein und aus, „Marker löschen“ entfernt beide.
+- Ein kleines, halbtransparentes Schild „A–B“ oben links im Rahmen zeigt, dass die Schleife aktiv ist.
+- Die Marker werden mit der Pinwand gespeichert (auch in der aktiven Konfiguration der Sammlung). „Quelle ändern…“ im Editor löscht sie, weil sie zum alten Video gehörten.
+
 ## 1.0.013 · 2026-12-12 18:18
 
 - Pinwand-Editor: „Quelle ändern…“ setzt ein anderes Video, Bild oder einen anderen Ordner in den ausgewählten Rahmen. Position, Größe, Drehung, Rahmen und Befestigung bleiben erhalten.

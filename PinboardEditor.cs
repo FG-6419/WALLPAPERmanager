@@ -557,6 +557,7 @@ internal sealed class PinboardEditor : Form
         }
         if (path == null || string.Equals(path, i.Source, StringComparison.OrdinalIgnoreCase)) return;
         i.Source = path;
+        i.LoopA = i.LoopB = null; i.LoopOn = false;   // Marker gehörten zum alten Video
         _canvas.NotifyChanged();
         UpdateProps();
     }

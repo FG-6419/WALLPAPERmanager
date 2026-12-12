@@ -118,6 +118,12 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         if (_slots.TryGetValue(id, out var s)) s.Scrub(seconds);
     });
 
+    // Aktuelle Position je Video (Sekunden, Länge) – vom Render-Thread geschrieben, vom UI-Thread gelesen
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, (double Pos, double Dur)> _positions = new();
+
+    /// <summary>Position des gerade gezeigten Bildes eines Video-Rahmens (null, wenn unbekannt).</summary>
+    public (double Pos, double Dur)? VideoPosition(Guid id) => _positions.TryGetValue(id, out var p) ? p : null;
+
     private void Post(Action a)
     {
         _commands.Enqueue(a);
@@ -432,6 +438,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
 
         // Steuerung auf dem Desktop: Pause-Symbol bzw. Schild "▶ 0,5×" / "◀ 2×" oben rechts im Inhalt
         if (slot.Frozen) DrawModeBadge(dc, brush, content, slot.Mode, slot.Speed);
+        if (slot.LoopActive) DrawLoopBadge(dc, brush, content);
 
         // Befestigung (unabhängig vom Rahmenstil)
         var accent = Color.FromArgb(item.AccentColor);
@@ -535,6 +542,22 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             dc.FillGeometry(tri, brush);
         }
         dc.DrawText(text, format, new Rect(ax + arrow + r * 0.35f, y - r, textW + 4, 2 * r), brush);
+    }
+
+    /// <summary>Kleines Schild "A–B" oben links: Video läuft nur zwischen den Markern.</summary>
+    private void DrawLoopBadge(ID2D1DeviceContext dc, ID2D1SolidColorBrush brush, Rect content)
+    {
+        float r = Math.Clamp(Math.Min(content.Width, content.Height) * 0.028f, 6, 13);
+        float y = content.Top + r * 1.6f;
+        const string text = "A–B";
+        var format = TextFormat(r * 1.05f);
+        float textW;
+        using (var layout = _dwrite!.CreateTextLayout(text, format, 1000, 1000)) textW = layout.Metrics.Width;
+        float pad = r * 0.6f, w = pad + textW + pad, x0 = content.Left + r * 0.6f;
+        brush.Color = new Color4(0, 0, 0, 0.28f);
+        dc.FillRoundedRectangle(new RoundedRectangle(new System.Drawing.RectangleF(x0, y - r, w, 2 * r), r, r), brush);
+        brush.Color = new Color4(1, 1, 1, 0.62f);
+        dc.DrawText(text, format, new Rect(x0 + pad, y - r, textW + 4, 2 * r), brush);
     }
 
     private readonly Dictionary<int, Vortice.DirectWrite.IDWriteTextFormat> _textFormats = new();
@@ -761,6 +784,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         {
             CurrentFile = path;
             _ended = _error = false;
+            _r._positions.TryRemove(Item.Id, out _);
             if (Playlist.IsImage(path))
             {
                 StopVideo();
@@ -877,6 +901,16 @@ internal sealed class PinboardRenderer : IWallpaperSurface
                 try { _engine.Pause(); } catch { }            }
             _awaitFrameUntil = DateTime.MinValue;   // Bild nach dem Spulen ist da
 
+            double t = pts / 1e7;
+            try { _r._positions[Item.Id] = (t, _engine.Duration); } catch { }
+            // Marker A–B: außerhalb des Abschnitts zurück an A (nicht angehalten, nicht schrittweise – das regelt StepManual)
+            if (LoopRange(out double la, out double lb) && Mode != FrameMode.Paused && !Stepping && !_pauseOnNextFrame
+                && now >= _loopSeekUntil && (t >= lb || t < la - 0.25))
+            {
+                try { _engine.CurrentTime = la; _ended = false; } catch { }
+                _loopSeekUntil = now.AddSeconds(0.4);   // alte Bilder nach dem Sprung nicht erneut auswerten
+            }
+
             if (!EnsureTexture()) return false;
             _engine.TransferVideoFrame(_texture!, null, new RawRect(0, 0, _texSize.Width, _texSize.Height), null);
             if (!_hasFrame) { _hasFrame = true; _failCount = 0; }
@@ -906,6 +940,15 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         // Schrittweise Wiedergabe: aktuelle Position und Zeitpunkte
         private double _revPos;
         private DateTime _revLast, _revNext;
+        private DateTime _loopSeekUntil = DateTime.MinValue;
+
+        /// <summary>Abschnitt A–B, nur bei einzeln gewählten Videos (nicht bei Ordnern).</summary>
+        private bool LoopRange(out double a, out double b)
+        {
+            a = b = 0;
+            return _playlist == null && _isVideo && Item.TryLoopRange(out a, out b);
+        }
+        public bool LoopActive => LoopRange(out _, out _);
 
         /// <summary>Läuft die Engine in diesem Modus durchgehend (statt angehalten zu sein)?</summary>
         private bool RunsContinuously => Mode == FrameMode.Normal || (Mode == FrameMode.Forward && !Stepping);
@@ -1031,7 +1074,13 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             _revLast = now;
             double dur = _engine.Duration;
             _revPos += (Mode == FrameMode.Forward ? 1 : -1) * Speed * dt;
-            if (double.IsFinite(dur) && dur > 0.2)
+            if (LoopRange(out double la, out double lb))
+            {
+                // nur zwischen den Markern: rückwärts von A nach B springen, vorwärts von B nach A
+                double span = lb - la;
+                if (_revPos < la || _revPos > lb) _revPos = la + (((_revPos - la) % span) + span) % span;
+            }
+            else if (double.IsFinite(dur) && dur > 0.2)
             {
                 double len = dur - 0.1;
                 while (_revPos < 0) _revPos += len;     // rückwärts: vom Anfang ans Ende
@@ -1111,6 +1160,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
 
         public void Dispose()
         {
+            _r._positions.TryRemove(Item.Id, out _);
             _image?.Dispose();
             _videoBitmap?.Dispose();
             _texture?.Dispose();
