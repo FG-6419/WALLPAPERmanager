@@ -37,7 +37,14 @@ internal sealed class SwatchPicker : FlowLayoutPanel
     public int Selected
     {
         get => _selected;
-        set { _selected = value; foreach (Control c in Controls) c.Invalidate(); }
+        set
+        {
+            if (_selected == value) return;   // nichts neu zeichnen, wenn sich nichts ändert (verhindert Flimmern)
+            int old = _selected;
+            _selected = value;
+            foreach (Control c in Controls)
+                if (c.Tag is int argb && (argb == old || argb == value)) c.Invalidate();
+        }
     }
 
     private void Pick(int argb)

@@ -655,7 +655,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
                 if (t.Width > _imageSize.Width * 1.3 && t.Height > _imageSize.Height * 1.3)
                     Open(CurrentFile);
             }
-            if (_isVideo) _texSize = Size.Empty;   // wird beim nächsten Bild neu bestimmt
+            // Videos: EnsureTexture vergleicht die Zielgröße bei jedem Bild selbst und legt die
+            // Textur nur neu an, wenn sie sich wirklich geändert hat (nicht bei jedem Verschieben).
         }
 
         /// <summary>true, wenn neu gezeichnet werden muss.</summary>

@@ -188,7 +188,14 @@ internal sealed class PinboardEditor : Form
                    "• Dateien aus dem Explorer hierher ziehen",
         });
 
-        _cmbFrame.SelectedIndexChanged += (_, _) => EditStyle(i => i.FrameStyle = (PinFrameStyle)_cmbFrame.SelectedIndex);
+        _cmbFrame.SelectedIndexChanged += (_, _) => EditStyle(i =>
+        {
+            i.FrameStyle = (PinFrameStyle)_cmbFrame.SelectedIndex;
+            // passende Standardfarbe, solange keine eigene gewählt wurde: Klebeband beige, Pinnnadel rot
+            if (i.FrameStyle == PinFrameStyle.Tape && i.AccentColor == PinColors.PinRed) i.AccentColor = PinColors.Tape;
+            if (i.FrameStyle == PinFrameStyle.Pin && i.AccentColor == PinColors.Tape) i.AccentColor = PinColors.PinRed;
+            if (i == _canvas.Selected) _accentColor.Selected = i.AccentColor;
+        });
         _frameColor.ColorPicked += c => EditStyle(i => i.FrameColor = c);
         _accentColor.ColorPicked += c => EditStyle(i => i.AccentColor = c);
         _chkShadow.CheckedChanged += (_, _) => EditStyle(i => i.Shadow = _chkShadow.Checked);
@@ -250,14 +257,25 @@ internal sealed class PinboardEditor : Form
         base.OnFormClosed(e);
     }
 
+    /// <summary>
+    /// Wird bei jeder Änderung aufgerufen – beim Ziehen also bei jeder Mausbewegung.
+    /// Deshalb hier nur das Nötigste aktualisieren (Drehwinkel), nicht das ganze Eigenschaftenfeld.
+    /// </summary>
     private void OnLayoutChanged()
     {
         _changed = true;
-        UpdateProps();
+        var i = _canvas.Selected;
+        if (i != null && _numRotation.Value != (decimal)Math.Clamp(i.Rotation, -180, 180))
+        {
+            _updatingProps = true;
+            _numRotation.Value = (decimal)Math.Clamp(i.Rotation, -180, 180);
+            _updatingProps = false;
+        }
         _previewTimer.Stop();
         _previewTimer.Start();
         _historyTimer.Stop();
         _historyTimer.Start();
+        if (!_btnUndo.Enabled) UpdateUndoButtons();
     }
 
     private void Edit(Action<PinItem> change)
@@ -273,6 +291,16 @@ internal sealed class PinboardEditor : Form
         if (_updatingProps) return;
         change(_styleTemplate);
         Edit(change);
+        UpdateStyleEnabled(_canvas.Selected);
+    }
+
+    /// <summary>Farbauswahl je nach Rahmenstil aktivieren (ändert sich nur bei Stilwechsel).</summary>
+    private void UpdateStyleEnabled(PinItem? i)
+    {
+        bool accent = i != null && i.FrameStyle is PinFrameStyle.Tape or PinFrameStyle.Pin;
+        bool frame = i != null && i.FrameStyle != PinFrameStyle.None;
+        if (_accentColor.Enabled != accent) _accentColor.Enabled = _lblAccent.Enabled = accent;
+        if (_frameColor.Enabled != frame) _frameColor.Enabled = frame;
     }
 
     private void ApplyFrameToAll()
@@ -303,9 +331,7 @@ internal sealed class PinboardEditor : Form
             _cmbFrame.SelectedIndex = (int)i.FrameStyle;
             _frameColor.Selected = i.FrameColor;
             _accentColor.Selected = i.AccentColor;
-            bool accent = i.FrameStyle is PinFrameStyle.Tape or PinFrameStyle.Pin;
-            _accentColor.Enabled = _lblAccent.Enabled = accent;
-            _frameColor.Enabled = i.FrameStyle != PinFrameStyle.None;
+            UpdateStyleEnabled(i);
             _chkShadow.Checked = i.Shadow;
             _chkSound.Checked = i.Sound;
             _chkShuffle.Checked = i.Shuffle;

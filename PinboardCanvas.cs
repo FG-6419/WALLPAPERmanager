@@ -289,21 +289,22 @@ internal sealed class PinboardCanvas : Control
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        // Die Elemente liegen schon in passender Größe vor; bilinear reicht für die Drehung und ist schnell.
+        g.InterpolationMode = InterpolationMode.Bilinear;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
 
         var o = Offset; float s = ViewScale;
         var screenRect = new RectangleF(o.X, o.Y, _screen.Width * s, _screen.Height * s);
         using (var bg = new SolidBrush(Color.FromArgb(_layout.BackgroundColor)))
             g.FillRectangle(bg, screenRect);
-        if (!string.IsNullOrEmpty(_layout.BackgroundImage) && ShellThumbnail.Get(_layout.BackgroundImage, 1024) is { } bgImg)
-            DrawCover(g, bgImg, screenRect);
+        DrawBackground(g, screenRect);
 
         var state = g.Save();
         g.SetClip(screenRect);
         g.TranslateTransform(o.X, o.Y);
         g.ScaleTransform(s, s);
-        foreach (var item in _layout.Items) DrawItem(g, item);
+        PruneCache();
+        foreach (var item in _layout.Items) DrawItem(g, item, s);
         if (_selected != null) DrawSelection(g, _selected, s);
         g.Restore(state);
 
@@ -314,12 +315,97 @@ internal sealed class PinboardCanvas : Control
             new Point((int)screenRect.X, (int)screenRect.Bottom + 2), Color.FromArgb(170, 255, 255, 255));
     }
 
-    private void DrawItem(Graphics g, PinItem item)
+    // ------------------------------------------------------------ Zwischenspeicher
+    // Jedes Element wird einmal (ungedreht, in Bildschirmauflösung der Ansicht) als Bild gerendert.
+    // Beim Verschieben/Drehen wird nur noch dieses Bild gezeichnet – das hält das Ziehen flüssig.
+
+    private sealed record CachedItem(string Key, Bitmap Bitmap, float Margin);
+    private readonly Dictionary<Guid, CachedItem> _cache = new();
+    private (string Key, Bitmap Bitmap)? _bgCache;
+
+    private void DrawItem(Graphics g, PinItem item, float scale)
     {
         var (cx, cy, w, h) = Px(item, _screen);
+        var c = GetCached(item, w, h, scale);
         var st = g.Save();
         g.TranslateTransform(cx, cy);
         g.RotateTransform((float)item.Rotation);
+        g.DrawImage(c.Bitmap, new RectangleF(-w / 2 - c.Margin, -h / 2 - c.Margin, w + 2 * c.Margin, h + 2 * c.Margin));
+        g.Restore(st);
+    }
+
+    private CachedItem GetCached(PinItem item, float w, float h, float scale)
+    {
+        int pw = Math.Max(1, (int)Math.Round(w * scale)), ph = Math.Max(1, (int)Math.Round(h * scale));
+        string key = $"{item.Source}|{item.FrameStyle}|{item.FrameColor}|{item.AccentColor}|{item.Fit}|{item.Shadow}|{pw}x{ph}";
+        if (_cache.TryGetValue(item.Id, out var c) && c.Key == key) return c;
+        c?.Bitmap.Dispose();
+
+        int m = (int)Math.Ceiling(Math.Min(pw, ph) * 0.28f) + 6;   // Platz für Schatten und Klebeband
+        var bmp = new Bitmap(pw + 2 * m, ph + 2 * m, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.TranslateTransform(bmp.Width / 2f, bmp.Height / 2f);
+            g.ScaleTransform(pw / w, ph / h);
+            DrawItemBody(g, item, w, h);
+        }
+        c = new CachedItem(key, bmp, m / scale);
+        _cache[item.Id] = c;
+        return c;
+    }
+
+    private void PruneCache()
+    {
+        if (_cache.Count <= _layout.Items.Count) return;
+        var ids = _layout.Items.Select(i => i.Id).ToHashSet();
+        foreach (var id in _cache.Keys.Where(k => !ids.Contains(k)).ToList())
+        {
+            _cache[id].Bitmap.Dispose();
+            _cache.Remove(id);
+        }
+    }
+
+    private void DrawBackground(Graphics g, RectangleF screenRect)
+    {
+        if (string.IsNullOrEmpty(_layout.BackgroundImage)) return;
+        var size = Size.Round(screenRect.Size);
+        string key = $"{_layout.BackgroundImage}|{size.Width}x{size.Height}";
+        if (_bgCache?.Key != key)
+        {
+            _bgCache?.Bitmap.Dispose();
+            _bgCache = null;
+            if (ShellThumbnail.Get(_layout.BackgroundImage, 1024) is { } img && size.Width > 0 && size.Height > 0)
+            {
+                var bmp = new Bitmap(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                using (var bg = Graphics.FromImage(bmp))
+                {
+                    bg.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    DrawCover(bg, img, new RectangleF(0, 0, size.Width, size.Height));
+                }
+                _bgCache = (key, bmp);
+            }
+        }
+        if (_bgCache is { } c) g.DrawImageUnscaled(c.Bitmap, (int)screenRect.X, (int)screenRect.Y);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            foreach (var c in _cache.Values) c.Bitmap.Dispose();
+            _cache.Clear();
+            _bgCache?.Bitmap.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    /// <summary>Zeichnet ein Element ungedreht mit Mittelpunkt im Ursprung (Rahmen, Inhalt, Verzierungen).</summary>
+    private static void DrawItemBody(Graphics g, PinItem item, float w, float h)
+    {
+        var st = g.Save();
         var outer = new RectangleF(-w / 2, -h / 2, w, h);
 
         var style = item.FrameStyle;

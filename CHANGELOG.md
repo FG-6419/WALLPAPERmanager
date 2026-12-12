@@ -2,6 +2,13 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.004 · 2026-12-12 12:24
+
+- Pinwand-Editor: Verschieben, Drehen und Skalieren laufen jetzt flüssig (gemessen etwa 7 statt 68 ms pro Zieh-Schritt). Jedes Element wird einmal fertig als Bild vorbereitet; beim Ziehen wird nur noch dieses Bild gezeichnet statt alle Vorschauen neu zu skalieren. Das Hintergrundbild wird ebenso zwischengespeichert.
+- Pinwand-Editor: Die Farbkreise flimmerten beim Ziehen, weil bei jeder Mausbewegung das ganze Eigenschaftenfeld neu aufgebaut wurde. Jetzt wird beim Ziehen nur noch der Drehwinkel aktualisiert, und ein Farbkreis zeichnet sich nur neu, wenn sich die Auswahl wirklich ändert.
+- Pinwand: Beim Verschieben im Editor wurden die Video-Texturen auf dem Desktop jedes Mal neu angelegt; jetzt nur noch, wenn sich die Größe wirklich ändert.
+- Rahmenstil „Mit Klebeband“ bekommt automatisch beiges Klebeband, „Mit Pinnnadel“ eine rote Nadel – solange keine eigene Farbe gewählt ist.
+
 ## 1.0.003 · 2026-12-12 12:04
 
 - Pinwand: Rahmenstile Ohne, Schmal, Klassisch, Polaroid (unten breiter), Abgerundet, Mit Klebeband und Mit Pinnnadel. Desktop und Editor zeichnen sie gleich.
