@@ -36,12 +36,26 @@ public readonly record struct FrameControl(FrameMode Mode, double Speed)
     public static string SpeedLabel(double s) =>
         s.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + "×";
 
-    /// <summary>Nächstes Tempo in der Liste (dir = +1 schneller, -1 langsamer).</summary>
-    public static double Step(double current, int dir)
+    /// <summary>
+    /// Durchgehende Tempo-Skala mit Richtung: ◀ 4× … ◀ 0,25× | ▶ 0,25× … ▶ 4× (negativ = rückwärts).
+    /// Das Mausrad wandert darauf entlang – über die langsamste Stufe hinaus kehrt sich die Richtung um.
+    /// </summary>
+    public static readonly double[] SignedSpeeds =
+        Speeds.Reverse().Select(s => -s).Concat(Speeds).ToArray();
+
+    /// <summary>Tempo mit Vorzeichen (negativ = rückwärts).</summary>
+    public double Signed => Mode == FrameMode.Backward ? -Speed : Speed;
+
+    public static FrameControl FromSigned(double signed) =>
+        new(signed < 0 ? FrameMode.Backward : FrameMode.Forward, Math.Abs(signed));
+
+    /// <summary>Eine Stufe weiter auf der Skala (dir = +1 Richtung vorwärts/schneller, -1 Richtung rückwärts).</summary>
+    public FrameControl StepSigned(int dir)
     {
-        int i = Array.FindIndex(Speeds, s => Math.Abs(s - current) < 0.001);
-        if (i < 0) i = Array.IndexOf(Speeds, 1.0);
-        return Speeds[Math.Clamp(i + dir, 0, Speeds.Length - 1)];
+        double cur = Signed;
+        int i = Array.FindIndex(SignedSpeeds, s => Math.Abs(s - cur) < 0.001);
+        if (i < 0) i = Array.IndexOf(SignedSpeeds, 1.0);
+        return FromSigned(SignedSpeeds[Math.Clamp(i + dir, 0, SignedSpeeds.Length - 1)]);
     }
 }
 

@@ -440,14 +440,16 @@ internal sealed class PinboardRenderer : IWallpaperSurface
 
     private void DrawModeBadge(ID2D1DeviceContext dc, ID2D1SolidColorBrush brush, Rect content, FrameMode mode, double speed)
     {
-        float r = Math.Clamp(Math.Min(content.Width, content.Height) * 0.07f, 10, 34);   // halbe Schildhöhe
-        float y = content.Top + r * 1.5f;
+        // klein und halbtransparent, damit es kaum auffällt
+        const float backAlpha = 0.28f, foreAlpha = 0.62f;
+        float r = Math.Clamp(Math.Min(content.Width, content.Height) * 0.028f, 6, 13);   // halbe Schildhöhe
+        float y = content.Top + r * 1.6f;
         if (mode == FrameMode.Paused)
         {
-            float x = content.Right - r * 1.5f;
-            brush.Color = new Color4(0, 0, 0, 0.55f);
+            float x = content.Right - r * 1.6f;
+            brush.Color = new Color4(0, 0, 0, backAlpha);
             dc.FillEllipse(new Ellipse(new Vector2(x, y), r, r), brush);
-            brush.Color = new Color4(1, 1, 1, 0.95f);
+            brush.Color = new Color4(1, 1, 1, foreAlpha);
             float bw = r * 0.26f, bh = r * 0.9f, gap = r * 0.18f;
             dc.FillRectangle(new Rect(x - gap - bw, y - bh / 2, bw, bh), brush);
             dc.FillRectangle(new Rect(x + gap, y - bh / 2, bw, bh), brush);
@@ -462,11 +464,11 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         using (var layout = _dwrite!.CreateTextLayout(text, format, 1000, 1000)) textW = layout.Metrics.Width;
         float arrow = r * 0.9f, pad = r * 0.55f;
         float w = pad + arrow + r * 0.35f + textW + pad;
-        float x0 = content.Right - r * 0.5f - w;
-        brush.Color = new Color4(0, 0, 0, 0.6f);
+        float x0 = content.Right - r * 0.6f - w;
+        brush.Color = new Color4(0, 0, 0, backAlpha);
         dc.FillRoundedRectangle(new RoundedRectangle(new System.Drawing.RectangleF(x0, y - r, w, 2 * r), r, r), brush);
 
-        brush.Color = new Color4(1, 1, 1, 0.95f);
+        brush.Color = new Color4(1, 1, 1, foreAlpha);
         float ax = x0 + pad, ah = arrow;
         using (var tri = _d2dFactory!.CreatePathGeometry())
         {

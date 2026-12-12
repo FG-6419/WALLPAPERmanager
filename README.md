@@ -29,7 +29,7 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
 - Right-click: choose video, choose folder, show pinboard, edit pinboard, next video, settings, about, exit
 - Settings: general, display (scaling, tiles), pinboard (frame rate), sound (volume), energy saving, info
 - Pinboard on the desktop: middle-click a frame to pause it (it then loads nothing new), use the mouse wheel to step the paused frame forward/back (Shift = bigger steps).
-- Ctrl + middle-click: frame menu – loop forward or backward at 0.25× to 4×; the mouse wheel then changes the speed.
+- Ctrl + middle-click: frame menu – loop forward/backward at 0.25× to 4×; the mouse wheel then changes the speed and flips the direction below 0.25×.
 - `WALLPAPERmanager.exe --editor` opens the pinboard editor directly, `--settings` the settings window.
 
 The user interface is in German.

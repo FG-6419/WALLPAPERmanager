@@ -2,6 +2,12 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.009 · 2026-12-12 15:41
+
+- Pinwand: Das Zustandssymbol im Rahmen (Pause bzw. „◀ 2×“) ist deutlich kleiner und halbtransparent, damit es kaum auffällt.
+- Rahmen-Menü (Strg + Mittelklick): Vorwärts und rückwärts sind in einem Menüpunkt „Schleife vor / zurück“ zusammengefasst – von oben nach unten ▶ vorwärts 4× … ▶ 0,25×, darunter ◀ rückwärts 0,25× … ◀ 4×.
+- Mausrad über einem Rahmen in Schleife: Rad hoch = Richtung vorwärts/schneller, Rad runter = langsamer bzw. schneller rückwärts. Wird es langsamer als 0,25×, kehrt sich die Richtung automatisch um (▶ 0,25× → ◀ 0,25× und umgekehrt). An den Enden (4×) bleibt das Tempo stehen.
+
 ## 1.0.008 · 2026-12-12 13:36
 
 - Pinwand: Rahmen auf dem Desktop vorwärts oder rückwärts in Schleife abspielen, mit 0,25×, 0,5×, 0,75×, 1×, 1,5×, 2× oder 4×. Ein Rahmen in Schleife lädt nichts aus seinem Ordner nach.

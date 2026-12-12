@@ -72,8 +72,10 @@ internal sealed class App : ApplicationContext
                 foreach (var r in _windows.OfType<PinboardRenderer>()) r.Scrub(item.Id, seconds);
                 return true;
             case FrameMode.Forward:
-            case FrameMode.Backward:  // Tempo ändern: Rad hoch = schneller
-                SetControl(item.Id, c with { Speed = FrameControl.Step(c.Speed, Math.Sign(delta)) });
+            case FrameMode.Backward:
+                // Tempo auf der Skala ◀ 4× … ◀ 0,25× | ▶ 0,25× … ▶ 4×: Rad hoch = Richtung vorwärts.
+                // Wird es langsamer als 0,25×, kehrt sich die Richtung automatisch um.
+                SetControl(item.Id, c.StepSigned(Math.Sign(delta)));
                 return true;
             default:
                 return false;          // normal laufender Rahmen: Mausrad nicht abfangen
@@ -97,17 +99,19 @@ internal sealed class App : ApplicationContext
         m.Items.Add(new ToolStripMenuItem("Anhalten", null, (_, _) => SetControl(item.Id, new FrameControl(FrameMode.Paused, 1)))
             { Checked = c.Mode == FrameMode.Paused });
 
-        foreach (var (mode, label) in new[] { (FrameMode.Forward, "Vorwärts in Schleife"), (FrameMode.Backward, "Rückwärts in Schleife") })
+        // Ein Menüpunkt für beide Richtungen, von oben nach unten wie das Mausrad: ▶ 4× … ▶ 0,25× | ◀ 0,25× … ◀ 4×
+        bool looping = c.Mode is FrameMode.Forward or FrameMode.Backward;
+        var loop = new ToolStripMenuItem("Schleife vor / zurück") { Checked = looping };
+        bool separated = false;
+        foreach (double s in FrameControl.SignedSpeeds.Reverse())
         {
-            var sub = new ToolStripMenuItem(label) { Checked = c.Mode == mode };
-            foreach (double s in FrameControl.Speeds)
-            {
-                var it = new ToolStripMenuItem(FrameControl.SpeedLabel(s), null, (_, _) => SetControl(item.Id, new FrameControl(mode, s)))
-                    { Checked = c.Mode == mode && Math.Abs(c.Speed - s) < 0.001 };
-                sub.DropDownItems.Add(it);
-            }
-            m.Items.Add(sub);
+            if (s < 0 && !separated) { loop.DropDownItems.Add(new ToolStripSeparator()); separated = true; }
+            var target = FrameControl.FromSigned(s);
+            string label = (s > 0 ? "▶  vorwärts " : "◀  rückwärts ") + FrameControl.SpeedLabel(Math.Abs(s));
+            loop.DropDownItems.Add(new ToolStripMenuItem(label, null, (_, _) => SetControl(item.Id, target))
+                { Checked = looping && Math.Abs(c.Signed - s) < 0.001 });
         }
+        m.Items.Add(loop);
 
         if (_controls.Count > 0)
         {
@@ -118,7 +122,7 @@ internal sealed class App : ApplicationContext
             });
         }
         m.Items.Add(new ToolStripSeparator());
-        m.Items.Add(new ToolStripMenuItem("Mausrad: angehalten spulen, in Schleife Tempo ändern") { Enabled = false });
+        m.Items.Add(new ToolStripMenuItem("Mausrad: angehalten spulen, in Schleife Tempo/Richtung ändern") { Enabled = false });
 
         _frameMenu = m;
         m.Show(pt);
