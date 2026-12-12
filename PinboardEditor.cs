@@ -29,6 +29,7 @@ internal sealed class PinboardEditor : Form
 
     // Eigenschaften des ausgewählten Elements
     private readonly Label _lblSource = new() { AutoSize = false, Width = 200, Height = 54 };
+    private readonly Button _btnSource = new() { Text = "Quelle ändern…", Width = 196, Height = 28, Margin = new Padding(3, 2, 3, 3) };
     private readonly ComboBox _cmbFrame = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 196 };
     private readonly SwatchPicker _frameColor;
     private readonly SwatchPicker _accentColor;
@@ -52,7 +53,7 @@ internal sealed class PinboardEditor : Form
     /// <summary>Vorheriger Stand (für "Abbrechen").</summary>
     public PinboardLayout Original => _original;
 
-    public PinboardEditor(PinboardLayout layout, Size screen, Action<PinboardLayout> preview)
+    public PinboardEditor(PinboardLayout layout, Size screen, Action<PinboardLayout> preview, bool liveAvailable = true)
     {
         _screen = screen;
         _preview = preview;
@@ -83,6 +84,14 @@ internal sealed class PinboardEditor : Form
         _historyTimer.Tick += (_, _) => { _historyTimer.Stop(); CommitHistory(); };
         CommitHistory();
         UpdateProps();
+
+        if (!liveAvailable)
+        {
+            // z. B. eine Konfiguration aus der Sammlung, die gerade nicht aktiv ist
+            _chkLive.Checked = false;
+            _chkLive.Enabled = false;
+            _chkLive.Text = "Live auf dem Desktop (nur bei der aktiven Konfiguration)";
+        }
     }
 
     // ------------------------------------------------------------ Symbolleiste
@@ -160,6 +169,12 @@ internal sealed class PinboardEditor : Form
 
         flow.Controls.Add(Caption("Ausgewähltes Element"));
         flow.Controls.Add(_lblSource);
+        flow.Controls.Add(_btnSource);
+        _tip.SetToolTip(_btnSource, "Anderes Video, Bild oder anderen Ordner in diesen Rahmen setzen –\nPosition, Größe, Drehung, Rahmen und Befestigung bleiben erhalten");
+        var sourceMenu = new ContextMenuStrip();
+        sourceMenu.Items.Add("Video oder Bild wählen…", null, (_, _) => ChangeSource(folder: false));
+        sourceMenu.Items.Add("Ordner wählen…", null, (_, _) => ChangeSource(folder: true));
+        _btnSource.Click += (_, _) => sourceMenu.Show(_btnSource, new Point(0, _btnSource.Height));
 
         flow.Controls.Add(Caption("Rahmen"));
         flow.Controls.Add(_cmbFrame);
@@ -352,7 +367,7 @@ internal sealed class PinboardEditor : Form
     {
         var i = _canvas.Selected;
         _updatingProps = true;
-        foreach (Control c in new Control[] { _cmbFrame, _cmbDeco, _frameColor, _accentColor, _chkShadow, _btnApplyAll, _chkSound, _cmbFit, _numRotation })
+        foreach (Control c in new Control[] { _btnSource, _cmbFrame, _cmbDeco, _frameColor, _accentColor, _chkShadow, _btnApplyAll, _chkSound, _cmbFit, _numRotation })
             c.Enabled = i != null;
         _cmbOrder.Enabled = _chkDistinct.Enabled = _numSeconds.Enabled = i?.IsFolder == true;
         foreach (var b in _needsSelection) b.Enabled = i != null;
@@ -505,6 +520,45 @@ internal sealed class PinboardEditor : Form
             _canvas.Selected = last;
             _canvas.NotifyChanged();
         }
+    }
+
+    /// <summary>Quelle des ausgewählten Rahmens ersetzen; alles andere (Lage, Größe, Rahmen …) bleibt.</summary>
+    private void ChangeSource(bool folder)
+    {
+        var i = _canvas.Selected;
+        if (i == null) return;
+        string? path = null;
+        if (folder)
+        {
+            using var dlg = new FolderBrowserDialog
+            {
+                Description = "Ordner für diesen Rahmen wählen – Videos und Bilder darin laufen nacheinander",
+                UseDescriptionForTitle = true,
+            };
+            if (i.IsFolder) dlg.SelectedPath = i.Source;
+            if (dlg.ShowDialog(this) == DialogResult.OK) path = dlg.SelectedPath;
+        }
+        else
+        {
+            using var dlg = new OpenFileDialog
+            {
+                Title = "Video oder Bild für diesen Rahmen wählen",
+                Filter = "Videos und Bilder|" + string.Join(";", Playlist.Extensions.Concat(Playlist.ImageExtensions).Select(x => "*" + x)) +
+                         "|Videos|" + string.Join(";", Playlist.Extensions.Select(x => "*" + x)) +
+                         "|Bilder|" + string.Join(";", Playlist.ImageExtensions.Select(x => "*" + x)) + "|Alle Dateien|*.*",
+            };
+            try
+            {
+                var dir = i.IsFolder ? i.Source : Path.GetDirectoryName(i.Source);
+                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) dlg.InitialDirectory = dir;
+            }
+            catch { }
+            if (dlg.ShowDialog(this) == DialogResult.OK) path = dlg.FileName;
+        }
+        if (path == null || string.Equals(path, i.Source, StringComparison.OrdinalIgnoreCase)) return;
+        i.Source = path;
+        _canvas.NotifyChanged();
+        UpdateProps();
     }
 
     /// <summary>Seitenverhältnis (Breite/Höhe) des Inhalts aus der Explorer-Vorschau.</summary>

@@ -270,6 +270,21 @@ internal sealed class App : ApplicationContext, IProfileHost
 
     public WallpaperProfile? CurrentAsProfile() => WallpaperProfile.FromCurrent(_s);
 
+    public Action<PinboardLayout>? LivePinboardPreview(Guid profileId) =>
+        profileId == _s.ActiveProfileId && _s.Profiles.Any(p => p.Id == profileId && p.Kind == ProfileKind.Pinboard)
+            ? ApplyPinboard : null;
+
+    public void RestoreActiveProfile()
+    {
+        var p = _s.Profiles.FirstOrDefault(x => x.Id == _s.ActiveProfileId);
+        if (p == null) return;
+        p.ApplyTo(_s);
+        if (_s.Mode == WallpaperMode.Pinboard && _windows.Count > 0 && _windows.All(w => w is PinboardRenderer))
+            foreach (var r in _windows.OfType<PinboardRenderer>()) r.Update(_s.Pinboard);
+        else RebuildWindows();
+        UpdateHitSnapshot();
+    }
+
     /// <summary>
     /// Nach Änderungen über Tray, Einstellungen oder Editor: die aktive Konfiguration übernimmt sie –
     /// solange die Art gleich bleibt. Sonst ist danach keine Konfiguration mehr aktiv.

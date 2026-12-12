@@ -38,9 +38,14 @@ internal sealed class ProfileEditForm : Form
 
     public WallpaperProfile Result => _p;
 
-    public ProfileEditForm(WallpaperProfile profile, bool isNew)
+    private readonly IProfileHost? _host;
+    private bool _liveChanged;   // Desktop zeigt per Live-Vorschau einen noch nicht gespeicherten Stand
+
+    public ProfileEditForm(WallpaperProfile profile, bool isNew, IProfileHost? host = null)
     {
         _p = profile.Clone();
+        _host = host;
+        FormClosed += (_, _) => { if (_liveChanged && DialogResult != DialogResult.OK) _host?.RestoreActiveProfile(); };
         Text = isNew ? "Neue Konfiguration" : $"Konfiguration – {profile.DisplayName}";
         StartPosition = FormStartPosition.CenterParent;
         Size = new Size(820, 640);
@@ -87,7 +92,7 @@ internal sealed class ProfileEditForm : Form
         right.Controls.Add(Caption("Vorschau"));
         right.Controls.Add(_preview);
         var refresh = new Button { Text = "Vorschau aktualisieren", Width = 190, Height = 28 };
-        refresh.Click += (_, _) => UpdatePreview();
+        refresh.Click += (_, _) => RefreshPreview();
         right.Controls.Add(refresh);
         right.Controls.Add(new Label
         {
@@ -280,14 +285,28 @@ internal sealed class ProfileEditForm : Form
     private void EditPinboard()
     {
         var screen = Screen.PrimaryScreen!.Bounds.Size;
-        // ohne Live-Vorschau auf dem Desktop (die Konfiguration ist evtl. gerade nicht aktiv)
-        using var ed = new PinboardEditor(_p.Pinboard, screen, _ => { });
+        // Live-Vorschau auf dem Desktop nur, wenn diese Konfiguration gerade aktiv ist
+        var live = _host?.LivePinboardPreview(_p.Id);
+        using var ed = new PinboardEditor(_p.Pinboard, screen, live ?? (_ => { }), liveAvailable: live != null);
         if (ed.ShowDialog(this) == DialogResult.OK)
         {
             _p.Pinboard = ed.Result.Clone();
+            if (live != null) _liveChanged = true;   // endgültig erst mit "Speichern"; "Abbrechen" stellt zurück
             UpdatePinInfo();
             UpdatePreview();
         }
+        else if (live != null) _host!.RestoreActiveProfile();
+    }
+
+    /// <summary>"Vorschau aktualisieren": Vorschaubilder und Ordnerinhalte frisch laden (z. B. wenn ein
+    /// Laufwerk vorher nicht erreichbar war) und neu zeichnen.</summary>
+    private void RefreshPreview()
+    {
+        ReadValues();
+        ShellThumbnail.Invalidate(_p.Source);
+        ShellThumbnail.Invalidate(_p.Pinboard.BackgroundImage);
+        foreach (var i in _p.Pinboard.Items) ShellThumbnail.Invalidate(i.Source);
+        UpdatePreview();
     }
 
     // ------------------------------------------------------------ Bausteine

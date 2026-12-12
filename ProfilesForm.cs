@@ -12,6 +12,10 @@ internal interface IProfileHost
     void DeleteProfile(Guid id);
     /// <summary>Den gerade laufenden Hintergrund als neue Konfiguration (null, wenn nichts läuft).</summary>
     WallpaperProfile? CurrentAsProfile();
+    /// <summary>Live-Vorschau für den Pinwand-Editor einer Konfiguration – nur wenn sie gerade aktiv ist, sonst null.</summary>
+    Action<PinboardLayout>? LivePinboardPreview(Guid profileId);
+    /// <summary>Desktop wieder auf den gespeicherten Stand der aktiven Konfiguration setzen (nach abgebrochener Live-Vorschau).</summary>
+    void RestoreActiveProfile();
     event Action? ProfilesChanged;
 }
 
@@ -113,7 +117,7 @@ internal sealed class ProfilesForm : Form
 
     private void EditProfile(WallpaperProfile p, bool isNew)
     {
-        using var dlg = new ProfileEditForm(p, isNew);
+        using var dlg = new ProfileEditForm(p, isNew, _host);
         var r = dlg.ShowDialog(this);
         if (r == DialogResult.OK) _host.SaveProfile(dlg.Result);
         else if (r == DialogResult.Abort && !isNew) _host.DeleteProfile(p.Id);   // "Löschen"

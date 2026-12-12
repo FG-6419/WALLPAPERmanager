@@ -74,6 +74,8 @@ internal static class PathCache
         Folders[path] = (f, now.AddSeconds(30));
         return f;
     }
+
+    public static void Invalidate(string path) => Folders.TryRemove(path, out _);
 }
 
 /// <summary>Rahmenstil. Die Werte 5/6 (früher "Mit Klebeband"/"Mit Pinnnadel") werden beim Laden in

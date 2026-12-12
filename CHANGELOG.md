@@ -2,6 +2,12 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.013 · 2026-12-12 18:18
+
+- Pinwand-Editor: „Quelle ändern…“ setzt ein anderes Video, Bild oder einen anderen Ordner in den ausgewählten Rahmen. Position, Größe, Drehung, Rahmen und Befestigung bleiben erhalten.
+- Pinwand-Editor aus der Wallpaper-Sammlung (Rechtsklick → „Pinwand bearbeiten…“): Die Live-Vorschau auf dem Desktop funktioniert jetzt, wenn die Konfiguration aktiv ist; „Abbrechen“ stellt den gespeicherten Stand wieder her. Bei inaktiven Konfigurationen ist das Häkchen ausgegraut und sagt warum (vorher war es angehakt, hatte aber keine Wirkung).
+- Konfigurations-Einstellungen: „Vorschau aktualisieren“ lädt Vorschaubilder und Ordnerinhalte jetzt frisch. Vorher merkte sich die App fehlende Vorschauen (z. B. von einem gerade nicht erreichbaren Laufwerk) dauerhaft, sodass der Knopf scheinbar nichts tat. Fehlende Vorschauen werden außerdem nach kurzer Zeit von selbst neu versucht.
+
 ## 1.0.012 · 2026-12-12 17:36
 
 - Tray-Menü: „Windows-Hintergrund anzeigen“ schaltet die eigene Anzeige aus (normaler Windows-Hintergrund sichtbar) und wieder ein, ohne die App zu beenden. Eine Konfiguration oder Quelle wählen schaltet automatisch wieder ein.
