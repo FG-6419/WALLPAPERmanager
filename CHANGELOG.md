@@ -2,6 +2,15 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.003 · 2026-12-12 12:04
+
+- Pinwand: Rahmenstile Ohne, Schmal, Klassisch, Polaroid (unten breiter), Abgerundet, Mit Klebeband und Mit Pinnnadel. Desktop und Editor zeichnen sie gleich.
+- Rahmenfarbe frei wählbar: zwölf Farbfelder zur Schnellauswahl (Papierweiß, Schwarz, Holz, Gold, Silber, Pastelltöne …) oder eine eigene Farbe. Klebeband und Pinnnadel haben eine eigene Farbe.
+- „Rahmen für alle übernehmen“ überträgt Stil, Farben und Schatten auf alle Elemente; neu hinzugefügte Elemente bekommen den zuletzt benutzten Rahmen.
+- Editor: Symbolleiste mit Symbol-Buttons statt Menütexten, mit Hovertexten zur Funktion und Tastenkürzeln. Buttons, die ein ausgewähltes Element brauchen, sind ohne Auswahl ausgegraut.
+- Editor: Rückgängig und Wiederholen (Strg+Z / Strg+Y, bis 100 Schritte); Strg+O fügt Videos oder Bilder hinzu.
+- Pinwände aus 1.0.002 werden übernommen: „Rahmen an“ wird zu „Klassisch“, „Rahmen aus“ zu „Ohne“.
+
 ## 1.0.002 · 2026-12-12 11:45
 
 - Neu: Pinwand. Videos, Bilder und Ordner frei auf dem Desktop anordnen – in beliebiger Größe (höchstens so groß wie der Bildschirm), um beliebige Winkel gedreht und überlappend, wahlweise mit weißem Rahmen und Schatten.

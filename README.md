@@ -17,8 +17,9 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
   - Each tile decodes its own video (in hardware), so the load grows with the number of tiles. Sound comes from the first tile only.
   - Rotation metadata of phone videos is respected.
 
-- **Pinboard:** arrange videos, pictures and folders freely – any size (up to the screen size), rotated and overlapping, with a white frame and shadow, on a background color or picture.
-  - Editor with a live preview on the desktop: move, resize, rotate, layers, drag & drop from Explorer.
+- **Pinboard:** arrange videos, pictures and folders freely – any size (up to the screen size), rotated and overlapping, with a shadow, on a background color or picture.
+  - Frame styles: thin, classic, Polaroid, rounded, with tape, with a pushpin – in any color.
+  - Editor with a live preview on the desktop: move, resize, rotate, layers, undo/redo, drag & drop from Explorer.
   - A folder item shows its videos and pictures one after another.
   - Everything is drawn with Direct3D/Direct2D into a single window; videos are decoded in hardware (Media Engine). At most 30 frames per second, and nothing is redrawn while nothing moves.
 

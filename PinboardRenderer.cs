@@ -52,7 +52,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     private IMFDXGIDeviceManager? _dxgiManager;
     private IMFMediaEngineClassFactory? _engineFactory;
     private IWICImagingFactory? _wic;
-    private ID2D1SolidColorBrush? _white, _shadow, _placeholder;
+    private ID2D1SolidColorBrush? _brush, _shadow, _placeholder;
     private ID2D1Bitmap1? _background;
     private string? _backgroundPath;
     private readonly Dictionary<Guid, Slot> _slots = new();
@@ -207,7 +207,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         _dc.Target = _target;
         _dc.AntialiasMode = Vortice.Direct2D1.AntialiasMode.PerPrimitive;
 
-        _white = _dc.CreateSolidColorBrush(new Color4(0.97f, 0.97f, 0.95f, 1f));
+        _brush = _dc.CreateSolidColorBrush(new Color4(0.97f, 0.97f, 0.95f, 1f));
         _shadow = _dc.CreateSolidColorBrush(new Color4(0f, 0f, 0f, 0.10f));
         _placeholder = _dc.CreateSolidColorBrush(new Color4(0.12f, 0.12f, 0.12f, 1f));
 
@@ -222,7 +222,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         foreach (var s in _slots.Values) s.Dispose();
         _slots.Clear();
         _background?.Dispose();
-        _white?.Dispose(); _shadow?.Dispose(); _placeholder?.Dispose();
+        _brush?.Dispose(); _shadow?.Dispose(); _placeholder?.Dispose();
         _target?.Dispose();
         _dc?.Dispose();
         _d2dDevice?.Dispose();
@@ -303,47 +303,111 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         foreach (var item in _layout.Items)
         {
             if (!_slots.TryGetValue(item.Id, out var slot)) continue;
-            var g = Geometry(item);
-            dc.Transform = Matrix3x2.CreateRotation((float)(item.Rotation * Math.PI / 180), new Vector2(g.Cx, g.Cy));
-
-            var outer = new Rect(g.Cx - g.W / 2, g.Cy - g.H / 2, g.W, g.H);
-            if (item.Shadow)
-            {
-                float s = Math.Max(3f, Math.Min(g.W, g.H) * 0.018f);
-                for (int i = 1; i <= 4; i++)
-                {
-                    float grow = s * i / 3f;
-                    var r = new RoundedRectangle(
-                        new System.Drawing.RectangleF(outer.Left + s * 0.5f - grow, outer.Top + s * 0.9f - grow, outer.Width + 2 * grow, outer.Height + 2 * grow),
-                        grow, grow);
-                    dc.FillRoundedRectangle(r, _shadow!);
-                }
-            }
-            if (item.Frame) dc.FillRectangle(outer, _white!);
-
-            var content = g.Content;
-            var bmp = slot.Bitmap;
-            if (bmp == null)
-            {
-                dc.FillRectangle(content, _placeholder!);
-                continue;
-            }
-            var ps = slot.ContentSize;
-            if (item.Fit == PinFit.Fill)
-                dc.DrawBitmap(bmp, content, 1f, Vortice.Direct2D1.BitmapInterpolationMode.Linear,
-                    CoverSource(ps.Width, ps.Height, content.Width, content.Height));
-            else
-            {
-                if (!item.Frame) { } else dc.FillRectangle(content, _white!);
-                dc.DrawBitmap(bmp, FitRect(ps.Width, ps.Height, content), 1f,
-                    Vortice.Direct2D1.BitmapInterpolationMode.Linear, null);
-            }
+            DrawItem(dc, item, slot);
         }
 
         dc.Transform = Matrix3x2.Identity;
         var hr = dc.EndDraw();
         hr.CheckError();
         _swapChain!.Present(0, PresentFlags.None).CheckError();
+    }
+
+    private void DrawItem(ID2D1DeviceContext dc, PinItem item, Slot slot)
+    {
+        var g = Geometry(item);
+        var itemTransform = Matrix3x2.CreateRotation((float)(item.Rotation * Math.PI / 180), new Vector2(g.Cx, g.Cy));
+        dc.Transform = itemTransform;
+
+        var style = item.FrameStyle;
+        var outer = new System.Drawing.RectangleF(g.Cx - g.W / 2, g.Cy - g.H / 2, g.W, g.H);
+        float radius = PinFrame.Radius(style, g.W, g.H);
+        var brush = _brush!;
+
+        if (item.Shadow)
+        {
+            float s = Math.Max(3f, Math.Min(g.W, g.H) * 0.018f);
+            for (int i = 1; i <= 4; i++)
+            {
+                float grow = s * i / 3f;
+                var r = new RoundedRectangle(
+                    new System.Drawing.RectangleF(outer.Left + s * 0.5f - grow, outer.Top + s * 0.9f - grow, outer.Width + 2 * grow, outer.Height + 2 * grow),
+                    grow + radius, grow + radius);
+                dc.FillRoundedRectangle(r, _shadow!);
+            }
+        }
+
+        if (style != PinFrameStyle.None)
+        {
+            brush.Color = ToColor(item.FrameColor);
+            if (radius > 0) dc.FillRoundedRectangle(new RoundedRectangle(outer, radius, radius), brush);
+            else dc.FillRectangle(new Rect(outer.X, outer.Y, outer.Width, outer.Height), brush);
+        }
+
+        // Inhalt (bei abgerundetem Rahmen mit abgerundeten Ecken beschnitten)
+        var content = g.Content;
+        float inner = PinFrame.InnerRadius(style, g.W, g.H);
+        ID2D1RoundedRectangleGeometry? mask = null;
+        if (inner > 0)
+        {
+            mask = _d2dFactory!.CreateRoundedRectangleGeometry(new RoundedRectangle(
+                new System.Drawing.RectangleF(content.Left, content.Top, content.Width, content.Height), inner, inner));
+            dc.PushLayer(new LayerParameters1
+            {
+                ContentBounds = new Rect(content.Left, content.Top, content.Width, content.Height),
+                GeometricMask = mask,
+                MaskAntialiasMode = Vortice.Direct2D1.AntialiasMode.PerPrimitive,
+                MaskTransform = Matrix3x2.Identity,
+                Opacity = 1f,
+            }, null!);
+        }
+
+        var bmp = slot.Bitmap;
+        if (bmp == null) dc.FillRectangle(content, _placeholder!);
+        else
+        {
+            var ps = slot.ContentSize;
+            if (item.Fit == PinFit.Fill)
+                dc.DrawBitmap(bmp, content, 1f, Vortice.Direct2D1.BitmapInterpolationMode.Linear,
+                    CoverSource(ps.Width, ps.Height, content.Width, content.Height));
+            else
+                dc.DrawBitmap(bmp, FitRect(ps.Width, ps.Height, content), 1f,
+                    Vortice.Direct2D1.BitmapInterpolationMode.Linear, null);
+        }
+
+        if (mask != null)
+        {
+            dc.PopLayer();
+            mask.Dispose();
+        }
+
+        // Verzierungen
+        var accent = Color.FromArgb(item.AccentColor);
+        if (style == PinFrameStyle.Tape)
+        {
+            brush.Color = new Color4(accent.R / 255f, accent.G / 255f, accent.B / 255f, 0.78f);
+            foreach (var t in PinFrame.TapeStrips(g.W, g.H))
+            {
+                var c = new Vector2(g.Cx + t.Cx, g.Cy + t.Cy);
+                dc.Transform = Matrix3x2.CreateRotation(t.Angle * MathF.PI / 180, c) * itemTransform;
+                dc.FillRectangle(new Rect(c.X - t.W / 2, c.Y - t.H / 2, t.W, t.H), brush);
+            }
+            dc.Transform = itemTransform;
+        }
+        else if (style == PinFrameStyle.Pin)
+        {
+            var p = PinFrame.PinHead(g.W, g.H);
+            float x = g.Cx + p.Cx, y = g.Cy + p.Cy, r = p.R;
+            brush.Color = new Color4(0, 0, 0, 0.28f);
+            dc.FillEllipse(new Ellipse(new Vector2(x + r * 0.35f, y + r * 0.5f), r, r), brush);
+            brush.Color = new Color4(accent.R / 255f, accent.G / 255f, accent.B / 255f, 1f);
+            dc.FillEllipse(new Ellipse(new Vector2(x, y), r, r), brush);
+            brush.Color = new Color4(0, 0, 0, 0.18f);
+            dc.FillEllipse(new Ellipse(new Vector2(x + r * 0.15f, y + r * 0.2f), r * 0.75f, r * 0.75f), brush);
+            brush.Color = new Color4(accent.R / 255f, accent.G / 255f, accent.B / 255f, 1f);
+            dc.FillEllipse(new Ellipse(new Vector2(x - r * 0.1f, y - r * 0.1f), r * 0.72f, r * 0.72f), brush);
+            brush.Color = new Color4(1, 1, 1, 0.55f);
+            dc.FillEllipse(new Ellipse(new Vector2(x - r * 0.35f, y - r * 0.38f), r * 0.25f, r * 0.2f), brush);
+        }
     }
 
     private readonly record struct ItemGeometry(float Cx, float Cy, float W, float H, Rect Content);
@@ -353,12 +417,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         float w = (float)(Math.Clamp(item.W, 0.01, 1) * _bounds.Width);
         float h = (float)(Math.Clamp(item.H, 0.01, 1) * _bounds.Height);
         float cx = (float)(item.X * _bounds.Width), cy = (float)(item.Y * _bounds.Height);
-        var content = new Rect(cx - w / 2, cy - h / 2, w, h);
-        if (item.Frame)
-        {
-            float b = Math.Max(4f, Math.Min(w, h) * 0.035f);
-            content = new Rect(content.Left + b, content.Top + b, Math.Max(1, w - 2 * b), Math.Max(1, h - 2 * b));
-        }
+        var i = PinFrame.Insets(item.FrameStyle, w, h);
+        var content = new Rect(cx - w / 2 + i.L, cy - h / 2 + i.T, Math.Max(1, w - i.L - i.R), Math.Max(1, h - i.T - i.B));
         return new ItemGeometry(cx, cy, w, h, content);
     }
 

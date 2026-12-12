@@ -23,6 +23,93 @@ public sealed class PinboardLayout
 
 public enum PinFit { Fill, Fit }
 
+public enum PinFrameStyle { None, Thin, Classic, Polaroid, Rounded, Tape, Pin }
+
+public static class PinColors
+{
+    public const int Paper = unchecked((int)0xFFF7F7F2);
+    public const int PinRed = unchecked((int)0xFFD32F2F);
+    public const int Tape = unchecked((int)0xFFF3E3B5);
+
+    /// <summary>Schnellauswahl im Editor.</summary>
+    public static readonly (string Name, int Argb)[] FramePresets =
+    {
+        ("Papierweiß", Paper), ("Reinweiß", unchecked((int)0xFFFFFFFF)), ("Creme", unchecked((int)0xFFF1E6CF)),
+        ("Schwarz", unchecked((int)0xFF1A1A1A)), ("Grau", unchecked((int)0xFF8A8A8A)), ("Holz", unchecked((int)0xFF8D5B34)),
+        ("Gold", unchecked((int)0xFFC9A44C)), ("Silber", unchecked((int)0xFFC0C4C8)), ("Rosé", unchecked((int)0xFFF2C4CE)),
+        ("Mint", unchecked((int)0xFFBFE3D0)), ("Himmelblau", unchecked((int)0xFFBBD7F0)), ("Rot", unchecked((int)0xFFB3261E)),
+    };
+
+    public static readonly (string Name, int Argb)[] AccentPresets =
+    {
+        ("Rot", PinRed), ("Klebeband beige", Tape), ("Gelb", unchecked((int)0xFFF6C744)), ("Grün", unchecked((int)0xFF43A047)),
+        ("Blau", unchecked((int)0xFF1E88E5)), ("Lila", unchecked((int)0xFF8E44AD)), ("Rosa", unchecked((int)0xFFF48FB1)),
+        ("Schwarz", unchecked((int)0xFF222222)), ("Weiß", unchecked((int)0xFFFFFFFF)), ("Silber", unchecked((int)0xFFB8BEC4)),
+    };
+}
+
+/// <summary>Maße der Rahmenstile – gemeinsam für Desktop-Renderer und Editor, damit beide gleich aussehen.</summary>
+public static class PinFrame
+{
+    public static string Label(PinFrameStyle s) => s switch
+    {
+        PinFrameStyle.None => "Ohne Rahmen",
+        PinFrameStyle.Thin => "Schmal",
+        PinFrameStyle.Classic => "Klassisch",
+        PinFrameStyle.Polaroid => "Polaroid (unten breiter)",
+        PinFrameStyle.Rounded => "Abgerundet",
+        PinFrameStyle.Tape => "Mit Klebeband",
+        PinFrameStyle.Pin => "Mit Pinnnadel",
+        _ => s.ToString(),
+    };
+
+    /// <summary>Rahmenbreiten links, oben, rechts, unten in Pixeln.</summary>
+    public static (float L, float T, float R, float B) Insets(PinFrameStyle s, float w, float h)
+    {
+        float m = Math.Min(w, h);
+        float b = s switch
+        {
+            PinFrameStyle.None => 0,
+            PinFrameStyle.Thin => Math.Max(2f, m * 0.012f),
+            PinFrameStyle.Polaroid => Math.Max(5f, m * 0.045f),
+            _ => Math.Max(4f, m * 0.035f),
+        };
+        float bottom = s == PinFrameStyle.Polaroid ? Math.Max(14f, m * 0.16f) : b;
+        return (b, b, b, bottom);
+    }
+
+    /// <summary>Eckenradius des äußeren Rahmens (0 = eckig).</summary>
+    public static float Radius(PinFrameStyle s, float w, float h) =>
+        s == PinFrameStyle.Rounded ? Math.Min(w, h) * 0.07f : 0;
+
+    /// <summary>Eckenradius des Inhalts innerhalb des Rahmens.</summary>
+    public static float InnerRadius(PinFrameStyle s, float w, float h)
+    {
+        if (s != PinFrameStyle.Rounded) return 0;
+        var i = Insets(s, w, h);
+        return Math.Max(0, Radius(s, w, h) - i.L * 0.8f);
+    }
+
+    /// <summary>Klebestreifen oben links und oben rechts: Mitte, Größe, Winkel (Element-Koordinaten, Mitte = 0/0).</summary>
+    public static (float Cx, float Cy, float W, float H, float Angle)[] TapeStrips(float w, float h)
+    {
+        float tw = Math.Clamp(Math.Min(w, h) * 0.32f, 30, 260), th = tw * 0.30f;
+        return new[]
+        {
+            (-w / 2 + tw * 0.28f, -h / 2 + th * 0.15f, tw, th, -38f),
+            (w / 2 - tw * 0.28f, -h / 2 + th * 0.15f, tw, th, 38f),
+        };
+    }
+
+    /// <summary>Pinnnadel oben in der Mitte: Mitte und Radius des Kopfes.</summary>
+    public static (float Cx, float Cy, float R) PinHead(float w, float h)
+    {
+        float r = Math.Clamp(Math.Min(w, h) * 0.06f, 7, 48);
+        var i = Insets(PinFrameStyle.Pin, w, h);
+        return (0, -h / 2 + Math.Max(i.T, r * 1.2f), r);
+    }
+}
+
 public sealed class PinItem
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -36,7 +123,20 @@ public sealed class PinItem
     public double H { get; set; } = 0.3;
     /// <summary>Drehung in Grad, im Uhrzeigersinn.</summary>
     public double Rotation { get; set; }
-    public bool Frame { get; set; } = true;
+    public PinFrameStyle FrameStyle { get; set; } = PinFrameStyle.Classic;
+    /// <summary>Farbe des Rahmens (ARGB).</summary>
+    public int FrameColor { get; set; } = PinColors.Paper;
+    /// <summary>Farbe von Klebeband bzw. Pinnnadel (ARGB).</summary>
+    public int AccentColor { get; set; } = PinColors.PinRed;
+
+    /// <summary>Nur zum Lesen älterer Einstellungen (bis 1.0.002: "Frame": true/false).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Frame
+    {
+        get => null;
+        set { if (value == false) FrameStyle = PinFrameStyle.None; }
+    }
+
     public bool Shadow { get; set; } = true;
     public bool Sound { get; set; }
     public PinFit Fit { get; set; } = PinFit.Fill;

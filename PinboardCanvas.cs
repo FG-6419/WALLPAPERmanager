@@ -322,24 +322,34 @@ internal sealed class PinboardCanvas : Control
         g.RotateTransform((float)item.Rotation);
         var outer = new RectangleF(-w / 2, -h / 2, w, h);
 
+        var style = item.FrameStyle;
+        float radius = PinFrame.Radius(style, w, h);
         if (item.Shadow)
         {
             float sh = Math.Max(3f, Math.Min(w, h) * 0.018f);
+            using var b = new SolidBrush(Color.FromArgb(26, 0, 0, 0));
             for (int i = 1; i <= 4; i++)
             {
                 float grow = sh * i / 3f;
-                using var b = new SolidBrush(Color.FromArgb(26, 0, 0, 0));
-                g.FillRectangle(b, outer.X + sh * 0.5f - grow, outer.Y + sh * 0.9f - grow, outer.Width + 2 * grow, outer.Height + 2 * grow);
+                var r = new RectangleF(outer.X + sh * 0.5f - grow, outer.Y + sh * 0.9f - grow, outer.Width + 2 * grow, outer.Height + 2 * grow);
+                using var path = RoundedRect(r, grow + radius);
+                g.FillPath(b, path);
             }
         }
-        var content = outer;
-        if (item.Frame)
+
+        if (style != PinFrameStyle.None)
         {
-            using var white = new SolidBrush(Color.FromArgb(247, 247, 242));
-            g.FillRectangle(white, outer);
-            float b = Math.Max(4f, Math.Min(w, h) * 0.035f);
-            content = RectangleF.Inflate(outer, -b, -b);
+            using var fb = new SolidBrush(Color.FromArgb(item.FrameColor));
+            if (radius > 0) { using var path = RoundedRect(outer, radius); g.FillPath(fb, path); }
+            else g.FillRectangle(fb, outer);
         }
+        var ins = PinFrame.Insets(style, w, h);
+        var content = new RectangleF(outer.X + ins.L, outer.Y + ins.T, Math.Max(1, w - ins.L - ins.R), Math.Max(1, h - ins.T - ins.B));
+
+        float inner = PinFrame.InnerRadius(style, w, h);
+        GraphicsPath? clip = null;
+        Region? oldClip = null;
+        if (inner > 0) { oldClip = g.Clip; clip = RoundedRect(content, inner); g.SetClip(clip, CombineMode.Intersect); }
 
         var thumb = ShellThumbnail.Get(item.Source);
         if (thumb != null)
@@ -347,7 +357,7 @@ internal sealed class PinboardCanvas : Control
             if (item.Fit == PinFit.Fill) DrawCover(g, thumb, content);
             else
             {
-                if (!item.Frame) { using var dark = new SolidBrush(Color.FromArgb(30, 30, 30)); g.FillRectangle(dark, content); }
+                if (style == PinFrameStyle.None) { using var dark = new SolidBrush(Color.FromArgb(30, 30, 30)); g.FillRectangle(dark, content); }
                 float sc = Math.Min(content.Width / thumb.Width, content.Height / thumb.Height);
                 float tw = thumb.Width * sc, th = thumb.Height * sc;
                 g.DrawImage(thumb, content.X + (content.Width - tw) / 2, content.Y + (content.Height - th) / 2, tw, th);
@@ -357,6 +367,36 @@ internal sealed class PinboardCanvas : Control
         {
             using var dark = new SolidBrush(Color.FromArgb(60, 60, 60));
             g.FillRectangle(dark, content);
+        }
+        if (clip != null) { g.Clip = oldClip!; oldClip!.Dispose(); clip.Dispose(); }
+
+        // Verzierungen (wie auf dem Desktop)
+        var accent = Color.FromArgb(item.AccentColor);
+        if (style == PinFrameStyle.Tape)
+        {
+            using var tb = new SolidBrush(Color.FromArgb(200, accent));
+            foreach (var t in PinFrame.TapeStrips(w, h))
+            {
+                var ts = g.Save();
+                g.TranslateTransform(t.Cx, t.Cy);
+                g.RotateTransform(t.Angle);
+                g.FillRectangle(tb, -t.W / 2, -t.H / 2, t.W, t.H);
+                g.Restore(ts);
+            }
+        }
+        else if (style == PinFrameStyle.Pin)
+        {
+            var p = PinFrame.PinHead(w, h);
+            using var shadowB = new SolidBrush(Color.FromArgb(72, 0, 0, 0));
+            using var head = new SolidBrush(Color.FromArgb(255, accent));
+            using var dim = new SolidBrush(Color.FromArgb(46, 0, 0, 0));
+            using var hi = new SolidBrush(Color.FromArgb(140, 255, 255, 255));
+            float r = p.R;
+            g.FillEllipse(shadowB, p.Cx + r * 0.35f - r, p.Cy + r * 0.5f - r, 2 * r, 2 * r);
+            g.FillEllipse(head, p.Cx - r, p.Cy - r, 2 * r, 2 * r);
+            g.FillEllipse(dim, p.Cx + r * 0.15f - r * 0.75f, p.Cy + r * 0.2f - r * 0.75f, 1.5f * r, 1.5f * r);
+            g.FillEllipse(head, p.Cx - r * 0.1f - r * 0.72f, p.Cy - r * 0.1f - r * 0.72f, 1.44f * r, 1.44f * r);
+            g.FillEllipse(hi, p.Cx - r * 0.35f - r * 0.25f, p.Cy - r * 0.38f - r * 0.2f, r * 0.5f, r * 0.4f);
         }
 
         // kleines Kennzeichen: Video / Ordner
@@ -399,6 +439,19 @@ internal sealed class PinboardCanvas : Control
                 g.DrawRectangle(solid, r.X, r.Y, r.Width, r.Height);
             }
         g.Restore(st);
+    }
+
+    private static GraphicsPath RoundedRect(RectangleF r, float radius)
+    {
+        var p = new GraphicsPath();
+        float d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
+        if (d <= 0.5f) { p.AddRectangle(r); return p; }
+        p.AddArc(r.X, r.Y, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure();
+        return p;
     }
 
     private static void DrawCover(Graphics g, Image img, RectangleF dst)
