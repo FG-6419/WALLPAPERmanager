@@ -9,6 +9,11 @@ namespace WALLPAPERmanager;
 /// deshalb werden Mittelklick und Mausrad hier abgefangen – aber nur, wenn der Zeiger
 /// wirklich auf dem Desktop steht (nicht über einem Programmfenster).
 /// Linksklick, Doppelklick und Rechtsklick werden nie angefasst.
+///
+/// Der Hook läuft in einem eigenen Thread mit eigener Nachrichtenschleife: Windows entfernt einen
+/// Low-Level-Hook stillschweigend, wenn er einmal zu langsam antwortet. Im Haupt-Thread hätte schon
+/// ein kurzes Warten (z. B. auf ein langsames Laufwerk) die Steuerung dauerhaft abgeschaltet.
+/// Der Handler wird deshalb auf diesem Hook-Thread aufgerufen und muss schnell und threadsicher sein.
 /// </summary>
 internal sealed class DesktopMouseHook : IDisposable
 {
@@ -18,10 +23,15 @@ internal sealed class DesktopMouseHook : IDisposable
     public delegate bool Handler(Point screenPoint, Kind kind, int wheelDelta, bool shift, bool ctrl);
 
     private const int WH_MOUSE_LL = 14;
-    private const int WM_MBUTTONDOWN = 0x0207, WM_MBUTTONUP = 0x0208, WM_MOUSEWHEEL = 0x020A;
+    private const int WM_MBUTTONDOWN = 0x0207, WM_MBUTTONUP = 0x0208, WM_MOUSEWHEEL = 0x020A, WM_QUIT = 0x0012, WM_TIMER = 0x0113;
+    [DllImport("user32.dll")] private static extern IntPtr SetTimer(IntPtr hwnd, IntPtr id, uint ms, IntPtr proc);
+    [DllImport("user32.dll")] private static extern bool KillTimer(IntPtr hwnd, IntPtr id);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MSLLHOOKSTRUCT { public int X, Y; public uint MouseData, Flags, Time; public IntPtr Extra; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MSG { public IntPtr Hwnd; public uint Message; public IntPtr WParam, LParam; public uint Time; public int X, Y; }
 
     private delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
 
@@ -30,20 +40,55 @@ internal sealed class DesktopMouseHook : IDisposable
     [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
     [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr w, IntPtr l);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] private static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
+    [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint thread, uint msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Native.POINT pt);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vk);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder sb, int max);
 
     private readonly HookProc _proc;   // Referenz halten, sonst sammelt der GC den Callback ein
     private readonly Handler _handler;
+    private readonly Thread _thread;
+    private readonly ManualResetEventSlim _ready = new(false);
     private IntPtr _hook;
+    private uint _threadId;
     private bool _swallowMiddleUp;
 
     public DesktopMouseHook(Handler handler)
     {
         _handler = handler;
         _proc = Callback;
+        _thread = new Thread(Run) { IsBackground = true, Name = "Maus-Hook" };
+        _thread.Start();
+        _ready.Wait(2000);
+    }
+
+    private void Run()
+    {
+        _threadId = GetCurrentThreadId();
         _hook = SetWindowsHookEx(WH_MOUSE_LL, _proc, GetModuleHandle(null), 0);
         if (_hook == IntPtr.Zero) Log.Write("Maus-Hook konnte nicht gesetzt werden: " + Marshal.GetLastWin32Error());
+        _ready.Set();
+        // Sicherheitsnetz: jede Minute neu setzen – falls Windows den Hook doch einmal entfernt hat
+        // (z. B. unter hoher Systemlast), ist die Steuerung spätestens dann wieder da.
+        var timer = SetTimer(IntPtr.Zero, IntPtr.Zero, 60_000, IntPtr.Zero);
+        while (GetMessage(out var m, IntPtr.Zero, 0, 0) > 0)   // Nachrichtenschleife (Hook-Aufrufe kommen hierüber)
+        {
+            if (m.Message == WM_TIMER)
+            {
+                var fresh = SetWindowsHookEx(WH_MOUSE_LL, _proc, GetModuleHandle(null), 0);
+                if (fresh != IntPtr.Zero)
+                {
+                    var old = _hook;
+                    _hook = fresh;
+                    if (old != IntPtr.Zero) UnhookWindowsHookEx(old);
+                }
+            }
+        }
+        KillTimer(IntPtr.Zero, timer);
+        if (_hook != IntPtr.Zero) UnhookWindowsHookEx(_hook);
+        _hook = IntPtr.Zero;
     }
 
     private IntPtr Callback(int code, IntPtr wParam, IntPtr lParam)
@@ -68,7 +113,7 @@ internal sealed class DesktopMouseHook : IDisposable
                         var kind = msg == WM_MBUTTONDOWN ? Kind.MiddleDown : Kind.Wheel;
                         int delta = msg == WM_MOUSEWHEEL ? (short)(data.MouseData >> 16) : 0;
                         // Strg+Mausrad ändert auf dem Desktop die Symbolgröße – das nicht abfangen
-                        if (kind == Kind.Wheel && ctrl) return CallNextHookEx(_hook, code, wParam, lParam);
+                        if (ctrl) return CallNextHookEx(_hook, code, wParam, lParam);
                         if (_handler(pt, kind, delta, shift, ctrl))
                         {
                             if (kind == Kind.MiddleDown) _swallowMiddleUp = true;
@@ -90,18 +135,15 @@ internal sealed class DesktopMouseHook : IDisposable
         string cls = Native.GetClassName(h);
         if (cls == "SysListView32") return Native.GetClassName(Native.GetParent(h)) == "SHELLDLL_DefView";
         if (cls is "SHELLDLL_DefView" or "WorkerW" or "Progman") return true;
-        // unser eigenes Pinwand-Fenster
-        var sb = new StringBuilder(64);
+        var sb = new StringBuilder(64);   // unser eigenes Pinwand-Fenster
         GetWindowText(h, sb, sb.Capacity);
         return sb.ToString() == "WALLPAPERmanager";
     }
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetWindowText(IntPtr h, StringBuilder sb, int max);
-
     public void Dispose()
     {
-        if (_hook != IntPtr.Zero) UnhookWindowsHookEx(_hook);
-        _hook = IntPtr.Zero;
+        if (_threadId != 0) PostThreadMessage(_threadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+        _thread.Join(1000);
+        _ready.Dispose();
     }
 }

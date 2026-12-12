@@ -21,19 +21,34 @@ internal sealed class App : ApplicationContext
 
     // ------------------------------------------------------------ Pinwand per Maus auf dem Desktop steuern
     // Mittelklick: normal ↔ angehalten (aus jedem Sondermodus zurück auf normal).
-    // Strg+Mittelklick: Rahmen-Menü (Schleife vorwärts/rückwärts mit Tempo).
-    // Mausrad: angehalten = spulen, Schleife = Tempo ändern.
+    // Umschalt+Mittelklick: Rahmen-Menü (Schleife vor/zurück mit Tempo).
+    // Mausrad: angehalten = spulen, Schleife = Tempo/Richtung ändern.
+    //
+    // Der Maus-Hook läuft in einem eigenen Thread. Er arbeitet nur mit Momentaufnahmen (Layout, Modi)
+    // und übergibt die eigentlichen Aktionen an den UI-Thread.
 
     private DesktopMouseHook? _mouseHook;
-    private readonly Dictionary<Guid, FrameControl> _controls = new();
+    private readonly Dictionary<Guid, FrameControl> _controls = new();                       // nur UI-Thread
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, FrameMode> _modeSnapshot = new();   // für den Hook-Thread
+
+    private sealed record HitSnapshot(PinItem[] Items, Rectangle[] Bounds);
+    private volatile HitSnapshot _hit = new(Array.Empty<PinItem>(), Array.Empty<Rectangle>());
 
     private FrameControl ControlOf(Guid id) => _controls.TryGetValue(id, out var c) ? c : FrameControl.Normal;
 
     private void SetControl(Guid id, FrameControl c)
     {
-        if (c.Mode == FrameMode.Normal) _controls.Remove(id); else _controls[id] = c;
+        if (c.Mode == FrameMode.Normal) { _controls.Remove(id); _modeSnapshot.TryRemove(id, out _); }
+        else { _controls[id] = c; _modeSnapshot[id] = c.Mode; }
+        Log.Write($"Rahmen {id.ToString()[..8]}: {c.Mode} {FrameControl.SpeedLabel(c.Speed)}");
         foreach (var r in _windows.OfType<PinboardRenderer>()) r.SetControl(id, c);
     }
+
+    /// <summary>Momentaufnahme für den Treffertest im Hook-Thread (nach jeder Layout-Änderung).</summary>
+    private void UpdateHitSnapshot() =>
+        _hit = new HitSnapshot(
+            _s.Pinboard.Items.Select(i => i.Clone()).ToArray(),
+            _windows.OfType<PinboardRenderer>().Select(r => r.Bounds).ToArray());
 
     private void UpdateMouseHook()
     {
@@ -43,50 +58,64 @@ internal sealed class App : ApplicationContext
 
         // Rahmen-Modi nach einem Neuaufbau wieder setzen; entfernte Rahmen vergessen
         var ids = _s.Pinboard.Items.Select(i => i.Id).ToHashSet();
-        foreach (var id in _controls.Keys.Where(k => !ids.Contains(k)).ToList()) _controls.Remove(id);
-        if (_s.Mode != WallpaperMode.Pinboard) _controls.Clear();
+        foreach (var id in _controls.Keys.Where(k => !ids.Contains(k)).ToList()) { _controls.Remove(id); _modeSnapshot.TryRemove(id, out _); }
+        if (_s.Mode != WallpaperMode.Pinboard) { _controls.Clear(); _modeSnapshot.Clear(); }
         foreach (var r in _windows.OfType<PinboardRenderer>())
             foreach (var (id, c) in _controls) r.SetControl(id, c);
+        UpdateHitSnapshot();
     }
 
+    /// <summary>Läuft im Hook-Thread: nur entscheiden (verschlucken ja/nein), Aktion an den UI-Thread geben.</summary>
     private bool OnDesktopMouse(Point pt, DesktopMouseHook.Kind kind, int delta, bool shift, bool ctrl)
     {
         if (kind == DesktopMouseHook.Kind.MiddleUp) return true;
         var item = HitPinItem(pt);
         if (item == null) return false;   // kein Rahmen getroffen: Desktop bekommt das Ereignis normal
-        var c = ControlOf(item.Id);
+        var id = item.Id;
 
         if (kind == DesktopMouseHook.Kind.MiddleDown)
         {
-            // Menü nicht im Hook selbst öffnen (würde die Maus blockieren), sondern danach
-            if (ctrl) _ui.Post(_ => ShowFrameMenu(item, pt), null);
-            else SetControl(item.Id, c.Mode == FrameMode.Normal ? new FrameControl(FrameMode.Paused, 1) : FrameControl.Normal);
+            if (shift) _ui.Post(_ => ShowFrameMenu(id, pt), null);
+            else _ui.Post(_ =>
+            {
+                var c = ControlOf(id);
+                SetControl(id, c.Mode == FrameMode.Normal ? new FrameControl(FrameMode.Paused, 1) : FrameControl.Normal);
+            }, null);
             return true;
         }
 
-        // Mausrad
+        // Mausrad: normal laufender Rahmen → nicht abfangen
+        var mode = _modeSnapshot.TryGetValue(id, out var m) ? m : FrameMode.Normal;
+        if (mode == FrameMode.Normal) return false;
+        _ui.Post(_ => OnFrameWheel(id, delta, shift), null);
+        return true;
+    }
+
+    private void OnFrameWheel(Guid id, int delta, bool shift)
+    {
+        var c = ControlOf(id);
         switch (c.Mode)
         {
             case FrameMode.Paused:   // spulen: Rad hoch = vor; Umschalt = große Schritte
                 double seconds = delta / 120.0 * (shift ? 1.0 : 0.1);
-                foreach (var r in _windows.OfType<PinboardRenderer>()) r.Scrub(item.Id, seconds);
-                return true;
+                foreach (var r in _windows.OfType<PinboardRenderer>()) r.Scrub(id, seconds);
+                break;
             case FrameMode.Forward:
             case FrameMode.Backward:
                 // Tempo auf der Skala ◀ 4× … ◀ 0,25× | ▶ 0,25× … ▶ 4×: Rad hoch = Richtung vorwärts.
                 // Wird es langsamer als 0,25×, kehrt sich die Richtung automatisch um.
-                SetControl(item.Id, c.StepSigned(Math.Sign(delta)));
-                return true;
-            default:
-                return false;          // normal laufender Rahmen: Mausrad nicht abfangen
+                SetControl(id, c.StepSigned(Math.Sign(delta)));
+                break;
         }
     }
 
     private ContextMenuStrip? _frameMenu;
 
-    /// <summary>Rahmen-Menü direkt auf dem Desktop (Strg+Mittelklick).</summary>
-    private void ShowFrameMenu(PinItem item, Point pt)
+    /// <summary>Rahmen-Menü direkt auf dem Desktop (Umschalt+Mittelklick).</summary>
+    private void ShowFrameMenu(Guid id, Point pt)
     {
+        var item = _s.Pinboard.Items.FirstOrDefault(i => i.Id == id);
+        if (item == null) return;
         _frameMenu?.Dispose();
         var c = ControlOf(item.Id);
         var m = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = true };
@@ -131,12 +160,12 @@ internal sealed class App : ApplicationContext
     /// <summary>Oberstes Pinwand-Element unter dem Punkt (Bildschirmkoordinaten), Drehung berücksichtigt.</summary>
     private PinItem? HitPinItem(Point pt)
     {
-        foreach (var r in _windows.OfType<PinboardRenderer>())
+        var snap = _hit;   // Momentaufnahme (threadsicher)
+        foreach (var b in snap.Bounds)
         {
-            var b = r.Bounds;
             if (!b.Contains(pt)) continue;
-            var items = _s.Pinboard.Items;
-            for (int k = items.Count - 1; k >= 0; k--)
+            var items = snap.Items;
+            for (int k = items.Length - 1; k >= 0; k--)
             {
                 var i = items[k];
                 double w = i.W * b.Width, h = i.H * b.Height;
@@ -194,6 +223,7 @@ internal sealed class App : ApplicationContext
         if (_s.Mode != WallpaperMode.Pinboard) { _s.Mode = WallpaperMode.Pinboard; RebuildWindows(); return; }
         if (_windows.Count == 0) { RebuildWindows(); return; }
         foreach (var r in _windows.OfType<PinboardRenderer>()) r.Update(_s.Pinboard);
+        UpdateHitSnapshot();
     }
 
     // ------------------------------------------------------------ Fenster
@@ -487,6 +517,7 @@ internal sealed class App : ApplicationContext
             }
             ed.Dispose();
             _editor = null;
+            UpdateHitSnapshot();
             if (_settingsForm is { IsDisposed: false }) _settingsForm.RefreshPinboardInfo(_s);
         };
         _editor.Show();

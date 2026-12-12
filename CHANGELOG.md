@@ -2,6 +2,12 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.010 · 2026-12-12 16:42
+
+- Pinwand-Steuerung auf dem Desktop: Der Maus-Hook läuft jetzt in einem eigenen Thread. Vorher lief er im Haupt-Thread – musste der kurz warten (z. B. auf ein langsames oder nicht erreichbares Laufwerk), hat Windows den Hook stillschweigend entfernt und Mittelklick/Mausrad kamen nicht mehr an (Rahmen ließen sich dann nicht mehr starten). Zusätzlich wird der Hook jede Minute neu gesetzt.
+- Rahmen-Menü jetzt mit Umschalt + Mittelklick statt Strg + Mittelklick (Strg + Mausrad bleibt dem Desktop-Zoom vorbehalten und wird nie abgefangen).
+- Moduswechsel der Rahmen werden im Fehlerprotokoll vermerkt, damit sich Probleme nachvollziehen lassen.
+
 ## 1.0.009 · 2026-12-12 15:41
 
 - Pinwand: Das Zustandssymbol im Rahmen (Pause bzw. „◀ 2×“) ist deutlich kleiner und halbtransparent, damit es kaum auffällt.

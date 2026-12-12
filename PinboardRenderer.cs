@@ -763,8 +763,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         }
 
         private void OnEngineEvent(MediaEngineEvent e, nuint p1, int p2)
-        {
-            if (e == MediaEngineEvent.Ended) { _ended = true; _r._wake.Set(); }
+        {            if (e == MediaEngineEvent.Ended) { _ended = true; _r._wake.Set(); }
             else if (e == MediaEngineEvent.Error) { _error = true; _r._wake.Set(); }
             else if (e is MediaEngineEvent.FirstFrameReady or MediaEngineEvent.LoadedMetadata) _r._wake.Set();
         }
