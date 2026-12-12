@@ -1,0 +1,39 @@
+# WALLPAPERmanager
+
+**English** | [Deutsch](README.de.md)
+
+WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V, MOV, WMV, MKV, AVI) as your desktop background, behind the desktop icons.
+
+## Features
+
+- **Original files:** Videos are read straight from the chosen path. Nothing is copied or cached.
+  The only file written is `%APPDATA%\WALLPAPERmanager\settings.json` (path and options).
+- **Lightweight:** Media Foundation (MFPlay/EVR) with hardware video decoding on the graphics card.
+  Playback pauses automatically while the desktop is covered (maximized or full-screen window), while the PC is locked and, optionally, on battery. Paused means no decoding and 0 % CPU.
+- **Folders:** All videos in a folder play one after another (by name or shuffled). New files are picked up on the next pass.
+- **Tiles** (Options → Scaling → Tiles): several videos side by side, e.g. portrait videos from a phone.
+  - *Count:* automatic (from the aspect ratio, e.g. 3 portrait videos on a 16:9 screen) or fixed 2–6.
+  - *Same video* in every tile (default) or *different videos from the folder*: each tile plays the next video in the folder that is not already showing in another tile.
+  - Each tile decodes its own video (in hardware), so the load grows with the number of tiles. Sound comes from the first tile only.
+  - Rotation metadata of phone videos is respected.
+
+## Usage
+
+- Left-click the tray icon: pause / resume
+- Right-click: choose video, choose folder, next video, options (sound, scaling, tiles, all monitors, autostart), about, exit
+
+The user interface is in German.
+
+## Building
+
+You need the [.NET 8 SDK](https://dotnet.microsoft.com/) (the .NET 8 Desktop Runtime is enough to run it).
+
+```powershell
+dotnet publish -c Release -p:PublishSingleFile=true -o publish
+```
+
+The program is then at `publish\WALLPAPERmanager.exe`. Error log: `%TEMP%\WALLPAPERmanager.log`.
+
+## Changes
+
+Every change bumps the last digit of the version (1.0.001, 1.0.002, …). What changed in which version is listed in [CHANGELOG.md](CHANGELOG.md) (in German) and in the program under "About".

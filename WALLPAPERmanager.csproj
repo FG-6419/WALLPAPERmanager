@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>WALLPAPERmanager</AssemblyName>
+    <RootNamespace>WALLPAPERmanager</RootNamespace>
+    <!-- Versionierung: bei jeder Änderung zählt die letzte Stelle hoch (1.0.1 wird als 1.0.001 angezeigt).
+         Der oberste Eintrag in CHANGELOG.md muss zu dieser Nummer passen, sonst bricht der Build ab. -->
+    <Version>1.0.1</Version>
+    <Product>WALLPAPERmanager</Product>
+    <AssemblyTitle>WALLPAPERmanager</AssemblyTitle>
+    <Description>Videos und Bilder als Desktop-Hintergrund</Description>
+    <Copyright>FG-6419</Copyright>
+
+    <!-- Schlank halten: wenig RAM, keine unnötigen Features -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Änderungsliste wird in die Exe eingebaut und unter "Über" angezeigt -->
+    <EmbeddedResource Include="CHANGELOG.md" LogicalName="CHANGELOG.md" />
+  </ItemGroup>
+
+  <!-- Prüft, dass der oberste CHANGELOG-Eintrag zur Version passt (wie der Test im DVDmanager). -->
+  <Target Name="CheckChangelogVersion" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_ClText>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\CHANGELOG.md'))</_ClText>
+      <_ClTop>$([System.Text.RegularExpressions.Regex]::Match($(_ClText), '(?m)^## +\d+\.\d+\.\d+').Value.Substring(3).Trim())</_ClTop>
+      <_VMajor>$([System.Version]::Parse('$(Version)').Major)</_VMajor>
+      <_VMinor>$([System.Version]::Parse('$(Version)').Minor)</_VMinor>
+      <_VBuild>$([System.Version]::Parse('$(Version)').Build)</_VBuild>
+      <_VPatch>$(_VBuild.PadLeft(3, '0'))</_VPatch>
+      <_VDisplay>$(_VMajor).$(_VMinor).$(_VPatch)</_VDisplay>
+    </PropertyGroup>
+    <Error Condition="'$(_ClTop)' != '$(_VDisplay)'"
+           Text="Oberster Eintrag in CHANGELOG.md ($(_ClTop)) passt nicht zur Version im Projekt ($(_VDisplay))." />
+  </Target>
+
+</Project>

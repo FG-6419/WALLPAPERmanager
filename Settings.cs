@@ -1,0 +1,86 @@
+using System.Text.Json;
+using Microsoft.Win32;
+
+namespace WALLPAPERmanager;
+
+public enum ScaleMode { Fill, Fit, Stretch, Tile }
+
+/// <summary>Einstellungen. Es wird nur diese kleine JSON-Datei gespeichert – keine Videodaten.</summary>
+public sealed class Settings
+{
+    public string? Source { get; set; }              // Datei oder Ordner
+    public bool Shuffle { get; set; }
+    public bool Mute { get; set; } = true;
+    public double Volume { get; set; } = 0.5;
+    public bool PauseWhenCovered { get; set; } = true;
+    public bool PauseOnBattery { get; set; } = true;
+    public bool AllMonitors { get; set; }
+    public ScaleMode Scale { get; set; } = ScaleMode.Fill;
+    public int TileCount { get; set; }               // 0 = automatisch nach Seitenverhältnis
+    public bool TileDifferent { get; set; }          // Ordner: verschiedene Videos nebeneinander
+    public bool Paused { get; set; }
+
+    private static string AppDataDir => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    private static string FilePath => Path.Combine(AppDataDir, "WALLPAPERmanager", "settings.json");
+    // Bis 1.0.001 hieß das Programm "VideoWallpaper"
+    private static string OldFilePath => Path.Combine(AppDataDir, "VideoWallpaper", "settings.json");
+
+    public static Settings Load()
+    {
+        try
+        {
+            if (!File.Exists(FilePath) && File.Exists(OldFilePath))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+                File.Copy(OldFilePath, FilePath);
+            }
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+        }
+        catch { /* defekte Datei -> Standardwerte */ }
+        return new Settings();
+    }
+
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch { }
+    }
+
+    // ---- Autostart (HKCU\...\Run) ----
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string RunName = "WALLPAPERmanager";
+    private const string OldRunName = "VideoWallpaper";
+
+    /// <summary>Übernimmt einen Autostart-Eintrag unter dem alten Namen auf die aktuelle Exe.</summary>
+    public static void MigrateAutostart()
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
+            if (k?.GetValue(OldRunName) is not string) return;
+            k.DeleteValue(OldRunName, false);
+            k.SetValue(RunName, $"\"{Environment.ProcessPath}\"");
+        }
+        catch { }
+    }
+
+    public static bool Autostart
+    {
+        get
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(RunKey);
+            return k?.GetValue(RunName) is string;
+        }
+        set
+        {
+            using var k = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (value) k.SetValue(RunName, $"\"{Environment.ProcessPath}\"");
+            else k.DeleteValue(RunName, false);
+        }
+    }
+}
