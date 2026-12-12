@@ -589,7 +589,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         x += pad;
         foreach (var p in parts)
         {
-            float a = edit == '\0' ? 0.62f : edit == p.Which ? 1f : 0.4f;
+            // edit 'A'/'B': dieser Wert hell, der andere gedämpft; 'S' (Schieberegler offen, nichts gewählt): beide normal
+            float a = edit is not ('A' or 'B') ? 0.62f : edit == p.Which ? 1f : 0.4f;
             brush.Color = edit == p.Which ? new Color4(1f, 0.85f, 0.3f, a) : new Color4(1, 1, 1, a);
             dc.DrawText(p.Text, format, new Rect(x, y - r, p.W + 4, 2 * r), brush);
             x += p.W + gap;

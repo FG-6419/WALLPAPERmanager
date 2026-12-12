@@ -162,6 +162,8 @@ internal sealed class App : ApplicationContext, IProfileHost
         {
             m.Items.Add(new ToolStripSeparator());
             var pos = _windows.OfType<PinboardRenderer>().Select(r => r.VideoPosition(item.Id)).FirstOrDefault(p => p != null);
+            m.Items.Add(new ToolStripMenuItem("Marker mit Schieberegler einstellen…", null, (_, _) => OpenMarkerSlider(item.Id, pt))
+                { Enabled = pos is { } pz && double.IsFinite(pz.Dur) && pz.Dur > 0.3, Font = new Font(m.Font, FontStyle.Bold) });
             string now = pos is { } p0 ? " – jetzt " + PinItem.TimeLabel(p0.Pos) : "";
             string Was(double? v) => v is double x ? $"  (bisher {PinItem.TimeLabel(x)})" : "";
             m.Items.Add(new ToolStripMenuItem("Marker A hier setzen" + now + Was(item.LoopA), null,
@@ -296,6 +298,64 @@ internal sealed class App : ApplicationContext, IProfileHost
         Log.Write($"Rahmen {id.ToString()[..8]}: Marker A={it?.LoopA} B={it?.LoopB} Schleife={it?.LoopOn}");
         _markerSaveTimer?.Stop();
         SaveMarkers();
+    }
+
+    private MarkerSliderForm? _markerSlider;
+
+    /// <summary>
+    /// Fenster mit Zeitleiste zum Einstellen der Marker. Der Rahmen hält an und zeigt live das Bild an der
+    /// gezogenen Stelle. "Fertig" übernimmt und spielt weiter, "Abbrechen" stellt den vorigen Stand wieder her.
+    /// </summary>
+    private void OpenMarkerSlider(Guid id, Point pt)
+    {
+        var item = _s.Pinboard.Items.FirstOrDefault(i => i.Id == id);
+        var pos = _windows.OfType<PinboardRenderer>().Select(r => r.VideoPosition(id)).FirstOrDefault(p => p != null);
+        if (item == null || pos is not { } p || !double.IsFinite(p.Dur) || p.Dur <= 0.3) return;
+        _markerSlider?.Close();
+
+        var prevControl = ControlOf(id);
+        var old = (item.LoopA, item.LoopB, item.LoopOn);
+        SetControl(id, new FrameControl(FrameMode.Paused, 1));
+
+        PinItem? Find() => _s.Pinboard.Items.FirstOrDefault(i => i.Id == id);
+        var f = new MarkerSliderForm(Path.GetFileName(item.Source), p.Dur, p.Pos, item.LoopA, item.LoopB, item.LoopOn,
+            t =>
+            {
+                if (ControlOf(id).Mode != FrameMode.Paused) SetControl(id, new FrameControl(FrameMode.Paused, 1));
+                foreach (var r in _windows.OfType<PinboardRenderer>()) r.ShowAt(id, t);
+            },
+            (a, b, on, edit) =>
+            {
+                if (Find() is not { } it) return;
+                it.LoopA = a; it.LoopB = b; it.LoopOn = on;
+                foreach (var r in _windows.OfType<PinboardRenderer>()) { r.Update(_s.Pinboard); r.SetMarkerEdit(id, edit); }
+            });
+        f.FormClosed += (_, _) =>
+        {
+            if (_markerSlider == f) _markerSlider = null;
+            var it = Find();
+            if (it != null)
+            {
+                if (f.DialogResult == DialogResult.OK)
+                {
+                    if (it is { LoopA: double a, LoopB: double b } && a > b) (it.LoopA, it.LoopB) = (b, a);
+                    if (it.LoopA == null || it.LoopB == null) it.LoopOn = false;
+                }
+                else (it.LoopA, it.LoopB, it.LoopOn) = old;
+                Log.Write($"Rahmen {id.ToString()[..8]}: Marker A={it.LoopA} B={it.LoopB} Schleife={it.LoopOn} (Schieberegler {(f.DialogResult == DialogResult.OK ? "übernommen" : "abgebrochen")})");
+            }
+            foreach (var r in _windows.OfType<PinboardRenderer>()) { r.SetMarkerEdit(id, '\0'); r.Update(_s.Pinboard); }
+            SetControl(id, f.DialogResult == DialogResult.OK ? FrameControl.Normal : prevControl);
+            SaveMarkers();
+        };
+
+        // unter dem Mauszeiger, ganz auf dem Bildschirm
+        var wa = Screen.FromPoint(pt).WorkingArea;
+        f.Location = new Point(Math.Clamp(pt.X - f.Width / 2, wa.Left, Math.Max(wa.Left, wa.Right - f.Width)),
+                               Math.Clamp(pt.Y + 16, wa.Top, Math.Max(wa.Top, wa.Bottom - f.Height)));
+        _markerSlider = f;
+        f.Show();
+        f.Activate();
     }
 
     /// <summary>Beim Drehen am Rad nicht jeden Schritt speichern, sondern kurz danach einmal.</summary>

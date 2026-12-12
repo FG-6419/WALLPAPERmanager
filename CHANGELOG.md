@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.016 · 2026-12-12 20:21
+
+- Rahmen-Menü: „Marker mit Schieberegler einstellen…“ öffnet ein kleines Fenster mit einer Zeitleiste des Videos. Klicken oder Ziehen auf der Leiste springt an die Stelle, die Griffe A und B unter der Leiste lassen sich direkt ziehen; der Rahmen auf dem Desktop zeigt dabei live das Bild an der gezogenen Stelle. Mausrad und Pfeiltasten verschieben fein (0,1 s, mit Umschalt 1 s).
+- Im Fenster außerdem „A hier setzen“, „B hier setzen“, „Nur zwischen A und B abspielen“ und „Löschen“. „Fertig“ übernimmt und spielt weiter, „Abbrechen“ stellt den vorigen Stand wieder her.
+
 ## 1.0.015 · 2026-12-12 19:59
 
 - Das Schild oben links im Rahmen zeigt jetzt die Marker-Zeiten („A 0:05,2  B 0:09,8“) statt nur „A–B“.
