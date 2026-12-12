@@ -408,13 +408,15 @@ internal sealed class PinboardCanvas : Control
     /// Welche Datei die Vorschau zeigt. Ordner mit "verschiedene Dateien": das n-te Element dieses Ordners
     /// zeigt die n-te Datei – so wie die Pinwand auf dem Desktop beim Start verteilt.
     /// </summary>
-    private string ThumbnailSource(PinItem item)
+    private string ThumbnailSource(PinItem item) => ThumbnailSource(_layout, item);
+
+    private static string ThumbnailSource(PinboardLayout layout, PinItem item)
     {
         if (!item.IsFolder || !item.FolderDistinct) return item.Source;
         var files = ShellThumbnail.FolderFiles(item.Source);
         if (files.Length == 0) return item.Source;
         int k = 0;
-        foreach (var other in _layout.Items)
+        foreach (var other in layout.Items)
         {
             if (other == item) break;
             if (other.IsFolder && other.FolderDistinct && other.FolderKey == item.FolderKey) k++;
@@ -422,7 +424,33 @@ internal sealed class PinboardCanvas : Control
         return files[k % files.Length];
     }
 
-    private static void DrawItemBody(Graphics g, PinItem item, float w, float h, string thumbSource)
+    /// <summary>Vorschaubild einer ganzen Pinwand (für die Wallpaper-Sammlung).</summary>
+    public static Bitmap RenderPreview(PinboardLayout layout, Size screen, Size size)
+    {
+        var bmp = new Bitmap(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        using var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        var dst = new RectangleF(0, 0, size.Width, size.Height);
+        using (var bg = new SolidBrush(Color.FromArgb(layout.BackgroundColor))) g.FillRectangle(bg, dst);
+        if (!string.IsNullOrEmpty(layout.BackgroundImage) && ShellThumbnail.Get(layout.BackgroundImage, 1024) is { } bgImg)
+            DrawCover(g, bgImg, dst);
+        float s = Math.Min((float)size.Width / screen.Width, (float)size.Height / screen.Height);
+        g.ScaleTransform(s, s);
+        foreach (var item in layout.Items)
+        {
+            var (cx, cy, w, h) = Px(item, screen);
+            var st = g.Save();
+            g.TranslateTransform(cx, cy);
+            g.RotateTransform((float)item.Rotation);
+            DrawItemBody(g, item, w, h, ThumbnailSource(layout, item), badges: false);
+            g.Restore(st);
+        }
+        return bmp;
+    }
+
+    private static void DrawItemBody(Graphics g, PinItem item, float w, float h, string thumbSource, bool badges = true)
     {
         var st = g.Save();
         var outer = new RectangleF(-w / 2, -h / 2, w, h);
@@ -505,8 +533,8 @@ internal sealed class PinboardCanvas : Control
         }
 
         // kleines Kennzeichen: Video / Ordner
-        string? badge = item.IsFolder ? "Ordner" : Playlist.IsVideo(item.Source) ? "▶ Video" : null;
-        if (!File.Exists(item.Source) && !item.IsFolder) badge = "fehlt!";
+        string? badge = !badges ? null : item.IsFolder ? "Ordner" : Playlist.IsVideo(item.Source) ? "▶ Video" : null;
+        if (badges && !File.Exists(item.Source) && !item.IsFolder) badge = "fehlt!";
         if (badge != null)
         {
             using var f = new Font("Segoe UI", Math.Max(9f, Math.Min(w, h) * 0.05f), FontStyle.Bold);

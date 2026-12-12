@@ -28,6 +28,15 @@ public sealed class Settings
     /// <summary>Rahmen auf dem Desktop per Mittelklick anhalten und per Mausrad spulen.</summary>
     public bool PinboardMouseControl { get; set; } = true;
 
+    // ---- Bild oder Ordner im Vollbild ----
+    public PinFit SingleFit { get; set; } = PinFit.Fill;
+    /// <summary>Anzeigedauer von Bildern in einem Ordner (Sekunden).</summary>
+    public int ImageSeconds { get; set; } = 10;
+
+    // ---- Wallpaper-Sammlung ----
+    public List<WallpaperProfile> Profiles { get; set; } = new();
+    public Guid? ActiveProfileId { get; set; }
+
     private static string AppDataDir => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
     private static string FilePath => Path.Combine(AppDataDir, "WALLPAPERmanager", "settings.json");
     // Bis 1.0.001 hieß das Programm "VideoWallpaper"

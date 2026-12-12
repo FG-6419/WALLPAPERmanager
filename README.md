@@ -23,6 +23,9 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
   - A folder item shows its videos and pictures one after another, by name or shuffled. Several items with the same folder show different files.
   - Everything is drawn with Direct3D/Direct2D into a single window; videos are decoded in hardware (Media Engine). At most 30 frames per second, and nothing is redrawn while nothing moves.
 
+- **Wallpaper collection:** save configurations (pinboard, picture, video, folder) with a name and a preview picture. Left-click activates one, right-click opens its settings.
+- **Picture or folder full screen:** a single picture, or the videos and pictures of a folder one after another, across the whole screen.
+
 ## Usage
 
 - Left-click the tray icon: pause / resume
@@ -30,7 +33,7 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
 - Settings: general, display (scaling, tiles), pinboard (frame rate), sound (volume), energy saving, info
 - Pinboard on the desktop: middle-click a frame to pause it (it then loads nothing new), use the mouse wheel to step the paused frame forward/back (Shift = bigger steps).
 - Shift + middle-click: frame menu – loop forward/backward at 0.25× to 4×; the mouse wheel then changes the speed and flips the direction below 0.25×.
-- `WALLPAPERmanager.exe --editor` opens the pinboard editor directly, `--settings` the settings window.
+- `WALLPAPERmanager.exe --editor` opens the pinboard editor directly, `--settings` the settings window, `--gallery` the wallpaper collection.
 
 The user interface is in German.
 

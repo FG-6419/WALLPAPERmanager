@@ -7,7 +7,7 @@ using Timer = System.Windows.Forms.Timer;
 namespace WALLPAPERmanager;
 
 /// <summary>Tray-Anwendung: Menü, Einstellungen, Pausieren wenn der Desktop nicht sichtbar ist.</summary>
-internal sealed class App : ApplicationContext
+internal sealed class App : ApplicationContext, IProfileHost
 {
     private readonly Settings _s = Settings.Load();
     private readonly NotifyIcon _tray;
@@ -47,19 +47,19 @@ internal sealed class App : ApplicationContext
     /// <summary>Momentaufnahme für den Treffertest im Hook-Thread (nach jeder Layout-Änderung).</summary>
     private void UpdateHitSnapshot() =>
         _hit = new HitSnapshot(
-            _s.Pinboard.Items.Select(i => i.Clone()).ToArray(),
+            ActiveLayout.Items.Select(i => i.Clone()).ToArray(),
             _windows.OfType<PinboardRenderer>().Select(r => r.Bounds).ToArray());
 
     private void UpdateMouseHook()
     {
-        bool want = _s.Mode == WallpaperMode.Pinboard && _s.PinboardMouseControl && _windows.Any(w => w is PinboardRenderer);
+        bool want = _s.Mode != WallpaperMode.Classic && _s.PinboardMouseControl && _windows.Any(w => w is PinboardRenderer);
         if (want && _mouseHook == null) _mouseHook = new DesktopMouseHook(OnDesktopMouse);
         else if (!want && _mouseHook != null) { _mouseHook.Dispose(); _mouseHook = null; }
 
         // Rahmen-Modi nach einem Neuaufbau wieder setzen; entfernte Rahmen vergessen
-        var ids = _s.Pinboard.Items.Select(i => i.Id).ToHashSet();
+        var ids = ActiveLayout.Items.Select(i => i.Id).ToHashSet();
         foreach (var id in _controls.Keys.Where(k => !ids.Contains(k)).ToList()) { _controls.Remove(id); _modeSnapshot.TryRemove(id, out _); }
-        if (_s.Mode != WallpaperMode.Pinboard) { _controls.Clear(); _modeSnapshot.Clear(); }
+        if (_s.Mode == WallpaperMode.Classic) { _controls.Clear(); _modeSnapshot.Clear(); }
         foreach (var r in _windows.OfType<PinboardRenderer>())
             foreach (var (id, c) in _controls) r.SetControl(id, c);
         UpdateHitSnapshot();
@@ -114,7 +114,7 @@ internal sealed class App : ApplicationContext
     /// <summary>Rahmen-Menü direkt auf dem Desktop (Umschalt+Mittelklick).</summary>
     private void ShowFrameMenu(Guid id, Point pt)
     {
-        var item = _s.Pinboard.Items.FirstOrDefault(i => i.Id == id);
+        var item = ActiveLayout.Items.FirstOrDefault(i => i.Id == id);
         if (item == null) return;
         _frameMenu?.Dispose();
         var c = ControlOf(item.Id);
@@ -180,8 +180,9 @@ internal sealed class App : ApplicationContext
 
     private ToolStripMenuItem _miPause = null!, _miCurrent = null!;
 
-    public App(bool openEditor = false, bool openSettings = false)
+    public App(bool openEditor = false, bool openSettings = false, bool openGallery = false)
     {
+        if (openGallery) Application.Idle += OpenGalleryOnce;
         if (openEditor) Application.Idle += OpenEditorOnce;
         if (openSettings) Application.Idle += OpenSettingsOnce;
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
@@ -196,6 +197,7 @@ internal sealed class App : ApplicationContext
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
         SystemEvents.SessionSwitch += OnSessionSwitch;
 
+        MigrateProfiles();
         RebuildWindows();
         _watchTimer.Start();
 
@@ -206,14 +208,90 @@ internal sealed class App : ApplicationContext
 
     private bool HasContent => _s.Mode == WallpaperMode.Pinboard
         ? _s.Pinboard.Items.Count > 0 || !string.IsNullOrEmpty(_s.Pinboard.BackgroundImage)
-        : !string.IsNullOrEmpty(_s.Source);
+        : !string.IsNullOrEmpty(_s.Source);   // Classic und Single brauchen eine Quelle
+
+    /// <summary>Was der Pinwand-Renderer zeigt: die Pinwand oder (Bild/Ordner im Vollbild) ein einzelnes Element.</summary>
+    private PinboardLayout ActiveLayout => _s.Mode == WallpaperMode.Single ? WallpaperProfile.SingleLayout(_s) : _s.Pinboard;
 
     private IWallpaperSurface CreateSurface(Screen screen)
     {
         if (_s.Mode == WallpaperMode.Classic) return new TileGroup(screen.Bounds, _s);
-        var r = new PinboardRenderer(screen.Bounds, _s.Pinboard, _s);
+        var r = new PinboardRenderer(screen.Bounds, ActiveLayout, _s);
         r.Failed += () => _ui.Post(_ => ScheduleRebuild(), null);
         return r;
+    }
+
+    // ------------------------------------------------------------ Wallpaper-Sammlung
+
+    Settings IProfileHost.Settings => _s;
+    public event Action? ProfilesChanged;
+    private ProfilesForm? _profilesForm;
+
+    private void OpenProfiles()
+    {
+        if (_profilesForm is { IsDisposed: false }) { _profilesForm.Activate(); return; }
+        _profilesForm = new ProfilesForm(this);
+        _profilesForm.FormClosed += (_, _) => { _profilesForm?.Dispose(); _profilesForm = null; };
+        _profilesForm.Show();
+    }
+
+    public void ActivateProfile(Guid id)
+    {
+        var p = _s.Profiles.FirstOrDefault(x => x.Id == id);
+        if (p == null) return;
+        p.ApplyTo(_s);
+        _s.ActiveProfileId = id;
+        _s.Save();
+        RebuildWindows();
+        ProfilesChanged?.Invoke();
+    }
+
+    public void SaveProfile(WallpaperProfile p)
+    {
+        int i = _s.Profiles.FindIndex(x => x.Id == p.Id);
+        if (i >= 0) _s.Profiles[i] = p; else _s.Profiles.Add(p);
+        ProfilePreview.Create(p).Dispose();
+        if (_s.ActiveProfileId == p.Id) { p.ApplyTo(_s); RebuildWindows(); }
+        _s.Save();
+        ProfilesChanged?.Invoke();
+    }
+
+    public void DeleteProfile(Guid id)
+    {
+        var p = _s.Profiles.FirstOrDefault(x => x.Id == id);
+        if (p == null) return;
+        _s.Profiles.Remove(p);
+        ProfilePreview.Delete(p);
+        if (_s.ActiveProfileId == id) _s.ActiveProfileId = null;   // der Hintergrund läuft weiter
+        _s.Save();
+        ProfilesChanged?.Invoke();
+    }
+
+    public WallpaperProfile? CurrentAsProfile() => WallpaperProfile.FromCurrent(_s);
+
+    /// <summary>
+    /// Nach Änderungen über Tray, Einstellungen oder Editor: die aktive Konfiguration übernimmt sie –
+    /// solange die Art gleich bleibt. Sonst ist danach keine Konfiguration mehr aktiv.
+    /// </summary>
+    private void SyncActiveProfile()
+    {
+        var p = _s.Profiles.FirstOrDefault(x => x.Id == _s.ActiveProfileId);
+        if (p == null) return;
+        if (p.UpdateFrom(_s, allowKindChange: false)) ProfilePreview.Create(p).Dispose();
+        else _s.ActiveProfileId = null;
+        _s.Save();
+        ProfilesChanged?.Invoke();
+    }
+
+    /// <summary>Beim ersten Start mit Sammlung: bisherige Einstellungen als Konfigurationen übernehmen.</summary>
+    private void MigrateProfiles()
+    {
+        if (_s.Profiles.Count > 0) return;
+        var cur = WallpaperProfile.FromCurrent(_s);
+        if (cur != null) { _s.Profiles.Add(cur); _s.ActiveProfileId = cur.Id; }
+        if (_s.Mode != WallpaperMode.Pinboard && (_s.Pinboard.Items.Count > 0 || !string.IsNullOrEmpty(_s.Pinboard.BackgroundImage)))
+            _s.Profiles.Add(new WallpaperProfile { Kind = ProfileKind.Pinboard, Pinboard = _s.Pinboard.Clone() });
+        if (_s.Profiles.Count > 0) _s.Save();
     }
 
     /// <summary>Live-Vorschau aus dem Editor: Layout an alle Pinwände geben (ohne Neuaufbau).</summary>
@@ -348,6 +426,23 @@ internal sealed class App : ApplicationContext
         menu.Items.Add(_miCurrent);
         menu.Items.Add(new ToolStripSeparator());
 
+        // Wallpaper-Sammlung: Fenster und Schnellwahl
+        menu.Items.Add(new ToolStripMenuItem("Wallpaper-Sammlung…", null, (_, _) => OpenProfiles()) { Font = new Font(menu.Font, FontStyle.Bold) });
+        var quick = new ToolStripMenuItem("Konfiguration");
+        quick.DropDownItems.Add("(leer)");
+        menu.Items.Add(quick);
+        menu.Opening += (_, _) =>
+        {
+            quick.DropDownItems.Clear();
+            foreach (var p in _s.Profiles)
+            {
+                var id = p.Id;
+                quick.DropDownItems.Add(new ToolStripMenuItem(p.DisplayName, null, (_, _) => ActivateProfile(id)) { Checked = id == _s.ActiveProfileId });
+            }
+            if (_s.Profiles.Count == 0) quick.DropDownItems.Add(new ToolStripMenuItem("(noch keine gespeichert)") { Enabled = false });
+        };
+        menu.Items.Add(new ToolStripSeparator());
+
         menu.Items.Add("Video wählen…", null, (_, _) => ChooseFile());
         menu.Items.Add("Ordner wählen…", null, (_, _) => ChooseFolder());
         menu.Items.Add(new ToolStripSeparator());
@@ -369,7 +464,7 @@ internal sealed class App : ApplicationContext
         menu.Items.Add("Aktuelle Datei im Explorer zeigen", null, (_, _) => ShowCurrentInExplorer());
         menu.Items.Add(new ToolStripSeparator());
 
-        var settings = new ToolStripMenuItem("Einstellungen…", null, (_, _) => OpenSettings()) { Font = new Font(menu.Font, FontStyle.Bold) };
+        var settings = new ToolStripMenuItem("Einstellungen…", null, (_, _) => OpenSettings());
         menu.Items.Add(settings);
 
         menu.Items.Add(new ToolStripSeparator());
@@ -406,8 +501,11 @@ internal sealed class App : ApplicationContext
         _s.Volume = n.Volume;
         _s.PauseWhenCovered = n.PauseWhenCovered;
         _s.PauseOnBattery = n.PauseOnBattery;
+        _s.SingleFit = n.SingleFit;
+        _s.ImageSeconds = n.ImageSeconds;
         _s.Save();
         RebuildWindows();
+        SyncActiveProfile();
     }
 
     private AboutForm? _about;
@@ -466,11 +564,18 @@ internal sealed class App : ApplicationContext
         _s.Mode = WallpaperMode.Classic;
         _s.Save();
         RebuildWindows();
+        SyncActiveProfile();
     }
 
     // ------------------------------------------------------------ Pinwand
 
     private PinboardEditor? _editor;
+
+    private void OpenGalleryOnce(object? sender, EventArgs e)
+    {
+        Application.Idle -= OpenGalleryOnce;
+        OpenProfiles();
+    }
 
     private void OpenSettingsOnce(object? sender, EventArgs e)
     {
@@ -489,6 +594,7 @@ internal sealed class App : ApplicationContext
         _s.Mode = _s.Mode == WallpaperMode.Pinboard ? WallpaperMode.Classic : WallpaperMode.Pinboard;
         _s.Save();
         RebuildWindows();
+        SyncActiveProfile();
     }
 
     private void OpenEditor()
@@ -505,6 +611,7 @@ internal sealed class App : ApplicationContext
                 _s.Pinboard = ed.Result.Clone();
                 _s.Mode = WallpaperMode.Pinboard;
                 _s.Save();
+                SyncActiveProfile();
                 if (_windows.Count == 0 || _windows.Any(w => w is not PinboardRenderer)) RebuildWindows();
                 else foreach (var r in _windows.OfType<PinboardRenderer>()) r.Update(_s.Pinboard);
             }

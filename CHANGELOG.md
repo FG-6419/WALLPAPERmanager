@@ -2,6 +2,17 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.011 · 2026-12-12 17:03
+
+- Neu: Wallpaper-Sammlung (Tray-Menü → „Wallpaper-Sammlung…“ oder Start mit `--gallery`). Gespeicherte Konfigurationen erscheinen als Kacheln mit Vorschaubild. Linksklick aktiviert eine Konfiguration, Rechtsklick öffnet ihre Einstellungen.
+- Arten: Pinwand, Bild, Video (Füllen, Einpassen, Strecken oder Kacheln) und Ordner (Vollbild mit Videos und Bildern nacheinander oder Kacheln mit mehreren Videos). Jede Konfiguration kann einen Namen haben.
+- Einstellungsdialog einer Konfiguration mit Vorschau; Pinwand-Konfigurationen haben einen eigenen „Pinwand bearbeiten…“-Knopf. Konfigurationen lassen sich auch löschen.
+- „Aktuellen Hintergrund speichern“ legt den laufenden Hintergrund als neue Konfiguration an. Im Tray-Menü wechselt „Konfiguration“ schnell zwischen allen gespeicherten.
+- Neu: ein einzelnes Bild oder ein Ordner mit Videos und Bildern im Vollbild (auch mit EXIF-Drehung, Füllen oder Einpassen, Bilddauer, zufälliger Reihenfolge).
+- Die aktive Konfiguration übernimmt Änderungen aus Tray-Menü, Einstellungen und Pinwand-Editor automatisch, solange die Art gleich bleibt.
+- Beim ersten Start werden die bisherigen Einstellungen (laufender Hintergrund, vorhandene Pinwand) automatisch als Konfigurationen übernommen.
+- Gespeichert werden nur kleine Vorschaubilder unter `%APPDATA%\WALLPAPERmanager\previews` – keine Videos, keine Kopien.
+
 ## 1.0.010 · 2026-12-12 16:42
 
 - Pinwand-Steuerung auf dem Desktop: Der Maus-Hook läuft jetzt in einem eigenen Thread. Vorher lief er im Haupt-Thread – musste der kurz warten (z. B. auf ein langsames oder nicht erreichbares Laufwerk), hat Windows den Hook stillschweigend entfernt und Mittelklick/Mausrad kamen nicht mehr an (Rahmen ließen sich dann nicht mehr starten). Zusätzlich wird der Hook jede Minute neu gesetzt.

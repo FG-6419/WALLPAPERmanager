@@ -26,6 +26,7 @@ internal sealed class SettingsForm : Form
     // Steuerelemente
     private readonly RadioButton _rbClassic = Radio("Video oder Ordner");
     private readonly RadioButton _rbPinboard = Radio("Pinwand");
+    private readonly RadioButton _rbSingle = Radio("Bild oder Ordner im Vollbild");
     private readonly TextBox _txtSource = new() { ReadOnly = true, Width = 360, BackColor = Color.White };
     private readonly CheckBox _chkShuffle = Check("Zufällige Reihenfolge");
     private readonly Label _lblDisplayHint = new()
@@ -170,6 +171,8 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(Hint("Ein Video in Endlosschleife oder alle Videos eines Ordners nacheinander."));
         p.Controls.Add(_rbPinboard);
         p.Controls.Add(Hint("Frei angeordnete Videos, Bilder und Ordner – gestaltet im Pinwand-Editor."));
+        p.Controls.Add(_rbSingle);
+        p.Controls.Add(Hint("Ein Bild oder ein Ordner mit Videos und Bildern über den ganzen Bildschirm. Am einfachsten in der Wallpaper-Sammlung einzustellen."));
 
         p.Controls.Add(Section("Video oder Ordner"));
         p.Controls.Add(_lblGeneralHint);
@@ -283,6 +286,7 @@ internal sealed class SettingsForm : Form
         _loading = true;
         _rbClassic.Checked = _s.Mode == WallpaperMode.Classic;
         _rbPinboard.Checked = _s.Mode == WallpaperMode.Pinboard;
+        _rbSingle.Checked = _s.Mode == WallpaperMode.Single;
         _txtSource.Text = _s.Source ?? "";
         _chkShuffle.Checked = _s.Shuffle;
         _chkAllMonitors.Checked = _s.AllMonitors;
@@ -304,7 +308,7 @@ internal sealed class SettingsForm : Form
 
     private void ReadValues()
     {
-        _s.Mode = _rbPinboard.Checked ? WallpaperMode.Pinboard : WallpaperMode.Classic;
+        _s.Mode = _rbPinboard.Checked ? WallpaperMode.Pinboard : _rbSingle.Checked ? WallpaperMode.Single : WallpaperMode.Classic;
         _s.Source = string.IsNullOrWhiteSpace(_txtSource.Text) ? null : _txtSource.Text;
         _s.Shuffle = _chkShuffle.Checked;
         _s.AllMonitors = _chkAllMonitors.Checked;
@@ -321,7 +325,7 @@ internal sealed class SettingsForm : Form
 
     private void WireChanges()
     {
-        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _chkShuffle, _chkMouse, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
+        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _rbSingle, _chkShuffle, _chkMouse, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
         {
             if (c is RadioButton rb) rb.CheckedChanged += (_, _) => Changed();
             else if (c is CheckBox cb) cb.CheckedChanged += (_, _) => Changed();

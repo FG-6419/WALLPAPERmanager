@@ -23,6 +23,7 @@ internal static class Program
         // --settings: Einstellungsfenster direkt öffnen
         Application.Run(new App(
             openEditor: args.Contains("--editor", StringComparer.OrdinalIgnoreCase),
-            openSettings: args.Contains("--settings", StringComparer.OrdinalIgnoreCase)));
+            openSettings: args.Contains("--settings", StringComparer.OrdinalIgnoreCase),
+            openGallery: args.Contains("--gallery", StringComparer.OrdinalIgnoreCase)));
     }
 }
