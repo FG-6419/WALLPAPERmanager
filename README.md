@@ -18,7 +18,7 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
   - Rotation metadata of phone videos is respected.
 
 - **Pinboard:** arrange videos, pictures and folders freely – any size (up to the screen size), rotated and overlapping, with a shadow, on a background color or picture.
-  - Frame styles: thin, classic, Polaroid, rounded, with tape, with a pushpin – in any color.
+  - Frame styles: thin, classic, wide, Polaroid, rounded, passe-partout, film strip, outline – in any color; plus a separate fastening (pushpins, tape in several variants, paper clip).
   - Editor with a live preview on the desktop: move, resize, rotate, layers, undo/redo, drag & drop from Explorer.
   - A folder item shows its videos and pictures one after another, by name or shuffled. Several items with the same folder show different files.
   - Everything is drawn with Direct3D/Direct2D into a single window; videos are decoded in hardware (Media Engine). At most 30 frames per second, and nothing is redrawn while nothing moves.
@@ -29,7 +29,7 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
 ## Usage
 
 - Left-click the tray icon: pause / resume
-- Right-click: choose video, choose folder, show pinboard, edit pinboard, next video, settings, about, exit
+- Right-click: wallpaper collection, configuration, choose video, choose folder, show Windows wallpaper, show pinboard, edit pinboard, next video, settings, about, exit
 - Settings: general, display (scaling, tiles), pinboard (frame rate), sound (volume), energy saving, info
 - Pinboard on the desktop: middle-click a frame to pause it (it then loads nothing new), use the mouse wheel to step the paused frame forward/back (Shift = bigger steps).
 - Shift + middle-click: frame menu – loop forward/backward at 0.25× to 4×; the mouse wheel then changes the speed and flips the direction below 0.25×.

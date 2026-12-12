@@ -2,6 +2,14 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.012 · 2026-12-12 17:36
+
+- Tray-Menü: „Windows-Hintergrund anzeigen“ schaltet die eigene Anzeige aus (normaler Windows-Hintergrund sichtbar) und wieder ein, ohne die App zu beenden. Eine Konfiguration oder Quelle wählen schaltet automatisch wieder ein.
+- Pinwand: Befestigung ist jetzt unabhängig vom Rahmenstil wählbar: Pinnnadel oben, 2 Pinnnadeln oben, 4 Pinnnadeln (alle Ecken), Klebeband oben mittig, an den oberen Ecken, an allen Ecken, links und rechts, Büroklammer – mit eigener Farbe.
+- Neue Rahmenstile: Breit, Passepartout (Rahmenleiste mit Karton), Filmstreifen (mit Lochung) und Nur Kontur (Linie). Dazu wie bisher Ohne, Schmal, Klassisch, Polaroid und Abgerundet.
+- Pinwände mit den bisherigen Stilen „Mit Klebeband“ bzw. „Mit Pinnnadel“ werden automatisch zu „Klassisch“ mit der entsprechenden Befestigung – sie sehen aus wie vorher.
+- „Rahmen für alle übernehmen“ überträgt auch die Befestigung.
+
 ## 1.0.011 · 2026-12-12 17:03
 
 - Neu: Wallpaper-Sammlung (Tray-Menü → „Wallpaper-Sammlung…“ oder Start mit `--gallery`). Gespeicherte Konfigurationen erscheinen als Kacheln mit Vorschaubild. Linksklick aktiviert eine Konfiguration, Rechtsklick öffnet ihre Einstellungen.

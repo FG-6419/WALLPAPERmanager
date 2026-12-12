@@ -19,6 +19,8 @@ public sealed class Settings
     public int TileCount { get; set; }               // 0 = automatisch nach Seitenverhältnis
     public bool TileDifferent { get; set; }          // Ordner: verschiedene Videos nebeneinander
     public bool Paused { get; set; }
+    /// <summary>Eigene Anzeige aus, normaler Windows-Hintergrund sichtbar (App läuft weiter).</summary>
+    public bool UseWindowsWallpaper { get; set; }
 
     // ---- Pinwand ----
     public WallpaperMode Mode { get; set; } = WallpaperMode.Classic;

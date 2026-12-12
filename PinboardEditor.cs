@@ -32,7 +32,8 @@ internal sealed class PinboardEditor : Form
     private readonly ComboBox _cmbFrame = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 196 };
     private readonly SwatchPicker _frameColor;
     private readonly SwatchPicker _accentColor;
-    private readonly Label _lblAccent = new() { Text = "Farbe Klebeband / Pinnnadel", AutoSize = true, Margin = new Padding(3, 8, 3, 2) };
+    private readonly Label _lblAccent = new() { Text = "Farbe der Befestigung", AutoSize = true, Margin = new Padding(3, 8, 3, 2) };
+    private readonly ComboBox _cmbDeco = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 196 };
     private readonly CheckBox _chkShadow = new() { Text = "Schatten", AutoSize = true };
     private readonly Button _btnApplyAll = new() { Text = "Rahmen für alle übernehmen", Width = 196, Height = 28, Margin = new Padding(3, 8, 3, 3) };
     private readonly CheckBox _chkSound = new() { Text = "Ton (wenn Ton an)", AutoSize = true };
@@ -153,7 +154,8 @@ internal sealed class PinboardEditor : Form
         var panel = new Panel { Dock = DockStyle.Right, Width = 240, Padding = new Padding(10, 6, 4, 6) };
         var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
 
-        foreach (PinFrameStyle s in Enum.GetValues<PinFrameStyle>()) _cmbFrame.Items.Add(PinFrame.Label(s));
+        foreach (var s in PinFrame.Styles) _cmbFrame.Items.Add(PinFrame.Label(s));
+        foreach (var d in PinFrame.Decorations) _cmbDeco.Items.Add(PinFrame.Label(d));
         _cmbFit.Items.AddRange(new object[] { "Füllen (zuschneiden)", "Einpassen (ganz zeigen)" });
 
         flow.Controls.Add(Caption("Ausgewähltes Element"));
@@ -163,11 +165,13 @@ internal sealed class PinboardEditor : Form
         flow.Controls.Add(_cmbFrame);
         flow.Controls.Add(new Label { Text = "Rahmenfarbe", AutoSize = true, Margin = new Padding(3, 8, 3, 2) });
         flow.Controls.Add(_frameColor);
+        flow.Controls.Add(new Label { Text = "Befestigung", AutoSize = true, Font = new Font("Segoe UI Semibold", 10f), Margin = new Padding(3, 14, 3, 4) });
+        flow.Controls.Add(_cmbDeco);
         flow.Controls.Add(_lblAccent);
         flow.Controls.Add(_accentColor);
         flow.Controls.Add(_chkShadow);
         flow.Controls.Add(_btnApplyAll);
-        _tip.SetToolTip(_btnApplyAll, "Stil, Farben und Schatten dieses Elements auf alle Elemente der Pinwand übertragen");
+        _tip.SetToolTip(_btnApplyAll, "Rahmenstil, Befestigung, Farben und Schatten dieses Elements auf alle Elemente der Pinwand übertragen");
 
         flow.Controls.Add(Caption("Inhalt"));
         flow.Controls.Add(_cmbFit);
@@ -196,12 +200,16 @@ internal sealed class PinboardEditor : Form
                    "• Dateien aus dem Explorer hierher ziehen",
         });
 
-        _cmbFrame.SelectedIndexChanged += (_, _) => EditStyle(i =>
+        _cmbFrame.SelectedIndexChanged += (_, _) => EditStyle(i => i.FrameStyle = PinFrame.Styles[Math.Max(0, _cmbFrame.SelectedIndex)]);
+        _cmbDeco.SelectedIndexChanged += (_, _) => EditStyle(i =>
         {
-            i.FrameStyle = (PinFrameStyle)_cmbFrame.SelectedIndex;
+            i.Decoration = PinFrame.Decorations[Math.Max(0, _cmbDeco.SelectedIndex)];
             // passende Standardfarbe, solange keine eigene gewählt wurde: Klebeband beige, Pinnnadel rot
-            if (i.FrameStyle == PinFrameStyle.Tape && i.AccentColor == PinColors.PinRed) i.AccentColor = PinColors.Tape;
-            if (i.FrameStyle == PinFrameStyle.Pin && i.AccentColor == PinColors.Tape) i.AccentColor = PinColors.PinRed;
+            // passende Standardfarbe, solange keine eigene gewählt wurde: Klebeband beige, Pinnnadel rot, Büroklammer silber
+            bool std = i.AccentColor is PinColors.PinRed or PinColors.Tape or PinColors.Silver;
+            if (std && PinFrame.IsTape(i.Decoration)) i.AccentColor = PinColors.Tape;
+            if (std && PinFrame.IsPin(i.Decoration)) i.AccentColor = PinColors.PinRed;
+            if (std && i.Decoration == PinDecoration.Clip) i.AccentColor = PinColors.Silver;
             if (i == _canvas.Selected) _accentColor.Selected = i.AccentColor;
         });
         _frameColor.ColorPicked += c => EditStyle(i => i.FrameColor = c);
@@ -319,7 +327,7 @@ internal sealed class PinboardEditor : Form
     /// <summary>Farbauswahl je nach Rahmenstil aktivieren (ändert sich nur bei Stilwechsel).</summary>
     private void UpdateStyleEnabled(PinItem? i)
     {
-        bool accent = i != null && i.FrameStyle is PinFrameStyle.Tape or PinFrameStyle.Pin;
+        bool accent = i != null && i.Decoration != PinDecoration.None;
         bool frame = i != null && i.FrameStyle != PinFrameStyle.None;
         if (_accentColor.Enabled != accent) _accentColor.Enabled = _lblAccent.Enabled = accent;
         if (_frameColor.Enabled != frame) _frameColor.Enabled = frame;
@@ -332,6 +340,7 @@ internal sealed class PinboardEditor : Form
         foreach (var i in _canvas.Board.Items)
         {
             i.FrameStyle = s.FrameStyle;
+            i.Decoration = s.Decoration;
             i.FrameColor = s.FrameColor;
             i.AccentColor = s.AccentColor;
             i.Shadow = s.Shadow;
@@ -343,14 +352,15 @@ internal sealed class PinboardEditor : Form
     {
         var i = _canvas.Selected;
         _updatingProps = true;
-        foreach (Control c in new Control[] { _cmbFrame, _frameColor, _accentColor, _chkShadow, _btnApplyAll, _chkSound, _cmbFit, _numRotation })
+        foreach (Control c in new Control[] { _cmbFrame, _cmbDeco, _frameColor, _accentColor, _chkShadow, _btnApplyAll, _chkSound, _cmbFit, _numRotation })
             c.Enabled = i != null;
         _cmbOrder.Enabled = _chkDistinct.Enabled = _numSeconds.Enabled = i?.IsFolder == true;
         foreach (var b in _needsSelection) b.Enabled = i != null;
         if (i != null)
         {
             _lblSource.Text = (i.IsFolder ? "Ordner: " : "") + Path.GetFileName(i.Source.TrimEnd('\\')) + "\n" + Path.GetDirectoryName(i.Source);
-            _cmbFrame.SelectedIndex = (int)i.FrameStyle;
+            _cmbFrame.SelectedIndex = Math.Max(0, Array.IndexOf(PinFrame.Styles, i.FrameStyle));
+            _cmbDeco.SelectedIndex = Math.Max(0, Array.IndexOf(PinFrame.Decorations, i.Decoration));
             _frameColor.Selected = i.FrameColor;
             _accentColor.Selected = i.AccentColor;
             UpdateStyleEnabled(i);
@@ -471,6 +481,7 @@ internal sealed class PinboardEditor : Form
             {
                 Source = path,
                 FrameStyle = _styleTemplate.FrameStyle,
+                Decoration = _styleTemplate.Decoration,
                 FrameColor = _styleTemplate.FrameColor,
                 AccentColor = _styleTemplate.AccentColor,
                 Shadow = _styleTemplate.Shadow,

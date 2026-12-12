@@ -361,11 +361,29 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             }
         }
 
-        if (style != PinFrameStyle.None)
+        if (style is not (PinFrameStyle.None or PinFrameStyle.Outline))
         {
             brush.Color = ToColor(item.FrameColor);
             if (radius > 0) dc.FillRoundedRectangle(new RoundedRectangle(outer, radius, radius), brush);
             else dc.FillRectangle(new Rect(outer.X, outer.Y, outer.Width, outer.Height), brush);
+
+            if (style == PinFrameStyle.Passepartout)
+            {
+                // Karton innerhalb der Rahmenleiste, mit feiner Schattenkante zum Bild
+                float o = PinFrame.PassepartoutOuter(g.W, g.H);
+                brush.Color = ToColor(PinColors.Mat);
+                dc.FillRectangle(new Rect(outer.X + o, outer.Y + o, outer.Width - 2 * o, outer.Height - 2 * o), brush);
+                brush.Color = new Color4(0, 0, 0, 0.18f);
+                var c = g.Content;
+                dc.DrawRectangle(new Rect(c.Left - 1, c.Top - 1, c.Width + 2, c.Height + 2), brush, 1.5f);
+            }
+            else if (style == PinFrameStyle.Film)
+            {
+                brush.Color = new Color4(0.93f, 0.93f, 0.9f, 0.9f);
+                foreach (var hole in PinFrame.FilmHoles(g.W, g.H))
+                    dc.FillRoundedRectangle(new RoundedRectangle(
+                        new System.Drawing.RectangleF(g.Cx + hole.X, g.Cy + hole.Y, hole.W, hole.H), hole.H * 0.18f, hole.H * 0.18f), brush);
+            }
         }
 
         // Inhalt (bei abgerundetem Rahmen mit abgerundeten Ecken beschnitten)
@@ -405,15 +423,23 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             mask.Dispose();
         }
 
+        if (style == PinFrameStyle.Outline)
+        {
+            float lw = PinFrame.OutlineWidth(g.W, g.H);
+            brush.Color = ToColor(item.FrameColor);
+            dc.DrawRectangle(new Rect(outer.X + lw / 2, outer.Y + lw / 2, outer.Width - lw, outer.Height - lw), brush, lw);
+        }
+
         // Steuerung auf dem Desktop: Pause-Symbol bzw. Schild "▶ 0,5×" / "◀ 2×" oben rechts im Inhalt
         if (slot.Frozen) DrawModeBadge(dc, brush, content, slot.Mode, slot.Speed);
 
-        // Verzierungen
+        // Befestigung (unabhängig vom Rahmenstil)
         var accent = Color.FromArgb(item.AccentColor);
-        if (style == PinFrameStyle.Tape)
+        var dec = item.Decoration;
+        if (PinFrame.IsTape(dec))
         {
             brush.Color = new Color4(accent.R / 255f, accent.G / 255f, accent.B / 255f, 0.78f);
-            foreach (var t in PinFrame.TapeStrips(g.W, g.H))
+            foreach (var t in PinFrame.TapeStrips(dec, g.W, g.H))
             {
                 var c = new Vector2(g.Cx + t.Cx, g.Cy + t.Cy);
                 dc.Transform = Matrix3x2.CreateRotation(t.Angle * MathF.PI / 180, c) * itemTransform;
@@ -421,10 +447,27 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             }
             dc.Transform = itemTransform;
         }
-        else if (style == PinFrameStyle.Pin)
+        else if (PinFrame.IsPin(dec))
         {
-            var p = PinFrame.PinHead(g.W, g.H);
-            float x = g.Cx + p.Cx, y = g.Cy + p.Cy, r = p.R;
+            foreach (var p in PinFrame.PinHeads(dec, style, g.W, g.H))
+                DrawPinHead(dc, brush, g.Cx + p.Cx, g.Cy + p.Cy, p.R, accent);
+        }
+        else if (dec == PinDecoration.Clip)
+        {
+            var (o, i, sw) = PinFrame.Clip(g.W, g.H);
+            var oo = new System.Drawing.RectangleF(g.Cx + o.X, g.Cy + o.Y, o.Width, o.Height);
+            var ii = new System.Drawing.RectangleF(g.Cx + i.X, g.Cy + i.Y, i.Width, i.Height);
+            brush.Color = new Color4(0, 0, 0, 0.25f);   // Schatten
+            dc.DrawRoundedRectangle(new RoundedRectangle(new System.Drawing.RectangleF(oo.X + sw * 0.6f, oo.Y + sw, oo.Width, oo.Height), oo.Width / 2, oo.Width / 2), brush, sw);
+            brush.Color = new Color4(accent.R / 255f, accent.G / 255f, accent.B / 255f, 1f);
+            dc.DrawRoundedRectangle(new RoundedRectangle(oo, oo.Width / 2, oo.Width / 2), brush, sw);
+            dc.DrawRoundedRectangle(new RoundedRectangle(ii, ii.Width / 2, ii.Width / 2), brush, sw);
+        }
+    }
+
+    private static void DrawPinHead(ID2D1DeviceContext dc, ID2D1SolidColorBrush brush, float x, float y, float r, Color accent)
+    {
+        {
             brush.Color = new Color4(0, 0, 0, 0.28f);
             dc.FillEllipse(new Ellipse(new Vector2(x + r * 0.35f, y + r * 0.5f), r, r), brush);
             brush.Color = new Color4(accent.R / 255f, accent.G / 255f, accent.B / 255f, 1f);

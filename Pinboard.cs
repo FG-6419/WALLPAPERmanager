@@ -76,13 +76,20 @@ internal static class PathCache
     }
 }
 
-public enum PinFrameStyle { None, Thin, Classic, Polaroid, Rounded, Tape, Pin }
+/// <summary>Rahmenstil. Die Werte 5/6 (früher "Mit Klebeband"/"Mit Pinnnadel") werden beim Laden in
+/// Klassisch + Befestigung umgewandelt; neue Stile hängen hinten an, damit gespeicherte Werte gültig bleiben.</summary>
+public enum PinFrameStyle { None = 0, Thin = 1, Classic = 2, Polaroid = 3, Rounded = 4, LegacyTape = 5, LegacyPin = 6, Wide = 7, Passepartout = 8, Film = 9, Outline = 10 }
+
+/// <summary>Befestigung bzw. Verzierung – unabhängig vom Rahmenstil.</summary>
+public enum PinDecoration { None, Pin, PinsTwo, PinsFour, TapeTop, TapeCorners, TapeAllCorners, TapeSides, Clip }
 
 public static class PinColors
 {
     public const int Paper = unchecked((int)0xFFF7F7F2);
     public const int PinRed = unchecked((int)0xFFD32F2F);
     public const int Tape = unchecked((int)0xFFF3E3B5);
+    public const int Silver = unchecked((int)0xFFB8BEC4);
+    public const int Mat = unchecked((int)0xFFFAF8F2);   // Passepartout-Karton
 
     /// <summary>Schnellauswahl im Editor.</summary>
     public static readonly (string Name, int Argb)[] FramePresets =
@@ -97,39 +104,74 @@ public static class PinColors
     {
         ("Rot", PinRed), ("Klebeband beige", Tape), ("Gelb", unchecked((int)0xFFF6C744)), ("Grün", unchecked((int)0xFF43A047)),
         ("Blau", unchecked((int)0xFF1E88E5)), ("Lila", unchecked((int)0xFF8E44AD)), ("Rosa", unchecked((int)0xFFF48FB1)),
-        ("Schwarz", unchecked((int)0xFF222222)), ("Weiß", unchecked((int)0xFFFFFFFF)), ("Silber", unchecked((int)0xFFB8BEC4)),
+        ("Schwarz", unchecked((int)0xFF222222)), ("Weiß", unchecked((int)0xFFFFFFFF)), ("Silber", Silver),
     };
 }
 
-/// <summary>Maße der Rahmenstile – gemeinsam für Desktop-Renderer und Editor, damit beide gleich aussehen.</summary>
+/// <summary>Maße der Rahmenstile und Befestigungen – gemeinsam für Desktop-Renderer und Editor.</summary>
 public static class PinFrame
 {
+    /// <summary>Reihenfolge in der Auswahl (ohne die alten Werte 5/6).</summary>
+    public static readonly PinFrameStyle[] Styles =
+    {
+        PinFrameStyle.None, PinFrameStyle.Thin, PinFrameStyle.Classic, PinFrameStyle.Wide, PinFrameStyle.Polaroid,
+        PinFrameStyle.Rounded, PinFrameStyle.Passepartout, PinFrameStyle.Film, PinFrameStyle.Outline,
+    };
+
+    public static readonly PinDecoration[] Decorations = Enum.GetValues<PinDecoration>();
+
     public static string Label(PinFrameStyle s) => s switch
     {
         PinFrameStyle.None => "Ohne Rahmen",
         PinFrameStyle.Thin => "Schmal",
         PinFrameStyle.Classic => "Klassisch",
+        PinFrameStyle.Wide => "Breit",
         PinFrameStyle.Polaroid => "Polaroid (unten breiter)",
         PinFrameStyle.Rounded => "Abgerundet",
-        PinFrameStyle.Tape => "Mit Klebeband",
-        PinFrameStyle.Pin => "Mit Pinnnadel",
+        PinFrameStyle.Passepartout => "Passepartout (Rahmen mit Karton)",
+        PinFrameStyle.Film => "Filmstreifen",
+        PinFrameStyle.Outline => "Nur Kontur (Linie)",
         _ => s.ToString(),
     };
+
+    public static string Label(PinDecoration d) => d switch
+    {
+        PinDecoration.None => "Keine",
+        PinDecoration.Pin => "Pinnnadel oben",
+        PinDecoration.PinsTwo => "2 Pinnnadeln oben",
+        PinDecoration.PinsFour => "4 Pinnnadeln (alle Ecken)",
+        PinDecoration.TapeTop => "Klebeband oben mittig",
+        PinDecoration.TapeCorners => "Klebeband an den oberen Ecken",
+        PinDecoration.TapeAllCorners => "Klebeband an allen Ecken",
+        PinDecoration.TapeSides => "Klebeband links und rechts",
+        PinDecoration.Clip => "Büroklammer",
+        _ => d.ToString(),
+    };
+
+    public static bool IsTape(PinDecoration d) => d is PinDecoration.TapeTop or PinDecoration.TapeCorners or PinDecoration.TapeAllCorners or PinDecoration.TapeSides;
+    public static bool IsPin(PinDecoration d) => d is PinDecoration.Pin or PinDecoration.PinsTwo or PinDecoration.PinsFour;
 
     /// <summary>Rahmenbreiten links, oben, rechts, unten in Pixeln.</summary>
     public static (float L, float T, float R, float B) Insets(PinFrameStyle s, float w, float h)
     {
         float m = Math.Min(w, h);
-        float b = s switch
+        switch (s)
         {
-            PinFrameStyle.None => 0,
-            PinFrameStyle.Thin => Math.Max(2f, m * 0.012f),
-            PinFrameStyle.Polaroid => Math.Max(5f, m * 0.045f),
-            _ => Math.Max(4f, m * 0.035f),
-        };
-        float bottom = s == PinFrameStyle.Polaroid ? Math.Max(14f, m * 0.16f) : b;
-        return (b, b, b, bottom);
+            case PinFrameStyle.None: return (0, 0, 0, 0);
+            case PinFrameStyle.Thin: { float b = Math.Max(2f, m * 0.012f); return (b, b, b, b); }
+            case PinFrameStyle.Wide: { float b = Math.Max(8f, m * 0.075f); return (b, b, b, b); }
+            case PinFrameStyle.Polaroid: { float b = Math.Max(5f, m * 0.045f); return (b, b, b, Math.Max(14f, m * 0.16f)); }
+            case PinFrameStyle.Passepartout: { float b = PassepartoutOuter(w, h) + Math.Max(6f, m * 0.065f); return (b, b, b, b); }
+            case PinFrameStyle.Film: { float side = Math.Max(3f, m * 0.025f), band = Math.Max(10f, m * 0.11f); return (side, band, side, band); }
+            case PinFrameStyle.Outline: { float b = OutlineWidth(w, h); return (b, b, b, b); }
+            default: { float b = Math.Max(4f, m * 0.035f); return (b, b, b, b); }   // Klassisch, Abgerundet
+        }
     }
+
+    /// <summary>Breite der äußeren Rahmenleiste beim Passepartout.</summary>
+    public static float PassepartoutOuter(float w, float h) => Math.Max(3f, Math.Min(w, h) * 0.025f);
+
+    public static float OutlineWidth(float w, float h) => Math.Max(2f, Math.Min(w, h) * 0.01f);
 
     /// <summary>Eckenradius des äußeren Rahmens (0 = eckig).</summary>
     public static float Radius(PinFrameStyle s, float w, float h) =>
@@ -143,23 +185,64 @@ public static class PinFrame
         return Math.Max(0, Radius(s, w, h) - i.L * 0.8f);
     }
 
-    /// <summary>Klebestreifen oben links und oben rechts: Mitte, Größe, Winkel (Element-Koordinaten, Mitte = 0/0).</summary>
-    public static (float Cx, float Cy, float W, float H, float Angle)[] TapeStrips(float w, float h)
+    /// <summary>Lochung beim Filmstreifen: Rechtecke (Element-Koordinaten, Mitte = 0/0).</summary>
+    public static IEnumerable<(float X, float Y, float W, float H)> FilmHoles(float w, float h)
+    {
+        var ins = Insets(PinFrameStyle.Film, w, h);
+        float band = ins.T, hh = band * 0.42f, hw = hh * 1.35f, step = hw * 2.1f;
+        int n = Math.Max(1, (int)((w - ins.L - ins.R) / step));
+        float x0 = -n * step / 2 + (step - hw) / 2;
+        for (int i = 0; i < n; i++)
+        {
+            float x = x0 + i * step;
+            yield return (x, -h / 2 + (band - hh) / 2, hw, hh);
+            yield return (x, h / 2 - band + (band - hh) / 2, hw, hh);
+        }
+    }
+
+    /// <summary>Klebestreifen je nach Befestigung: Mitte, Größe, Winkel (Element-Koordinaten, Mitte = 0/0).</summary>
+    public static (float Cx, float Cy, float W, float H, float Angle)[] TapeStrips(PinDecoration d, float w, float h)
     {
         float tw = Math.Clamp(Math.Min(w, h) * 0.32f, 30, 260), th = tw * 0.30f;
-        return new[]
+        float dx = tw * 0.28f, dy = th * 0.15f;
+        return d switch
         {
-            (-w / 2 + tw * 0.28f, -h / 2 + th * 0.15f, tw, th, -38f),
-            (w / 2 - tw * 0.28f, -h / 2 + th * 0.15f, tw, th, 38f),
+            PinDecoration.TapeTop => new[] { (0f, -h / 2 + dy, tw * 1.1f, th, -3f) },
+            PinDecoration.TapeCorners => new[] { (-w / 2 + dx, -h / 2 + dy, tw, th, -38f), (w / 2 - dx, -h / 2 + dy, tw, th, 38f) },
+            PinDecoration.TapeAllCorners => new[]
+            {
+                (-w / 2 + dx, -h / 2 + dy, tw, th, -38f), (w / 2 - dx, -h / 2 + dy, tw, th, 38f),
+                (-w / 2 + dx, h / 2 - dy, tw, th, 38f), (w / 2 - dx, h / 2 - dy, tw, th, -38f),
+            },
+            PinDecoration.TapeSides => new[] { (-w / 2, 0f, tw, th, 6f), (w / 2, 0f, tw, th, -6f) },
+            _ => Array.Empty<(float, float, float, float, float)>(),
         };
     }
 
-    /// <summary>Pinnnadel oben in der Mitte: Mitte und Radius des Kopfes.</summary>
-    public static (float Cx, float Cy, float R) PinHead(float w, float h)
+    /// <summary>Pinnnadeln je nach Befestigung: Mitte und Radius des Kopfes.</summary>
+    public static (float Cx, float Cy, float R)[] PinHeads(PinDecoration d, PinFrameStyle style, float w, float h)
     {
         float r = Math.Clamp(Math.Min(w, h) * 0.06f, 7, 48);
-        var i = Insets(PinFrameStyle.Pin, w, h);
-        return (0, -h / 2 + Math.Max(i.T, r * 1.2f), r);
+        var ins = Insets(style, w, h);
+        float top = -h / 2 + Math.Max(ins.T * 0.5f, r * 1.3f), bottom = h / 2 - Math.Max(ins.B * 0.5f, r * 1.3f);
+        float left = -w / 2 + Math.Max(ins.L * 0.5f, r * 1.3f), right = w / 2 - Math.Max(ins.R * 0.5f, r * 1.3f);
+        return d switch
+        {
+            PinDecoration.Pin => new[] { (0f, top, r) },
+            PinDecoration.PinsTwo => new[] { (left, top, r), (right, top, r) },
+            PinDecoration.PinsFour => new[] { (left, top, r), (right, top, r), (left, bottom, r), (right, bottom, r) },
+            _ => Array.Empty<(float, float, float)>(),
+        };
+    }
+
+    /// <summary>Büroklammer oben links über der Kante: äußeres und inneres Rechteck (Element-Koordinaten), Strichstärke.</summary>
+    public static (RectangleF Outer, RectangleF Inner, float Stroke) Clip(float w, float h)
+    {
+        float cw = Math.Clamp(Math.Min(w, h) * 0.11f, 10, 80), ch = cw * 3.0f;
+        float cx = -w / 2 + Math.Max(cw * 1.6f, w * 0.16f), cy = -h / 2 + ch * 0.2f;
+        var outer = new RectangleF(cx - cw / 2, cy - ch / 2, cw, ch);
+        var inner = new RectangleF(cx - cw * 0.27f, cy - ch * 0.32f, cw * 0.54f, ch * 0.72f);
+        return (outer, inner, Math.Max(1.5f, cw * 0.13f));
     }
 }
 
@@ -176,10 +259,25 @@ public sealed class PinItem
     public double H { get; set; } = 0.3;
     /// <summary>Drehung in Grad, im Uhrzeigersinn.</summary>
     public double Rotation { get; set; }
-    public PinFrameStyle FrameStyle { get; set; } = PinFrameStyle.Classic;
+    private PinFrameStyle _frameStyle = PinFrameStyle.Classic;
+
+    public PinFrameStyle FrameStyle
+    {
+        get => _frameStyle;
+        set
+        {
+            // bis 1.0.011: "Mit Klebeband"/"Mit Pinnnadel" waren Rahmenstile – jetzt Klassisch + Befestigung
+            if (value == PinFrameStyle.LegacyTape) { _frameStyle = PinFrameStyle.Classic; Decoration = PinDecoration.TapeCorners; }
+            else if (value == PinFrameStyle.LegacyPin) { _frameStyle = PinFrameStyle.Classic; Decoration = PinDecoration.Pin; }
+            else _frameStyle = value;
+        }
+    }
+
+    /// <summary>Befestigung/Verzierung, unabhängig vom Rahmen (Pinnnadeln, Klebeband, Büroklammer).</summary>
+    public PinDecoration Decoration { get; set; } = PinDecoration.None;
     /// <summary>Farbe des Rahmens (ARGB).</summary>
     public int FrameColor { get; set; } = PinColors.Paper;
-    /// <summary>Farbe von Klebeband bzw. Pinnnadel (ARGB).</summary>
+    /// <summary>Farbe der Befestigung: Pinnnadel, Klebeband, Büroklammer (ARGB).</summary>
     public int AccentColor { get; set; } = PinColors.PinRed;
 
     /// <summary>Nur zum Lesen älterer Einstellungen (bis 1.0.002: "Frame": true/false).</summary>

@@ -18,7 +18,7 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
   - Drehungs-Metadaten von Handyvideos werden berücksichtigt.
 
 - **Pinwand:** Videos, Bilder und Ordner frei anordnen – beliebig groß (höchstens Bildschirmgröße), gedreht und überlappend, mit Schatten, auf einer Hintergrundfarbe oder einem Hintergrundbild.
-  - Rahmenstile: Schmal, Klassisch, Polaroid, Abgerundet, mit Klebeband, mit Pinnnadel – in frei wählbaren Farben.
+  - Rahmenstile: Schmal, Klassisch, Breit, Polaroid, Abgerundet, Passepartout, Filmstreifen, Kontur – in frei wählbaren Farben; dazu getrennt wählbar eine Befestigung (Pinnnadeln, Klebeband in verschiedenen Varianten, Büroklammer).
   - Editor mit Live-Vorschau auf dem Desktop: verschieben, skalieren, drehen, Ebenen, Rückgängig/Wiederholen, Drag & Drop aus dem Explorer.
   - Ein Ordner-Element zeigt seine Videos und Bilder nacheinander, nach Name oder zufällig. Mehrere Elemente mit demselben Ordner zeigen verschiedene Dateien.
   - Gezeichnet wird mit Direct3D/Direct2D in einem einzigen Fenster, Videos werden in Hardware dekodiert (Media Engine). Höchstens 30 Bilder pro Sekunde, ohne bewegte Inhalte kein Neuzeichnen.
@@ -29,7 +29,7 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
 ## Bedienung
 
 - Linksklick auf das Tray-Symbol: Pause / weiter
-- Rechtsklick: Video wählen, Ordner wählen, Pinwand anzeigen, Pinwand bearbeiten, nächstes Video, Einstellungen, Über, Beenden
+- Rechtsklick: Wallpaper-Sammlung, Konfiguration, Video wählen, Ordner wählen, Windows-Hintergrund anzeigen, Pinwand anzeigen, Pinwand bearbeiten, nächstes Video, Einstellungen, Über, Beenden
 - Einstellungen: Allgemein, Darstellung (Skalierung, Kacheln), Pinwand (Bildrate), Ton (Lautstärke), Energie sparen, Info
 - Pinwand auf dem Desktop: Mittelklick auf einen Rahmen hält ihn an (lädt dann nichts nach), Mausrad spult den angehaltenen Rahmen vor/zurück (Umschalt = größere Schritte).
 - Umschalt + Mittelklick: Rahmen-Menü – Schleife vor/zurück mit 0,25× bis 4×; das Mausrad ändert dann das Tempo und kehrt unterhalb von 0,25× die Richtung um.

@@ -240,6 +240,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         var p = _s.Profiles.FirstOrDefault(x => x.Id == id);
         if (p == null) return;
         p.ApplyTo(_s);
+        _s.UseWindowsWallpaper = false;   // eine Konfiguration wählen heißt: sie auch zeigen
         _s.ActiveProfileId = id;
         _s.Save();
         RebuildWindows();
@@ -298,6 +299,7 @@ internal sealed class App : ApplicationContext, IProfileHost
     public void ApplyPinboard(PinboardLayout layout)
     {
         _s.Pinboard = layout.Clone();
+        if (_s.UseWindowsWallpaper) { _s.UseWindowsWallpaper = false; _s.Mode = WallpaperMode.Pinboard; RebuildWindows(); return; }
         if (_s.Mode != WallpaperMode.Pinboard) { _s.Mode = WallpaperMode.Pinboard; RebuildWindows(); return; }
         if (_windows.Count == 0) { RebuildWindows(); return; }
         foreach (var r in _windows.OfType<PinboardRenderer>()) r.Update(_s.Pinboard);
@@ -311,7 +313,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         foreach (var w in _windows) w.Dispose();
         _windows.Clear();
 
-        if (HasContent)
+        if (HasContent && !_s.UseWindowsWallpaper)   // "Windows-Hintergrund": keine eigenen Fenster
         {
             var screens = _s.AllMonitors ? Screen.AllScreens : new[] { Screen.PrimaryScreen! };
             foreach (var screen in screens)
@@ -448,6 +450,12 @@ internal sealed class App : ApplicationContext, IProfileHost
         menu.Items.Add(new ToolStripSeparator());
 
         // Pinwand
+        // Windows-Hintergrund: eigene Anzeige aus- und wieder einschalten, ohne die App zu beenden
+        var miWindows = new ToolStripMenuItem("Windows-Hintergrund anzeigen", null, (_, _) => ToggleWindowsWallpaper());
+        menu.Items.Add(miWindows);
+        menu.Opening += (_, _) => miWindows.Checked = _s.UseWindowsWallpaper;
+        menu.Items.Add(new ToolStripSeparator());
+
         var miPinboard = new ToolStripMenuItem("Pinwand anzeigen", null, (_, _) => TogglePinboard());
         menu.Items.Add(miPinboard);
         menu.Items.Add("Pinwand bearbeiten…", null, (_, _) => OpenEditor());
@@ -561,6 +569,7 @@ internal sealed class App : ApplicationContext, IProfileHost
     private void SetSource(string path)
     {
         _s.Source = path;
+        _s.UseWindowsWallpaper = false;
         _s.Mode = WallpaperMode.Classic;
         _s.Save();
         RebuildWindows();
@@ -589,9 +598,19 @@ internal sealed class App : ApplicationContext, IProfileHost
         OpenEditor();
     }
 
+    /// <summary>Zwischen dem normalen Windows-Hintergrund und dem eigenen Hintergrund umschalten.</summary>
+    private void ToggleWindowsWallpaper()
+    {
+        _s.UseWindowsWallpaper = !_s.UseWindowsWallpaper;
+        _s.Save();
+        RebuildWindows();   // aus: Fenster schließen und Windows-Hintergrund neu zeichnen; an: wieder aufbauen
+        UpdateCurrentInfo();
+    }
+
     private void TogglePinboard()
     {
         _s.Mode = _s.Mode == WallpaperMode.Pinboard ? WallpaperMode.Classic : WallpaperMode.Pinboard;
+        _s.UseWindowsWallpaper = false;
         _s.Save();
         RebuildWindows();
         SyncActiveProfile();
@@ -642,7 +661,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         var file = _windows.FirstOrDefault()?.CurrentFile;
         string name = file != null ? Path.GetFileName(file) : "(kein Video)";
         _miCurrent.Text = name;
-        string text = $"WALLPAPERmanager {AppVersion.Display}" + (_s.Paused ? " (pausiert)" : "") + "\n" + name;
+        string text = $"WALLPAPERmanager {AppVersion.Display}" + (_s.UseWindowsWallpaper ? " (Windows-Hintergrund)" : _s.Paused ? " (pausiert)" : "") + "\n" + name;
         _tray.Text = text.Length > 120 ? text[..120] : text;
     }
 
