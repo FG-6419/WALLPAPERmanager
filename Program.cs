@@ -15,6 +15,9 @@ internal static class Program
         Settings.MigrateAutostart();
         ApplicationConfiguration.Initialize();
         // --editor: Pinwand-Editor direkt öffnen (z. B. für eine Verknüpfung)
-        Application.Run(new App(openEditor: args.Contains("--editor", StringComparer.OrdinalIgnoreCase)));
+        // --settings: Einstellungsfenster direkt öffnen
+        Application.Run(new App(
+            openEditor: args.Contains("--editor", StringComparer.OrdinalIgnoreCase),
+            openSettings: args.Contains("--settings", StringComparer.OrdinalIgnoreCase)));
     }
 }

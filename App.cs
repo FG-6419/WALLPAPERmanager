@@ -21,9 +21,10 @@ internal sealed class App : ApplicationContext
 
     private ToolStripMenuItem _miPause = null!, _miCurrent = null!;
 
-    public App(bool openEditor = false)
+    public App(bool openEditor = false, bool openSettings = false)
     {
         if (openEditor) Application.Idle += OpenEditorOnce;
+        if (openSettings) Application.Idle += OpenSettingsOnce;
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         _tray = new NotifyIcon { Icon = CreateIcon(), Visible = true, Text = "WALLPAPERmanager" };
         _tray.ContextMenuStrip = BuildMenu();
@@ -207,85 +208,8 @@ internal sealed class App : ApplicationContext
         menu.Items.Add("Aktuelle Datei im Explorer zeigen", null, (_, _) => ShowCurrentInExplorer());
         menu.Items.Add(new ToolStripSeparator());
 
-        var options = new ToolStripMenuItem("Optionen");
-        options.DropDownItems.Add(Toggle("Zufällige Reihenfolge", () => _s.Shuffle, v => _s.Shuffle = v, rebuild: true));
-        options.DropDownItems.Add(Toggle("Ton an", () => !_s.Mute, v => _s.Mute = !v));
-        options.DropDownItems.Add(Toggle("Pausieren, wenn Desktop verdeckt", () => _s.PauseWhenCovered, v => _s.PauseWhenCovered = v));
-        options.DropDownItems.Add(Toggle("Pausieren im Akkubetrieb", () => _s.PauseOnBattery, v => _s.PauseOnBattery = v));
-        options.DropDownItems.Add(Toggle("Auf allen Monitoren", () => _s.AllMonitors, v => _s.AllMonitors = v, rebuild: true));
-
-        var scale = new ToolStripMenuItem("Skalierung");
-        foreach (var (mode, label) in new[]
-                 {
-                     (ScaleMode.Fill, "Füllen (zuschneiden)"), (ScaleMode.Fit, "Einpassen (Balken)"),
-                     (ScaleMode.Stretch, "Strecken"), (ScaleMode.Tile, "Kacheln (nebeneinander)"),
-                 })
-        {
-            var item = new ToolStripMenuItem(label) { Tag = mode };
-            item.Click += (_, _) =>
-            {
-                bool rebuild = mode == ScaleMode.Tile || _s.Scale == ScaleMode.Tile;
-                _s.Scale = mode;
-                if (rebuild) { _s.Save(); RebuildWindows(); } else SaveAndApply();
-            };
-            scale.DropDownItems.Add(item);
-        }
-
-        // Kachel-Optionen
-        scale.DropDownItems.Add(new ToolStripSeparator());
-        var tileCount = new ToolStripMenuItem("Anzahl Kacheln");
-        foreach (int n in new[] { 0, 2, 3, 4, 5, 6 })
-        {
-            var item = new ToolStripMenuItem(n == 0 ? "Automatisch (nach Seitenverhältnis)" : n.ToString()) { Tag = n };
-            item.Click += (_, _) =>
-            {
-                _s.TileCount = n;
-                _s.Scale = ScaleMode.Tile;
-                _s.Save();
-                RebuildWindows();
-            };
-            tileCount.DropDownItems.Add(item);
-        }
-        tileCount.DropDownOpening += (_, _) =>
-        {
-            foreach (ToolStripMenuItem i in tileCount.DropDownItems) i.Checked = (int)i.Tag! == _s.TileCount;
-        };
-        scale.DropDownItems.Add(tileCount);
-
-        var tileDifferent = new ToolStripMenuItem("Verschiedene Videos aus dem Ordner");
-        tileDifferent.Click += (_, _) =>
-        {
-            _s.TileDifferent = !_s.TileDifferent;
-            _s.Scale = ScaleMode.Tile;
-            _s.Save();
-            RebuildWindows();
-        };
-        scale.DropDownItems.Add(tileDifferent);
-
-        scale.DropDownOpening += (_, _) =>
-        {
-            foreach (var i in scale.DropDownItems.OfType<ToolStripMenuItem>())
-                if (i.Tag is ScaleMode m) i.Checked = m == _s.Scale;
-            tileDifferent.Checked = _s.TileDifferent;
-            tileDifferent.Enabled = Directory.Exists(_s.Source);
-        };
-        options.DropDownItems.Add(scale);
-
-        options.DropDownItems.Add(new ToolStripSeparator());
-        var autostart = new ToolStripMenuItem("Mit Windows starten");
-        autostart.Click += (_, _) =>
-        {
-            try { Settings.Autostart = !Settings.Autostart; }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "WALLPAPERmanager"); }
-        };
-        options.DropDownOpening += (_, _) =>
-        {
-            autostart.Checked = Settings.Autostart;
-            foreach (var i in options.DropDownItems.OfType<ToolStripMenuItem>())
-                if (i.Tag is Func<bool> get) i.Checked = get();
-        };
-        options.DropDownItems.Add(autostart);
-        menu.Items.Add(options);
+        var settings = new ToolStripMenuItem("Einstellungen…", null, (_, _) => OpenSettings()) { Font = new Font(menu.Font, FontStyle.Bold) };
+        menu.Items.Add(settings);
 
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add($"Über WALLPAPERmanager {AppVersion.Display} …", null, (_, _) => ShowAbout());
@@ -293,23 +217,35 @@ internal sealed class App : ApplicationContext
         return menu;
     }
 
-    private ToolStripMenuItem Toggle(string text, Func<bool> get, Action<bool> set, bool rebuild = false)
+    // ------------------------------------------------------------ Einstellungen
+
+    private SettingsForm? _settingsForm;
+
+    private void OpenSettings()
     {
-        var item = new ToolStripMenuItem(text) { Tag = get, Checked = get() };
-        item.Click += (_, _) =>
-        {
-            set(!get());
-            if (rebuild) { _s.Save(); RebuildWindows(); }
-            else SaveAndApply();
-        };
-        return item;
+        if (_settingsForm is { IsDisposed: false }) { _settingsForm.Activate(); return; }
+        _settingsForm = new SettingsForm(_s, ApplyFromSettings, OpenEditor);
+        _settingsForm.FormClosed += (_, _) => { _settingsForm?.Dispose(); _settingsForm = null; };
+        _settingsForm.Show();
     }
 
-    private void SaveAndApply()
+    /// <summary>Übernimmt die Optionen aus dem Einstellungsfenster (die Pinwand selbst ändert nur der Editor).</summary>
+    private void ApplyFromSettings(Settings n)
     {
+        _s.Mode = n.Mode;
+        _s.Source = n.Source;
+        _s.Shuffle = n.Shuffle;
+        _s.AllMonitors = n.AllMonitors;
+        _s.Scale = n.Scale;
+        _s.TileCount = n.TileCount;
+        _s.TileDifferent = n.TileDifferent;
+        _s.PinboardFps = n.PinboardFps;
+        _s.Mute = n.Mute;
+        _s.Volume = n.Volume;
+        _s.PauseWhenCovered = n.PauseWhenCovered;
+        _s.PauseOnBattery = n.PauseOnBattery;
         _s.Save();
-        foreach (var w in _windows) w.ApplySettings(_s);
-        CheckVisibility();
+        RebuildWindows();
     }
 
     private AboutForm? _about;
@@ -374,6 +310,12 @@ internal sealed class App : ApplicationContext
 
     private PinboardEditor? _editor;
 
+    private void OpenSettingsOnce(object? sender, EventArgs e)
+    {
+        Application.Idle -= OpenSettingsOnce;
+        OpenSettings();
+    }
+
     private void OpenEditorOnce(object? sender, EventArgs e)
     {
         Application.Idle -= OpenEditorOnce;
@@ -413,6 +355,7 @@ internal sealed class App : ApplicationContext
             }
             ed.Dispose();
             _editor = null;
+            if (_settingsForm is { IsDisposed: false }) _settingsForm.RefreshPinboardInfo(_s);
         };
         _editor.Show();
     }

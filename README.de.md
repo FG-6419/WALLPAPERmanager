@@ -26,8 +26,9 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
 ## Bedienung
 
 - Linksklick auf das Tray-Symbol: Pause / weiter
-- Rechtsklick: Video wählen, Ordner wählen, Pinwand anzeigen, Pinwand bearbeiten, nächstes Video, Optionen (Ton, Skalierung, Kacheln, alle Monitore, Autostart), Über, Beenden
-- `WALLPAPERmanager.exe --editor` öffnet direkt den Pinwand-Editor.
+- Rechtsklick: Video wählen, Ordner wählen, Pinwand anzeigen, Pinwand bearbeiten, nächstes Video, Einstellungen, Über, Beenden
+- Einstellungen: Allgemein, Darstellung (Skalierung, Kacheln), Pinwand (Bildrate), Ton (Lautstärke), Energie sparen, Info
+- `WALLPAPERmanager.exe --editor` öffnet direkt den Pinwand-Editor, `--settings` die Einstellungen.
 
 ## Bauen
 

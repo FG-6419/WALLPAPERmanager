@@ -2,6 +2,13 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.005 · 2026-12-12 12:35
+
+- Neues Einstellungsfenster (Tray-Menü → „Einstellungen…“ oder Start mit `--settings`) statt des Untermenüs „Optionen“. Navigation links wie in den Windows-Einstellungen, zu jeder Option eine kurze Erklärung.
+- Seiten: Allgemein (Video/Ordner oder Pinwand, Quelle wählen, zufällige Reihenfolge, Autostart, alle Monitore), Darstellung (Skalierung, Anzahl Kacheln, verschiedene Videos), Pinwand (Editor öffnen, Bildrate 10–60), Ton (an/aus, Lautstärke), Energie sparen (Pause bei verdecktem Desktop / im Akkubetrieb), Info (Version, Änderungen, Fehlerprotokoll, Einstellungsordner).
+- Neu einstellbar: Lautstärke und Bildrate der Pinwand.
+- OK, Abbrechen und Übernehmen; nicht verfügbare Optionen werden ausgegraut (z. B. Kachel-Optionen nur bei „Kacheln“). Ordner-Optionen bleiben einstellbar, auch wenn das Laufwerk gerade nicht erreichbar ist.
+
 ## 1.0.004 · 2026-12-12 12:24
 
 - Pinwand-Editor: Verschieben, Drehen und Skalieren laufen jetzt flüssig (gemessen etwa 7 statt 68 ms pro Zieh-Schritt). Jedes Element wird einmal fertig als Bild vorbereitet; beim Ziehen wird nur noch dieses Bild gezeichnet statt alle Vorschauen neu zu skalieren. Das Hintergrundbild wird ebenso zwischengespeichert.

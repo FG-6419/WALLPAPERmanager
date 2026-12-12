@@ -1,0 +1,450 @@
+using System.Diagnostics;
+using System.Drawing.Drawing2D;
+using System.Text.Json;
+
+namespace WALLPAPERmanager;
+
+/// <summary>
+/// Einstellungsfenster mit Navigation links (wie die Windows-Einstellungen).
+/// Bearbeitet eine Kopie; "Übernehmen"/"OK" geben sie an die App, "Abbrechen" verwirft sie.
+/// </summary>
+internal sealed class SettingsForm : Form
+{
+    private const string IconFont = "Segoe Fluent Icons";
+    private static readonly Color Accent = Color.FromArgb(0, 103, 192);
+    private static readonly Color NavBack = Color.FromArgb(243, 243, 243);
+
+    private readonly Settings _s;                    // Kopie, die hier bearbeitet wird
+    private readonly Action<Settings> _apply;
+    private readonly Action _openEditor;
+    private readonly Panel _content = new() { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(28, 18, 20, 10) };
+    private readonly FlowLayoutPanel _nav = new() { Dock = DockStyle.Left, Width = 210, BackColor = NavBack, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(8, 14, 8, 8) };
+    private readonly List<(NavButton Button, Control Page)> _pages = new();
+    private readonly Button _btnApply = new() { Text = "Übernehmen", Width = 110, Dock = DockStyle.Right, Enabled = false };
+    private bool _loading;
+
+    // Steuerelemente
+    private readonly RadioButton _rbClassic = Radio("Video oder Ordner");
+    private readonly RadioButton _rbPinboard = Radio("Pinwand");
+    private readonly TextBox _txtSource = new() { ReadOnly = true, Width = 360, BackColor = Color.White };
+    private readonly CheckBox _chkShuffle = Check("Zufällige Reihenfolge");
+    private readonly CheckBox _chkAllMonitors = Check("Auf allen Monitoren anzeigen");
+    private readonly CheckBox _chkAutostart = Check("Mit Windows starten");
+    private readonly RadioButton[] _rbScale =
+    {
+        Radio("Füllen – zuschneiden, damit keine Balken entstehen"),
+        Radio("Einpassen – ganzes Bild, ggf. mit schwarzen Balken"),
+        Radio("Strecken – auf den Bildschirm verzerren"),
+        Radio("Kacheln – mehrere Videos nebeneinander"),
+    };
+    private readonly ComboBox _cmbTiles = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+    private readonly CheckBox _chkTileDifferent = Check("Verschiedene Videos aus dem Ordner (sonst überall dasselbe)");
+    private readonly TrackBar _trkFps = new() { Minimum = 10, Maximum = 60, TickFrequency = 10, SmallChange = 5, LargeChange = 10, Width = 320 };
+    private readonly Label _lblFps = new() { AutoSize = true, Margin = new Padding(8, 14, 0, 0) };
+    private readonly Label _lblPinInfo = new() { AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(3, 6, 3, 3) };
+    private readonly CheckBox _chkSound = Check("Ton abspielen");
+    private readonly TrackBar _trkVolume = new() { Minimum = 0, Maximum = 100, TickFrequency = 10, SmallChange = 5, LargeChange = 10, Width = 320 };
+    private readonly Label _lblVolume = new() { AutoSize = true, Margin = new Padding(8, 14, 0, 0) };
+    private readonly CheckBox _chkPauseCovered = Check("Pausieren, wenn der Desktop verdeckt ist (maximiertes oder Vollbild-Fenster)");
+    private readonly CheckBox _chkPauseBattery = Check("Pausieren im Akkubetrieb");
+
+    public SettingsForm(Settings current, Action<Settings> apply, Action openEditor)
+    {
+        _s = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(current)) ?? new Settings();
+        _apply = apply;
+        _openEditor = openEditor;
+
+        Text = "Einstellungen – WALLPAPERmanager";
+        StartPosition = FormStartPosition.CenterScreen;
+        Size = new Size(900, 640);
+        MinimumSize = new Size(780, 520);
+        Font = new Font("Segoe UI", 9.5f);
+        BackColor = Color.White;
+        ShowIcon = false;
+
+        Controls.Add(_content);
+        Controls.Add(_nav);
+        Controls.Add(BuildBottom());
+
+        AddPage("", "Allgemein", PageGeneral());
+        AddPage("", "Darstellung", PageDisplay());
+        AddPage("", "Pinwand", PagePinboard());
+        AddPage("", "Ton", PageSound());
+        AddPage("", "Energie sparen", PageEnergy());
+        AddPage("", "Info", PageInfo());
+
+        LoadValues();
+        WireChanges();
+        ShowPage(0);
+    }
+
+    // ------------------------------------------------------------ Gerüst
+
+    private Control BuildBottom()
+    {
+        var p = new Panel { Dock = DockStyle.Bottom, Height = 56, Padding = new Padding(12, 12, 16, 12), BackColor = NavBack };
+        var ok = new Button { Text = "OK", Width = 110, Dock = DockStyle.Right };
+        var cancel = new Button { Text = "Abbrechen", Width = 110, Dock = DockStyle.Right };
+        ok.Click += (_, _) => { Apply(); Close(); };
+        cancel.Click += (_, _) => Close();
+        _btnApply.Click += (_, _) => Apply();
+        p.Controls.Add(ok);
+        p.Controls.Add(new Panel { Width = 8, Dock = DockStyle.Right });
+        p.Controls.Add(cancel);
+        p.Controls.Add(new Panel { Width = 8, Dock = DockStyle.Right });
+        p.Controls.Add(_btnApply);
+        AcceptButton = ok;
+        CancelButton = cancel;
+        return p;
+    }
+
+    private void AddPage(string glyph, string title, Control page)
+    {
+        int index = _pages.Count;
+        var btn = new NavButton(glyph, title);
+        btn.Click += (_, _) => ShowPage(index);
+        _nav.Controls.Add(btn);
+        page.Dock = DockStyle.Fill;
+        page.Visible = false;
+        _content.Controls.Add(page);
+        _pages.Add((btn, page));
+    }
+
+    private void ShowPage(int index)
+    {
+        for (int i = 0; i < _pages.Count; i++)
+        {
+            _pages[i].Button.Selected = i == index;
+            _pages[i].Page.Visible = i == index;
+        }
+    }
+
+    /// <summary>Seite: Titel oben, darunter Abschnitte.</summary>
+    private static FlowLayoutPanel Page(string title)
+    {
+        var f = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
+        f.Controls.Add(new Label { Text = title, AutoSize = true, Font = new Font("Segoe UI Semibold", 18f), Margin = new Padding(0, 0, 0, 8) });
+        return f;
+    }
+
+    private static Label Section(string text) => new()
+    {
+        Text = text, AutoSize = true, Font = new Font("Segoe UI Semibold", 11f), Margin = new Padding(0, 16, 0, 4),
+    };
+
+    private static Label Hint(string text) => new()
+    {
+        Text = text, AutoSize = true, MaximumSize = new Size(560, 0), ForeColor = Color.DimGray, Margin = new Padding(22, 0, 0, 6),
+    };
+
+    private static RadioButton Radio(string text) => new() { Text = text, AutoSize = true, Margin = new Padding(3, 4, 3, 2) };
+    private static CheckBox Check(string text) => new() { Text = text, AutoSize = true, Margin = new Padding(3, 6, 3, 2) };
+
+    private static FlowLayoutPanel Row(params Control[] controls)
+    {
+        var r = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = new Padding(0, 2, 0, 2) };
+        r.Controls.AddRange(controls);
+        return r;
+    }
+
+    // ------------------------------------------------------------ Seiten
+
+    private Control PageGeneral()
+    {
+        var p = Page("Allgemein");
+        p.Controls.Add(Section("Was soll auf dem Desktop laufen?"));
+        p.Controls.Add(_rbClassic);
+        p.Controls.Add(Hint("Ein Video in Endlosschleife oder alle Videos eines Ordners nacheinander."));
+        p.Controls.Add(_rbPinboard);
+        p.Controls.Add(Hint("Frei angeordnete Videos, Bilder und Ordner – gestaltet im Pinwand-Editor."));
+
+        p.Controls.Add(Section("Video oder Ordner"));
+        var btnFile = new Button { Text = "Video…", Width = 90, Height = 27 };
+        var btnFolder = new Button { Text = "Ordner…", Width = 90, Height = 27 };
+        btnFile.Click += (_, _) => ChooseFile();
+        btnFolder.Click += (_, _) => ChooseFolder();
+        _txtSource.Margin = new Padding(3, 5, 6, 3);
+        p.Controls.Add(Row(_txtSource, btnFile, btnFolder));
+        p.Controls.Add(Hint("Die Dateien werden direkt vom Originalort abgespielt, nichts wird kopiert."));
+        p.Controls.Add(_chkShuffle);
+        p.Controls.Add(Hint("Gilt für Ordner: Videos in zufälliger Reihenfolge statt nach Name."));
+
+        p.Controls.Add(Section("Start und Monitore"));
+        p.Controls.Add(_chkAutostart);
+        p.Controls.Add(_chkAllMonitors);
+        p.Controls.Add(Hint("Jeder Monitor dekodiert sein Video selbst – mit mehreren Monitoren steigt die Last entsprechend."));
+        return p;
+    }
+
+    private Control PageDisplay()
+    {
+        var p = Page("Darstellung");
+        p.Controls.Add(Section("Skalierung (Video oder Ordner)"));
+        foreach (var rb in _rbScale) p.Controls.Add(rb);
+
+        p.Controls.Add(Section("Kacheln"));
+        _cmbTiles.Items.Add("Automatisch (nach Seitenverhältnis)");
+        for (int n = 2; n <= 6; n++) _cmbTiles.Items.Add($"{n} Kacheln");
+        p.Controls.Add(Row(new Label { Text = "Anzahl:", AutoSize = true, Margin = new Padding(3, 7, 6, 3) }, _cmbTiles));
+        p.Controls.Add(Hint("Automatisch: z. B. drei Hochkant-Videos vom Handy nebeneinander auf einem 16:9-Bildschirm."));
+        p.Controls.Add(_chkTileDifferent);
+        p.Controls.Add(Hint("Jede Kachel spielt das nächste Video im Ordner, das gerade nicht in einer anderen Kachel läuft. Jede Kachel dekodiert ihr Video selbst."));
+        return p;
+    }
+
+    private Control PagePinboard()
+    {
+        var p = Page("Pinwand");
+        var edit = new Button { Text = "Pinwand bearbeiten…", Width = 200, Height = 32, Margin = new Padding(3, 8, 3, 3) };
+        edit.Click += (_, _) => _openEditor();
+        p.Controls.Add(edit);
+        p.Controls.Add(_lblPinInfo);
+
+        p.Controls.Add(Section("Bildrate"));
+        p.Controls.Add(Row(_trkFps, _lblFps));
+        p.Controls.Add(Hint("Wie oft die Pinwand höchstens pro Sekunde neu gezeichnet wird. Weniger spart Grafikleistung; Videos laufen trotzdem in Echtzeit, zeigen dann aber nicht jedes Bild. Ohne bewegte Inhalte wird gar nicht neu gezeichnet."));
+        return p;
+    }
+
+    private Control PageSound()
+    {
+        var p = Page("Ton");
+        p.Controls.Add(_chkSound);
+        p.Controls.Add(Hint("Klassisch spielt nur die erste Kachel Ton ab. Auf der Pinwand nur Elemente, bei denen im Editor „Ton“ angehakt ist."));
+        p.Controls.Add(Section("Lautstärke"));
+        p.Controls.Add(Row(_trkVolume, _lblVolume));
+        return p;
+    }
+
+    private Control PageEnergy()
+    {
+        var p = Page("Energie sparen");
+        p.Controls.Add(_chkPauseCovered);
+        p.Controls.Add(Hint("Ist der Desktop nicht zu sehen, wird nichts dekodiert und nichts gezeichnet – die CPU-Last liegt dann bei 0 %."));
+        p.Controls.Add(_chkPauseBattery);
+        p.Controls.Add(Hint("Spart auf Notebooks Akku. Bei gesperrtem PC wird immer pausiert."));
+        return p;
+    }
+
+    private Control PageInfo()
+    {
+        var p = Page("Info");
+        p.Controls.Add(new Label { Text = $"WALLPAPERmanager {AppVersion.Display}", AutoSize = true, Font = new Font("Segoe UI", 12f), Margin = new Padding(0, 4, 0, 2) });
+        p.Controls.Add(new Label { Text = "Videos und Bilder als Desktop-Hintergrund", AutoSize = true, ForeColor = Color.DimGray });
+
+        var changes = new Button { Text = "Änderungen anzeigen…", Width = 200, Height = 30, Margin = new Padding(3, 16, 3, 3) };
+        changes.Click += (_, _) => new AboutForm().Show(this);
+        var log = new Button { Text = "Fehlerprotokoll öffnen", Width = 200, Height = 30 };
+        log.Click += (_, _) => OpenPath(Path.Combine(Path.GetTempPath(), "WALLPAPERmanager.log"));
+        var folder = new Button { Text = "Einstellungsordner öffnen", Width = 200, Height = 30 };
+        folder.Click += (_, _) => OpenPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WALLPAPERmanager"));
+        p.Controls.Add(changes);
+        p.Controls.Add(log);
+        p.Controls.Add(folder);
+        p.Controls.Add(Hint("Gespeichert werden nur die Einstellungen (settings.json) – keine Videos, keine Kopien, kein Cache."));
+        return p;
+    }
+
+    private void OpenPath(string path)
+    {
+        if (File.Exists(path) || Directory.Exists(path))
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        else
+            MessageBox.Show(this, "Noch nicht vorhanden:\n" + path, "WALLPAPERmanager", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    // ------------------------------------------------------------ Werte
+
+    private void LoadValues()
+    {
+        _loading = true;
+        _rbClassic.Checked = _s.Mode == WallpaperMode.Classic;
+        _rbPinboard.Checked = _s.Mode == WallpaperMode.Pinboard;
+        _txtSource.Text = _s.Source ?? "";
+        _chkShuffle.Checked = _s.Shuffle;
+        _chkAllMonitors.Checked = _s.AllMonitors;
+        try { _chkAutostart.Checked = Settings.Autostart; } catch { }
+        _rbScale[(int)_s.Scale].Checked = true;
+        _cmbTiles.SelectedIndex = _s.TileCount <= 0 ? 0 : Math.Clamp(_s.TileCount - 1, 1, 5);
+        _chkTileDifferent.Checked = _s.TileDifferent;
+        _trkFps.Value = Math.Clamp(_s.PinboardFps, _trkFps.Minimum, _trkFps.Maximum);
+        _chkSound.Checked = !_s.Mute;
+        _trkVolume.Value = (int)Math.Round(Math.Clamp(_s.Volume, 0, 1) * 100);
+        _chkPauseCovered.Checked = _s.PauseWhenCovered;
+        _chkPauseBattery.Checked = _s.PauseOnBattery;
+        int n = _s.Pinboard.Items.Count;
+        _lblPinInfo.Text = n == 0 ? "Die Pinwand ist noch leer." : $"Die Pinwand enthält {n} Element{(n == 1 ? "" : "e")}.";
+        _loading = false;
+        UpdateDependent();
+    }
+
+    private void ReadValues()
+    {
+        _s.Mode = _rbPinboard.Checked ? WallpaperMode.Pinboard : WallpaperMode.Classic;
+        _s.Source = string.IsNullOrWhiteSpace(_txtSource.Text) ? null : _txtSource.Text;
+        _s.Shuffle = _chkShuffle.Checked;
+        _s.AllMonitors = _chkAllMonitors.Checked;
+        _s.Scale = (ScaleMode)Array.FindIndex(_rbScale, r => r.Checked);
+        _s.TileCount = _cmbTiles.SelectedIndex <= 0 ? 0 : _cmbTiles.SelectedIndex + 1;
+        _s.TileDifferent = _chkTileDifferent.Checked;
+        _s.PinboardFps = _trkFps.Value;
+        _s.Mute = !_chkSound.Checked;
+        _s.Volume = _trkVolume.Value / 100.0;
+        _s.PauseWhenCovered = _chkPauseCovered.Checked;
+        _s.PauseOnBattery = _chkPauseBattery.Checked;
+    }
+
+    private void WireChanges()
+    {
+        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _chkShuffle, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
+        {
+            if (c is RadioButton rb) rb.CheckedChanged += (_, _) => Changed();
+            else if (c is CheckBox cb) cb.CheckedChanged += (_, _) => Changed();
+        }
+        _cmbTiles.SelectedIndexChanged += (_, _) => Changed();
+        _trkFps.ValueChanged += (_, _) => Changed();
+        _trkVolume.ValueChanged += (_, _) => Changed();
+        _txtSource.TextChanged += (_, _) => Changed();
+    }
+
+    private void Changed()
+    {
+        if (_loading) return;
+        _btnApply.Enabled = true;
+        UpdateDependent();
+    }
+
+    /// <summary>Abhängige Felder aktivieren/deaktivieren und Anzeigen aktualisieren.</summary>
+    private void UpdateDependent()
+    {
+        bool tiles = _rbScale[(int)ScaleMode.Tile].Checked;
+        // Als Ordner gilt alles, was keine Videodatei ist – auch wenn das Laufwerk gerade nicht erreichbar ist
+        string src = _txtSource.Text;
+        bool folder = !string.IsNullOrWhiteSpace(src) && !Playlist.IsVideo(src);
+        _cmbTiles.Enabled = tiles;
+        _chkTileDifferent.Enabled = tiles && folder;
+        _chkShuffle.Enabled = folder;
+        _trkVolume.Enabled = _chkSound.Checked;
+        _lblFps.Text = $"{_trkFps.Value} Bilder/s";
+        _lblVolume.Text = $"{_trkVolume.Value} %";
+    }
+
+    private void Apply()
+    {
+        if (!_btnApply.Enabled) return;
+        ReadValues();
+        try { if (Settings.Autostart != _chkAutostart.Checked) Settings.Autostart = _chkAutostart.Checked; }
+        catch (Exception ex) { MessageBox.Show(this, "Autostart konnte nicht geändert werden:\n" + ex.Message, "WALLPAPERmanager"); }
+        _apply(_s);
+        _btnApply.Enabled = false;
+    }
+
+    private void ChooseFile()
+    {
+        using var dlg = new OpenFileDialog
+        {
+            Title = "Video als Hintergrund wählen",
+            Filter = "Videos|" + string.Join(";", Playlist.Extensions.Select(e => "*" + e)) + "|Alle Dateien|*.*",
+        };
+        if (File.Exists(_txtSource.Text)) dlg.InitialDirectory = Path.GetDirectoryName(_txtSource.Text);
+        else if (Directory.Exists(_txtSource.Text)) dlg.InitialDirectory = _txtSource.Text;
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        _txtSource.Text = dlg.FileName;
+        _rbClassic.Checked = true;
+    }
+
+    private void ChooseFolder()
+    {
+        using var dlg = new FolderBrowserDialog { Description = "Ordner mit Videos wählen", UseDescriptionForTitle = true };
+        if (Directory.Exists(_txtSource.Text)) dlg.SelectedPath = _txtSource.Text;
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        if (!Directory.EnumerateFiles(dlg.SelectedPath).Any(Playlist.IsVideo))
+        {
+            MessageBox.Show(this, "In diesem Ordner wurden keine Videos gefunden.", "WALLPAPERmanager", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        _txtSource.Text = dlg.SelectedPath;
+        _rbClassic.Checked = true;
+    }
+
+    /// <summary>Die Pinwand ändert der Editor; nach dem Speichern dort hier die Anzeige aktualisieren.</summary>
+    public void RefreshPinboardInfo(Settings current)
+    {
+        _s.Pinboard = current.Pinboard;
+        int n = _s.Pinboard.Items.Count;
+        _lblPinInfo.Text = n == 0 ? "Die Pinwand ist noch leer." : $"Die Pinwand enthält {n} Element{(n == 1 ? "" : "e")}.";
+        if (current.Mode != _s.Mode && !_btnApply.Enabled)
+        {
+            _loading = true;
+            _s.Mode = current.Mode;
+            _rbClassic.Checked = current.Mode == WallpaperMode.Classic;
+            _rbPinboard.Checked = current.Mode == WallpaperMode.Pinboard;
+            _loading = false;
+        }
+    }
+
+    // ------------------------------------------------------------ Navigationsknopf
+
+    private sealed class NavButton : Control
+    {
+        private readonly string _glyph;
+        private bool _hover, _selected;
+
+        public NavButton(string glyph, string text)
+        {
+            _glyph = glyph;
+            Text = text;
+            Size = new Size(192, 40);
+            Margin = new Padding(0, 1, 0, 1);
+            Cursor = Cursors.Hand;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = NavBack;
+        }
+
+        public bool Selected
+        {
+            get => _selected;
+            set { if (_selected != value) { _selected = value; Invalidate(); } }
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(NavBack);
+            if (_selected || _hover)
+            {
+                using var path = Rounded(new Rectangle(2, 2, Width - 5, Height - 5), 6);
+                using var b = new SolidBrush(_selected ? Color.FromArgb(230, 230, 230) : Color.FromArgb(236, 236, 236));
+                g.FillPath(b, path);
+            }
+            if (_selected)
+            {
+                using var bar = Rounded(new Rectangle(3, Height / 2 - 8, 3, 16), 1);
+                using var ab = new SolidBrush(Accent);
+                g.FillPath(ab, bar);
+            }
+            using var icon = new Font(IconFont, 13f);
+            TextRenderer.DrawText(g, _glyph, icon, new Rectangle(14, 0, 28, Height), Color.FromArgb(40, 40, 40),
+                TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+            using var f = new Font("Segoe UI", 10f, _selected ? FontStyle.Bold : FontStyle.Regular);
+            TextRenderer.DrawText(g, Text, f, new Rectangle(50, 0, Width - 52, Height), Color.FromArgb(30, 30, 30),
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+        }
+
+        private static GraphicsPath Rounded(Rectangle r, int radius)
+        {
+            var p = new GraphicsPath();
+            int d = radius * 2;
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+    }
+}
