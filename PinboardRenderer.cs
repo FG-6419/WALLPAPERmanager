@@ -112,6 +112,22 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         _dirty = true;
     });
 
+    // Marker, der gerade mit dem Mausrad eingestellt wird ('A'/'B') – nur Render-Thread
+    private readonly Dictionary<Guid, char> _markerEdit = new();
+
+    /// <summary>Marker-Einstellmodus anzeigen ('\0' = aus).</summary>
+    public void SetMarkerEdit(Guid id, char which) => Post(() =>
+    {
+        if (which == '\0') _markerEdit.Remove(id); else _markerEdit[id] = which;
+        _dirty = true;
+    });
+
+    /// <summary>Angehaltenen Rahmen an eine Stelle springen lassen und das Bild dort zeigen.</summary>
+    public void ShowAt(Guid id, double seconds) => Post(() =>
+    {
+        if (_slots.TryGetValue(id, out var s)) s.ShowAt(seconds);
+    });
+
     /// <summary>Angehaltenen Rahmen vor-/zurückspulen.</summary>
     public void Scrub(Guid id, double seconds) => Post(() =>
     {
@@ -438,7 +454,10 @@ internal sealed class PinboardRenderer : IWallpaperSurface
 
         // Steuerung auf dem Desktop: Pause-Symbol bzw. Schild "▶ 0,5×" / "◀ 2×" oben rechts im Inhalt
         if (slot.Frozen) DrawModeBadge(dc, brush, content, slot.Mode, slot.Speed);
-        if (slot.LoopActive) DrawLoopBadge(dc, brush, content);
+        // Marker A/B oben links: bei aktiver Schleife oder während ein Marker mit dem Mausrad eingestellt wird
+        char edit = _markerEdit.TryGetValue(item.Id, out var me) ? me : '\0';
+        if (slot.IsSingleVideo && (item.LoopA != null || item.LoopB != null) && (slot.LoopActive || edit != '\0'))
+            DrawLoopBadge(dc, brush, content, item, edit);
 
         // Befestigung (unabhängig vom Rahmenstil)
         var accent = Color.FromArgb(item.AccentColor);
@@ -544,20 +563,37 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         dc.DrawText(text, format, new Rect(ax + arrow + r * 0.35f, y - r, textW + 4, 2 * r), brush);
     }
 
-    /// <summary>Kleines Schild "A–B" oben links: Video läuft nur zwischen den Markern.</summary>
-    private void DrawLoopBadge(ID2D1DeviceContext dc, ID2D1SolidColorBrush brush, Rect content)
+    /// <summary>
+    /// Kleines Schild oben links mit den Markern ("A 0:05,2  B 0:09,8"). Beim Einstellen per Mausrad
+    /// ist der eingestellte Wert hell und das Schild etwas kräftiger.
+    /// </summary>
+    private void DrawLoopBadge(ID2D1DeviceContext dc, ID2D1SolidColorBrush brush, Rect content, PinItem item, char edit)
     {
         float r = Math.Clamp(Math.Min(content.Width, content.Height) * 0.028f, 6, 13);
         float y = content.Top + r * 1.6f;
-        const string text = "A–B";
         var format = TextFormat(r * 1.05f);
-        float textW;
-        using (var layout = _dwrite!.CreateTextLayout(text, format, 1000, 1000)) textW = layout.Metrics.Width;
-        float pad = r * 0.6f, w = pad + textW + pad, x0 = content.Left + r * 0.6f;
-        brush.Color = new Color4(0, 0, 0, 0.28f);
-        dc.FillRoundedRectangle(new RoundedRectangle(new System.Drawing.RectangleF(x0, y - r, w, 2 * r), r, r), brush);
-        brush.Color = new Color4(1, 1, 1, 0.62f);
-        dc.DrawText(text, format, new Rect(x0 + pad, y - r, textW + 4, 2 * r), brush);
+        var parts = new List<(string Text, char Which, float W)>();
+        foreach (var (which, v) in new[] { ('A', item.LoopA), ('B', item.LoopB) })
+        {
+            if (v is not double t) continue;
+            string text = which + " " + PinItem.TimeLabel(t);
+            using var layout = _dwrite!.CreateTextLayout(text, format, 1000, 1000);
+            parts.Add((text, which, layout.Metrics.Width));
+        }
+        if (parts.Count == 0) return;
+        float pad = r * 0.6f, gap = r * 0.8f;
+        float w = pad * 2 + parts.Sum(p => p.W) + gap * (parts.Count - 1);
+        float x = content.Left + r * 0.6f;
+        brush.Color = new Color4(0, 0, 0, edit != '\0' ? 0.5f : 0.28f);
+        dc.FillRoundedRectangle(new RoundedRectangle(new System.Drawing.RectangleF(x, y - r, w, 2 * r), r, r), brush);
+        x += pad;
+        foreach (var p in parts)
+        {
+            float a = edit == '\0' ? 0.62f : edit == p.Which ? 1f : 0.4f;
+            brush.Color = edit == p.Which ? new Color4(1f, 0.85f, 0.3f, a) : new Color4(1, 1, 1, a);
+            dc.DrawText(p.Text, format, new Rect(x, y - r, p.W + 4, 2 * r), brush);
+            x += p.W + gap;
+        }
     }
 
     private readonly Dictionary<int, Vortice.DirectWrite.IDWriteTextFormat> _textFormats = new();
@@ -949,6 +985,14 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             return _playlist == null && _isVideo && Item.TryLoopRange(out a, out b);
         }
         public bool LoopActive => LoopRange(out _, out _);
+        /// <summary>Einzeln gewähltes Video (kein Ordner, kein Bild): nur dafür gibt es Marker.</summary>
+        public bool IsSingleVideo => _playlist == null && _isVideo;
+
+        public void ShowAt(double seconds)
+        {
+            if (_engine == null || !_isVideo || Mode != FrameMode.Paused) return;
+            try { SeekAndShow(seconds); } catch (Exception ex) { Log.Write("Marker anzeigen: " + ex.Message); }
+        }
 
         /// <summary>Läuft die Engine in diesem Modus durchgehend (statt angehalten zu sein)?</summary>
         private bool RunsContinuously => Mode == FrameMode.Normal || (Mode == FrameMode.Forward && !Stepping);

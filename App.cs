@@ -36,8 +36,13 @@ internal sealed class App : ApplicationContext, IProfileHost
 
     private FrameControl ControlOf(Guid id) => _controls.TryGetValue(id, out var c) ? c : FrameControl.Normal;
 
+    // Marker, der gerade mit dem Mausrad eingestellt wird ('A' oder 'B'); endet mit jeder anderen Steuerung
+    private readonly Dictionary<Guid, char> _markerEdit = new();                              // nur UI-Thread
+    private System.Windows.Forms.Timer? _markerSaveTimer;
+
     private void SetControl(Guid id, FrameControl c)
     {
+        EndMarkerEdit(id);
         if (c.Mode == FrameMode.Normal) { _controls.Remove(id); _modeSnapshot.TryRemove(id, out _); }
         else { _controls[id] = c; _modeSnapshot[id] = c.Mode; }
         Log.Write($"Rahmen {id.ToString()[..8]}: {c.Mode} {FrameControl.SpeedLabel(c.Speed)}");
@@ -60,8 +65,12 @@ internal sealed class App : ApplicationContext, IProfileHost
         var ids = ActiveLayout.Items.Select(i => i.Id).ToHashSet();
         foreach (var id in _controls.Keys.Where(k => !ids.Contains(k)).ToList()) { _controls.Remove(id); _modeSnapshot.TryRemove(id, out _); }
         if (_s.Mode == WallpaperMode.Classic) { _controls.Clear(); _modeSnapshot.Clear(); }
+        foreach (var id in _markerEdit.Keys.Where(k => !ids.Contains(k) || !_controls.ContainsKey(k)).ToList()) _markerEdit.Remove(id);
         foreach (var r in _windows.OfType<PinboardRenderer>())
+        {
             foreach (var (id, c) in _controls) r.SetControl(id, c);
+            foreach (var (id, w) in _markerEdit) r.SetMarkerEdit(id, w);
+        }
         UpdateHitSnapshot();
     }
 
@@ -93,6 +102,12 @@ internal sealed class App : ApplicationContext, IProfileHost
 
     private void OnFrameWheel(Guid id, int delta, bool shift)
     {
+        // Marker-Einstellmodus: Rad verschiebt den Marker (0,1 s, mit Umschalt 1 s) und zeigt das Bild dort
+        if (_markerEdit.TryGetValue(id, out var which))
+        {
+            AdjustMarker(id, which, delta / 120.0 * (shift ? 1.0 : 0.1));
+            return;
+        }
         var c = ControlOf(id);
         switch (c.Mode)
         {
@@ -159,6 +174,17 @@ internal sealed class App : ApplicationContext, IProfileHost
                 (_, _) => SetLoopMarker(item.Id, item.LoopOn ? 'O' : 'I', null)) { Enabled = both, Checked = item.LoopOn && both });
             m.Items.Add(new ToolStripMenuItem("Marker löschen", null, (_, _) => SetLoopMarker(item.Id, 'X', null))
                 { Enabled = item.LoopA != null || item.LoopB != null });
+            _markerEdit.TryGetValue(item.Id, out var editing);
+            foreach (var w in new[] { 'A', 'B' })
+            {
+                char wc = w;
+                m.Items.Add(new ToolStripMenuItem($"Marker {w} mit dem Mausrad einstellen", null, (_, _) =>
+                    {
+                        if (editing == wc) SetControl(item.Id, FrameControl.Normal);   // nochmal wählen = fertig
+                        else EnterMarkerEdit(item.Id, wc, pos?.Pos);
+                    })
+                    { Enabled = pos != null || (wc == 'A' ? item.LoopA : item.LoopB) != null, Checked = editing == wc });
+            }
         }
 
         if (_controls.Count > 0)
@@ -170,7 +196,9 @@ internal sealed class App : ApplicationContext, IProfileHost
             });
         }
         m.Items.Add(new ToolStripSeparator());
-        m.Items.Add(new ToolStripMenuItem("Mausrad: angehalten spulen, in Schleife Tempo/Richtung ändern") { Enabled = false });
+        m.Items.Add(new ToolStripMenuItem(_markerEdit.ContainsKey(item.Id)
+            ? "Mausrad: Marker verschieben (Umschalt = 1 s), Mittelklick = fertig"
+            : "Mausrad: angehalten spulen, in Schleife Tempo/Richtung ändern") { Enabled = false });
 
         _frameMenu = m;
         m.Show(pt);
@@ -182,6 +210,7 @@ internal sealed class App : ApplicationContext, IProfileHost
     /// </summary>
     private void SetLoopMarker(Guid id, char what, double? pos)
     {
+        if (what == 'X') EndMarkerEdit(id);
         var it = _s.Pinboard.Items.FirstOrDefault(i => i.Id == id);
         if (it == null) return;
         switch (what)
@@ -204,6 +233,85 @@ internal sealed class App : ApplicationContext, IProfileHost
         }
         Log.Write($"Rahmen {id.ToString()[..8]}: Marker A={it.LoopA} B={it.LoopB} Schleife={it.LoopOn}");
         foreach (var r in _windows.OfType<PinboardRenderer>()) r.Update(_s.Pinboard);
+        UpdateHitSnapshot();
+        _s.Save();
+        SyncActiveProfile();
+    }
+
+    /// <summary>
+    /// Marker mit dem Mausrad einstellen: Rahmen hält an und zeigt das Bild am Marker. Fehlt der Marker noch,
+    /// beginnt er an der aktuellen Stelle. Mittelklick (oder eine andere Steuerung) beendet den Modus.
+    /// </summary>
+    private void EnterMarkerEdit(Guid id, char which, double? pos)
+    {
+        var it = _s.Pinboard.Items.FirstOrDefault(i => i.Id == id);
+        if (it == null) return;
+        SetControl(id, new FrameControl(FrameMode.Paused, 1));
+        double? cur = which == 'A' ? it.LoopA : it.LoopB;
+        double t = cur ?? pos ?? 0;
+        if (cur == null)
+        {
+            if (which == 'A') it.LoopA = Math.Round(t, 2); else it.LoopB = Math.Round(t, 2);
+            if (it.LoopA is double a && it.LoopB is double b && Math.Abs(b - a) >= 0.2) it.LoopOn = true;
+        }
+        _markerEdit[id] = which;
+        foreach (var r in _windows.OfType<PinboardRenderer>())
+        {
+            r.Update(_s.Pinboard);
+            r.SetMarkerEdit(id, which);
+            r.ShowAt(id, t);
+        }
+        ScheduleMarkerSave();
+    }
+
+    private void AdjustMarker(Guid id, char which, double seconds)
+    {
+        var it = _s.Pinboard.Items.FirstOrDefault(i => i.Id == id);
+        if (it == null) return;
+        var pos = _windows.OfType<PinboardRenderer>().Select(r => r.VideoPosition(id)).FirstOrDefault(p => p != null);
+        double dur = pos?.Dur ?? double.NaN;
+        double t = ((which == 'A' ? it.LoopA : it.LoopB) ?? pos?.Pos ?? 0) + seconds;
+        t = Math.Max(0, double.IsFinite(dur) && dur > 0 ? Math.Min(t, dur - 0.1) : t);
+        t = Math.Round(t, 2);
+        if (which == 'A') it.LoopA = t; else it.LoopB = t;
+        foreach (var r in _windows.OfType<PinboardRenderer>())
+        {
+            r.Update(_s.Pinboard);
+            r.ShowAt(id, t);
+        }
+        ScheduleMarkerSave();
+    }
+
+    /// <summary>Einstellmodus beenden: A vor B sortieren, sofort speichern.</summary>
+    private void EndMarkerEdit(Guid id)
+    {
+        if (!_markerEdit.Remove(id)) return;
+        var it = _s.Pinboard.Items.FirstOrDefault(i => i.Id == id);
+        if (it is { LoopA: double a, LoopB: double b } && a > b) (it.LoopA, it.LoopB) = (b, a);
+        foreach (var r in _windows.OfType<PinboardRenderer>())
+        {
+            r.SetMarkerEdit(id, '\0');
+            r.Update(_s.Pinboard);
+        }
+        Log.Write($"Rahmen {id.ToString()[..8]}: Marker A={it?.LoopA} B={it?.LoopB} Schleife={it?.LoopOn}");
+        _markerSaveTimer?.Stop();
+        SaveMarkers();
+    }
+
+    /// <summary>Beim Drehen am Rad nicht jeden Schritt speichern, sondern kurz danach einmal.</summary>
+    private void ScheduleMarkerSave()
+    {
+        if (_markerSaveTimer == null)
+        {
+            _markerSaveTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+            _markerSaveTimer.Tick += (_, _) => { _markerSaveTimer.Stop(); SaveMarkers(); };
+        }
+        _markerSaveTimer.Stop();
+        _markerSaveTimer.Start();
+    }
+
+    private void SaveMarkers()
+    {
         UpdateHitSnapshot();
         _s.Save();
         SyncActiveProfile();

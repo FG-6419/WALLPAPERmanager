@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.015 · 2026-12-12 19:59
+
+- Das Schild oben links im Rahmen zeigt jetzt die Marker-Zeiten („A 0:05,2  B 0:09,8“) statt nur „A–B“.
+- Rahmen-Menü: „Marker A/B mit dem Mausrad einstellen“. Der Rahmen hält an und zeigt das Bild am Marker; das Mausrad verschiebt den Marker um 0,1 s (mit Umschalt um 1 s), der eingestellte Wert ist im Schild gelb hervorgehoben. Mittelklick beendet das Einstellen und spielt weiter. Fehlt der Marker noch, beginnt er an der aktuellen Stelle.
+
 ## 1.0.014 · 2026-12-12 19:50
 
 - Rahmen-Menü auf dem Desktop (Umschalt+Mittelklick): Marker A und B für direkt gewählte Videos (nicht bei Ordnern). „Marker A/B hier setzen“ nimmt die gerade gezeigte Stelle, am besten nach Anhalten und Spulen mit dem Mausrad. Sind beide gesetzt, läuft das Video nur noch zwischen A und B in Schleife – auch bei „Schleife vor / zurück“ in jedem Tempo. „Nur zwischen A und B abspielen“ schaltet das ein und aus, „Marker löschen“ entfernt beide.
