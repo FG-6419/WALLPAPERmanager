@@ -15,7 +15,7 @@ internal sealed class DesktopMouseHook : IDisposable
     public enum Kind { MiddleDown, MiddleUp, Wheel }
 
     /// <summary>Rückgabe true = Ereignis verschlucken (nicht an den Desktop weitergeben).</summary>
-    public delegate bool Handler(Point screenPoint, Kind kind, int wheelDelta, bool shift);
+    public delegate bool Handler(Point screenPoint, Kind kind, int wheelDelta, bool shift, bool ctrl);
 
     private const int WH_MOUSE_LL = 14;
     private const int WM_MBUTTONDOWN = 0x0207, WM_MBUTTONUP = 0x0208, WM_MOUSEWHEEL = 0x020A;
@@ -31,7 +31,7 @@ internal sealed class DesktopMouseHook : IDisposable
     [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr w, IntPtr l);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Native.POINT pt);
-    [DllImport("user32.dll")] private static extern short GetKeyState(int vk);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vk);
 
     private readonly HookProc _proc;   // Referenz halten, sonst sammelt der GC den Callback ein
     private readonly Handler _handler;
@@ -59,14 +59,17 @@ internal sealed class DesktopMouseHook : IDisposable
                     var pt = new Point(data.X, data.Y);
                     if (msg == WM_MBUTTONUP)
                     {
-                        if (_swallowMiddleUp) { _swallowMiddleUp = false; _handler(pt, Kind.MiddleUp, 0, false); return (IntPtr)1; }
+                        if (_swallowMiddleUp) { _swallowMiddleUp = false; _handler(pt, Kind.MiddleUp, 0, false, false); return (IntPtr)1; }
                     }
                     else if (IsDesktopAt(pt))
                     {
-                        bool shift = GetKeyState(0x10) < 0;
+                        bool shift = (GetAsyncKeyState(0x10) & 0x8000) != 0;
+                        bool ctrl = (GetAsyncKeyState(0x11) & 0x8000) != 0;
                         var kind = msg == WM_MBUTTONDOWN ? Kind.MiddleDown : Kind.Wheel;
                         int delta = msg == WM_MOUSEWHEEL ? (short)(data.MouseData >> 16) : 0;
-                        if (_handler(pt, kind, delta, shift))
+                        // Strg+Mausrad ändert auf dem Desktop die Symbolgröße – das nicht abfangen
+                        if (kind == Kind.Wheel && ctrl) return CallNextHookEx(_hook, code, wParam, lParam);
+                        if (_handler(pt, kind, delta, shift, ctrl))
                         {
                             if (kind == Kind.MiddleDown) _swallowMiddleUp = true;
                             return (IntPtr)1;

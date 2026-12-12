@@ -2,6 +2,15 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.008 · 2026-12-12 13:36
+
+- Pinwand: Rahmen auf dem Desktop vorwärts oder rückwärts in Schleife abspielen, mit 0,25×, 0,5×, 0,75×, 1×, 1,5×, 2× oder 4×. Ein Rahmen in Schleife lädt nichts aus seinem Ordner nach.
+- Strg + Mittelklick auf einen Rahmen öffnet das Rahmen-Menü: Normal abspielen, Anhalten, Vorwärts/Rückwärts in Schleife mit Tempo, Alle Rahmen normal abspielen.
+- Mausrad über einem Rahmen in Schleife ändert das Tempo (Rad hoch = schneller); über einem angehaltenen Rahmen spult es wie bisher. Mittelklick bringt jeden gesteuerten Rahmen zurück auf „Normal“.
+- Der Zustand steht oben rechts im Rahmen: Pause-Symbol bzw. Schild wie „▶ 0,5×“ oder „◀ 2×“.
+- Rückwärts und schneller als 2× werden schrittweise abgespielt (etwa 10 Bilder/s), weil die Media Engine dabei bei H.264/HEVC nur Schlüsselbilder zeigen würde. Vorwärts bis 2× läuft flüssig über die Engine.
+- Unerwartete Fehler erscheinen nicht mehr als Fehlerdialog auf dem Desktop, sondern landen im Fehlerprotokoll.
+
 ## 1.0.007 · 2026-12-12 13:08
 
 - Pinwand direkt auf dem Desktop steuern: Mittelklick (aufs Mausrad drücken) auf einen Rahmen hält ihn an bzw. lässt ihn weiterlaufen. Ein angehaltener Rahmen lädt keine neuen Videos oder Bilder aus seinem Ordner nach und zeigt oben rechts ein Pause-Symbol.

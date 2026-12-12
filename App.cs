@@ -20,10 +20,20 @@ internal sealed class App : ApplicationContext
     private bool _locked;
 
     // ------------------------------------------------------------ Pinwand per Maus auf dem Desktop steuern
-    // Mittelklick auf einen Rahmen: anhalten/weiter. Mausrad über einem angehaltenen Rahmen: spulen.
+    // Mittelklick: normal ↔ angehalten (aus jedem Sondermodus zurück auf normal).
+    // Strg+Mittelklick: Rahmen-Menü (Schleife vorwärts/rückwärts mit Tempo).
+    // Mausrad: angehalten = spulen, Schleife = Tempo ändern.
 
     private DesktopMouseHook? _mouseHook;
-    private readonly HashSet<Guid> _frozenItems = new();
+    private readonly Dictionary<Guid, FrameControl> _controls = new();
+
+    private FrameControl ControlOf(Guid id) => _controls.TryGetValue(id, out var c) ? c : FrameControl.Normal;
+
+    private void SetControl(Guid id, FrameControl c)
+    {
+        if (c.Mode == FrameMode.Normal) _controls.Remove(id); else _controls[id] = c;
+        foreach (var r in _windows.OfType<PinboardRenderer>()) r.SetControl(id, c);
+    }
 
     private void UpdateMouseHook()
     {
@@ -31,33 +41,87 @@ internal sealed class App : ApplicationContext
         if (want && _mouseHook == null) _mouseHook = new DesktopMouseHook(OnDesktopMouse);
         else if (!want && _mouseHook != null) { _mouseHook.Dispose(); _mouseHook = null; }
 
-        // angehaltene Rahmen nach einem Neuaufbau wieder anhalten; entfernte vergessen
+        // Rahmen-Modi nach einem Neuaufbau wieder setzen; entfernte Rahmen vergessen
         var ids = _s.Pinboard.Items.Select(i => i.Id).ToHashSet();
-        _frozenItems.RemoveWhere(id => !ids.Contains(id));
-        if (_s.Mode != WallpaperMode.Pinboard) _frozenItems.Clear();
+        foreach (var id in _controls.Keys.Where(k => !ids.Contains(k)).ToList()) _controls.Remove(id);
+        if (_s.Mode != WallpaperMode.Pinboard) _controls.Clear();
         foreach (var r in _windows.OfType<PinboardRenderer>())
-            foreach (var id in _frozenItems) r.SetFrozen(id, true);
+            foreach (var (id, c) in _controls) r.SetControl(id, c);
     }
 
-    private bool OnDesktopMouse(Point pt, DesktopMouseHook.Kind kind, int delta, bool shift)
+    private bool OnDesktopMouse(Point pt, DesktopMouseHook.Kind kind, int delta, bool shift, bool ctrl)
     {
         if (kind == DesktopMouseHook.Kind.MiddleUp) return true;
         var item = HitPinItem(pt);
         if (item == null) return false;   // kein Rahmen getroffen: Desktop bekommt das Ereignis normal
+        var c = ControlOf(item.Id);
 
         if (kind == DesktopMouseHook.Kind.MiddleDown)
         {
-            bool freeze = !_frozenItems.Contains(item.Id);
-            if (freeze) _frozenItems.Add(item.Id); else _frozenItems.Remove(item.Id);
-            foreach (var r in _windows.OfType<PinboardRenderer>()) r.SetFrozen(item.Id, freeze);
+            // Menü nicht im Hook selbst öffnen (würde die Maus blockieren), sondern danach
+            if (ctrl) _ui.Post(_ => ShowFrameMenu(item, pt), null);
+            else SetControl(item.Id, c.Mode == FrameMode.Normal ? new FrameControl(FrameMode.Paused, 1) : FrameControl.Normal);
             return true;
         }
 
-        // Mausrad: nur über angehaltenen Rahmen (sonst normal weitergeben)
-        if (!_frozenItems.Contains(item.Id)) return false;
-        double seconds = delta / 120.0 * (shift ? 1.0 : 0.1);   // Rad hoch = vor; Umschalt = große Schritte
-        foreach (var r in _windows.OfType<PinboardRenderer>()) r.Scrub(item.Id, seconds);
-        return true;
+        // Mausrad
+        switch (c.Mode)
+        {
+            case FrameMode.Paused:   // spulen: Rad hoch = vor; Umschalt = große Schritte
+                double seconds = delta / 120.0 * (shift ? 1.0 : 0.1);
+                foreach (var r in _windows.OfType<PinboardRenderer>()) r.Scrub(item.Id, seconds);
+                return true;
+            case FrameMode.Forward:
+            case FrameMode.Backward:  // Tempo ändern: Rad hoch = schneller
+                SetControl(item.Id, c with { Speed = FrameControl.Step(c.Speed, Math.Sign(delta)) });
+                return true;
+            default:
+                return false;          // normal laufender Rahmen: Mausrad nicht abfangen
+        }
+    }
+
+    private ContextMenuStrip? _frameMenu;
+
+    /// <summary>Rahmen-Menü direkt auf dem Desktop (Strg+Mittelklick).</summary>
+    private void ShowFrameMenu(PinItem item, Point pt)
+    {
+        _frameMenu?.Dispose();
+        var c = ControlOf(item.Id);
+        var m = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = true };
+        string name = Path.GetFileName(item.Source.TrimEnd('\\'));
+        m.Items.Add(new ToolStripMenuItem((item.IsFolder ? "Ordner: " : "") + name) { Enabled = false, Font = new Font(m.Font, FontStyle.Bold) });
+        m.Items.Add(new ToolStripSeparator());
+
+        m.Items.Add(new ToolStripMenuItem("Normal abspielen", null, (_, _) => SetControl(item.Id, FrameControl.Normal))
+            { Checked = c.Mode == FrameMode.Normal });
+        m.Items.Add(new ToolStripMenuItem("Anhalten", null, (_, _) => SetControl(item.Id, new FrameControl(FrameMode.Paused, 1)))
+            { Checked = c.Mode == FrameMode.Paused });
+
+        foreach (var (mode, label) in new[] { (FrameMode.Forward, "Vorwärts in Schleife"), (FrameMode.Backward, "Rückwärts in Schleife") })
+        {
+            var sub = new ToolStripMenuItem(label) { Checked = c.Mode == mode };
+            foreach (double s in FrameControl.Speeds)
+            {
+                var it = new ToolStripMenuItem(FrameControl.SpeedLabel(s), null, (_, _) => SetControl(item.Id, new FrameControl(mode, s)))
+                    { Checked = c.Mode == mode && Math.Abs(c.Speed - s) < 0.001 };
+                sub.DropDownItems.Add(it);
+            }
+            m.Items.Add(sub);
+        }
+
+        if (_controls.Count > 0)
+        {
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add("Alle Rahmen normal abspielen", null, (_, _) =>
+            {
+                foreach (var id in _controls.Keys.ToList()) SetControl(id, FrameControl.Normal);
+            });
+        }
+        m.Items.Add(new ToolStripSeparator());
+        m.Items.Add(new ToolStripMenuItem("Mausrad: angehalten spulen, in Schleife Tempo ändern") { Enabled = false });
+
+        _frameMenu = m;
+        m.Show(pt);
     }
 
     /// <summary>Oberstes Pinwand-Element unter dem Punkt (Bildschirmkoordinaten), Drehung berücksichtigt.</summary>

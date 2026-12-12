@@ -23,6 +23,28 @@ public sealed class PinboardLayout
 
 public enum PinFit { Fill, Fit }
 
+/// <summary>Wiedergabe eines einzelnen Rahmens, gesteuert auf dem Desktop (nicht gespeichert).</summary>
+public enum FrameMode { Normal, Paused, Forward, Backward }
+
+public readonly record struct FrameControl(FrameMode Mode, double Speed)
+{
+    public static readonly FrameControl Normal = new(FrameMode.Normal, 1);
+    public static readonly double[] Speeds = { 0.25, 0.5, 0.75, 1, 1.5, 2, 4 };
+
+    // Die App läuft mit InvariantGlobalization (spart Speicher) – deutsche Kultur gibt es dort nicht,
+    // daher das Komma selbst setzen.
+    public static string SpeedLabel(double s) =>
+        s.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + "×";
+
+    /// <summary>Nächstes Tempo in der Liste (dir = +1 schneller, -1 langsamer).</summary>
+    public static double Step(double current, int dir)
+    {
+        int i = Array.FindIndex(Speeds, s => Math.Abs(s - current) < 0.001);
+        if (i < 0) i = Array.IndexOf(Speeds, 1.0);
+        return Speeds[Math.Clamp(i + dir, 0, Speeds.Length - 1)];
+    }
+}
+
 /// <summary>Merkt sich für 30 s, ob ein Pfad ein Ordner ist (langsame oder nicht erreichbare Laufwerke).</summary>
 internal static class PathCache
 {

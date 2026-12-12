@@ -12,6 +12,11 @@ internal static class Program
             return;
         }
 
+        // Unerwartete Fehler protokollieren statt einen Fehlerdialog auf den Desktop zu legen
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => Log.Write("Unerwarteter Fehler: " + e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write("Unerwarteter Fehler (beendet): " + e.ExceptionObject);
+
         Settings.MigrateAutostart();
         ApplicationConfiguration.Initialize();
         // --editor: Pinwand-Editor direkt öffnen (z. B. für eine Verknüpfung)

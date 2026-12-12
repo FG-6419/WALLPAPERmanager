@@ -52,6 +52,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     private IMFDXGIDeviceManager? _dxgiManager;
     private IMFMediaEngineClassFactory? _engineFactory;
     private IWICImagingFactory? _wic;
+    private Vortice.DirectWrite.IDWriteFactory? _dwrite;
     private ID2D1SolidColorBrush? _brush, _shadow, _placeholder;
     private ID2D1Bitmap1? _background;
     private string? _backgroundPath;
@@ -101,13 +102,13 @@ internal sealed class PinboardRenderer : IWallpaperSurface
 
     // ---- Steuerung einzelner Rahmen per Maus (Aufruf vom UI-Thread) ----
 
-    private readonly HashSet<Guid> _frozen = new();   // nur Render-Thread
+    private readonly Dictionary<Guid, FrameControl> _controls = new();   // nur Render-Thread
 
-    /// <summary>Rahmen anhalten bzw. fortsetzen.</summary>
-    public void SetFrozen(Guid id, bool frozen) => Post(() =>
+    /// <summary>Wiedergabe eines Rahmens: normal, angehalten, vorwärts/rückwärts in Schleife mit Tempo.</summary>
+    public void SetControl(Guid id, FrameControl c) => Post(() =>
     {
-        if (frozen) _frozen.Add(id); else _frozen.Remove(id);
-        if (_slots.TryGetValue(id, out var s)) s.SetFrozen(frozen);
+        if (c.Mode == FrameMode.Normal) _controls.Remove(id); else _controls[id] = c;
+        if (_slots.TryGetValue(id, out var s)) s.SetControl(c);
         _dirty = true;
     });
 
@@ -232,6 +233,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         _dxgiManager = MediaFactory.MFCreateDXGIDeviceManager();
         _dxgiManager.ResetDevice(_device).CheckError();
         _engineFactory = new IMFMediaEngineClassFactory();
+        _dwrite = Vortice.DirectWrite.DWrite.DWriteCreateFactory<Vortice.DirectWrite.IDWriteFactory>();
         _wic = new IWICImagingFactory();
     }
 
@@ -241,6 +243,9 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         _slots.Clear();
         _background?.Dispose();
         _brush?.Dispose(); _shadow?.Dispose(); _placeholder?.Dispose();
+        foreach (var f in _textFormats.Values) f.Dispose();
+        _textFormats.Clear();
+        _dwrite?.Dispose();
         _target?.Dispose();
         _dc?.Dispose();
         _d2dDevice?.Dispose();
@@ -277,7 +282,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             {
                 if (slot != null) { slot.Dispose(); _slots.Remove(item.Id); }
                 _slots[item.Id] = new Slot(this, item);
-                if (_frozen.Contains(item.Id)) _slots[item.Id].SetFrozen(true);
+                if (_controls.TryGetValue(item.Id, out var ctl)) _slots[item.Id].SetControl(ctl);
             }
             _slots[item.Id].Layout();
         }
@@ -400,18 +405,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             mask.Dispose();
         }
 
-        // Angehalten: kleines Pause-Symbol oben rechts im Inhalt
-        if (slot.Frozen)
-        {
-            float r = Math.Clamp(Math.Min(content.Width, content.Height) * 0.07f, 10, 34);
-            float x = content.Right - r * 1.5f, y = content.Top + r * 1.5f;
-            brush.Color = new Color4(0, 0, 0, 0.55f);
-            dc.FillEllipse(new Ellipse(new Vector2(x, y), r, r), brush);
-            brush.Color = new Color4(1, 1, 1, 0.95f);
-            float bw = r * 0.26f, bh = r * 0.9f, gap = r * 0.18f;
-            dc.FillRectangle(new Rect(x - gap - bw, y - bh / 2, bw, bh), brush);
-            dc.FillRectangle(new Rect(x + gap, y - bh / 2, bw, bh), brush);
-        }
+        // Steuerung auf dem Desktop: Pause-Symbol bzw. Schild "▶ 0,5×" / "◀ 2×" oben rechts im Inhalt
+        if (slot.Frozen) DrawModeBadge(dc, brush, content, slot.Mode, slot.Speed);
 
         // Verzierungen
         var accent = Color.FromArgb(item.AccentColor);
@@ -441,6 +436,75 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             brush.Color = new Color4(1, 1, 1, 0.55f);
             dc.FillEllipse(new Ellipse(new Vector2(x - r * 0.35f, y - r * 0.38f), r * 0.25f, r * 0.2f), brush);
         }
+    }
+
+    private void DrawModeBadge(ID2D1DeviceContext dc, ID2D1SolidColorBrush brush, Rect content, FrameMode mode, double speed)
+    {
+        float r = Math.Clamp(Math.Min(content.Width, content.Height) * 0.07f, 10, 34);   // halbe Schildhöhe
+        float y = content.Top + r * 1.5f;
+        if (mode == FrameMode.Paused)
+        {
+            float x = content.Right - r * 1.5f;
+            brush.Color = new Color4(0, 0, 0, 0.55f);
+            dc.FillEllipse(new Ellipse(new Vector2(x, y), r, r), brush);
+            brush.Color = new Color4(1, 1, 1, 0.95f);
+            float bw = r * 0.26f, bh = r * 0.9f, gap = r * 0.18f;
+            dc.FillRectangle(new Rect(x - gap - bw, y - bh / 2, bw, bh), brush);
+            dc.FillRectangle(new Rect(x + gap, y - bh / 2, bw, bh), brush);
+            return;
+        }
+
+        // Schild mit Pfeil und Tempo
+        string text = FrameControl.SpeedLabel(speed);
+        float fontSize = r * 1.05f;
+        var format = TextFormat(fontSize);
+        float textW;
+        using (var layout = _dwrite!.CreateTextLayout(text, format, 1000, 1000)) textW = layout.Metrics.Width;
+        float arrow = r * 0.9f, pad = r * 0.55f;
+        float w = pad + arrow + r * 0.35f + textW + pad;
+        float x0 = content.Right - r * 0.5f - w;
+        brush.Color = new Color4(0, 0, 0, 0.6f);
+        dc.FillRoundedRectangle(new RoundedRectangle(new System.Drawing.RectangleF(x0, y - r, w, 2 * r), r, r), brush);
+
+        brush.Color = new Color4(1, 1, 1, 0.95f);
+        float ax = x0 + pad, ah = arrow;
+        using (var tri = _d2dFactory!.CreatePathGeometry())
+        {
+            using (var sink = tri.Open())
+            {
+                if (mode == FrameMode.Forward)
+                {
+                    sink.BeginFigure(new Vector2(ax, y - ah / 2), FigureBegin.Filled);
+                    sink.AddLine(new Vector2(ax + arrow * 0.85f, y));
+                    sink.AddLine(new Vector2(ax, y + ah / 2));
+                }
+                else
+                {
+                    sink.BeginFigure(new Vector2(ax + arrow * 0.85f, y - ah / 2), FigureBegin.Filled);
+                    sink.AddLine(new Vector2(ax, y));
+                    sink.AddLine(new Vector2(ax + arrow * 0.85f, y + ah / 2));
+                }
+                sink.EndFigure(FigureEnd.Closed);
+                sink.Close();
+            }
+            dc.FillGeometry(tri, brush);
+        }
+        dc.DrawText(text, format, new Rect(ax + arrow + r * 0.35f, y - r, textW + 4, 2 * r), brush);
+    }
+
+    private readonly Dictionary<int, Vortice.DirectWrite.IDWriteTextFormat> _textFormats = new();
+
+    private Vortice.DirectWrite.IDWriteTextFormat TextFormat(float size)
+    {
+        int key = (int)Math.Round(size);
+        if (!_textFormats.TryGetValue(key, out var f))
+        {
+            f = _dwrite!.CreateTextFormat("Segoe UI", Vortice.DirectWrite.FontWeight.SemiBold, Vortice.DirectWrite.FontStyle.Normal, Math.Max(6, key));
+            f.ParagraphAlignment = Vortice.DirectWrite.ParagraphAlignment.Center;
+            f.TextAlignment = Vortice.DirectWrite.TextAlignment.Leading;
+            _textFormats[key] = f;
+        }
+        return f;
     }
 
     private readonly record struct ItemGeometry(float Cx, float Cy, float W, float H, Rect Content);
@@ -677,9 +741,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
                     FileOpenMode.MfOpenModeFailIfNotExist, FileFlags.None, path);   // liest die Originaldatei
                 ex.SetSourceFromByteStream(stream, path);
                 ex.Dispose();
-                _engine.Loop = _playlist == null;
-                ApplyAudio();
-                if (!_r._paused && !Frozen) _engine.Play();
+                ApplyModeToEngine();   // Schleife, Tempo, Abspielen je nach Modus des Rahmens
             }
             catch (Exception e)
             {
@@ -710,7 +772,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             if (_engine == null) return;
             try
             {
-                _engine.Muted = _r._mute || !Item.Sound;
+                _engine.Muted = _r._mute || !Item.Sound || Mode == FrameMode.Backward;
                 _engine.Volume = Math.Clamp(_r._volume, 0, 1);
             }
             catch { }
@@ -719,8 +781,13 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         public void SetPaused(bool paused)
         {
             if (_engine == null || !_isVideo) return;
-            if (Frozen && !paused) return;   // angehaltene Rahmen bleiben stehen
-            try { if (paused) _engine.Pause(); else if (!_ended) _engine.Play(); } catch { }
+            try
+            {
+                if (paused) _engine.Pause();
+                else if (RunsContinuously && !_ended) _engine.Play();   // angehaltene/rückwärts-schrittweise bleiben stehen
+                if (!paused && Stepping) _revLast = DateTime.UtcNow;
+            }
+            catch { }
         }
 
         /// <summary>Nach Größenänderung: Bild/Textur passend neu anlegen.</summary>
@@ -754,6 +821,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
                 return false;
             }
             if (_engine == null) return false;
+            StepManual(now);
             if (!_engine.OnVideoStreamTick(out long pts)) return false;
             // ungültige oder schon gezeigte Bilder überspringen (kommen beim Spulen im Pausenzustand vor)
             if (pts < 0 || (_hasFrame && pts == _lastPts)) return false;
@@ -780,63 +848,166 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             if (_playlist == null) { StopVideo(); _isVideo = false; }
         }
 
-        // ---- Anhalten und Spulen per Maus auf dem Desktop ----
+        // ---- Steuerung einzelner Rahmen auf dem Desktop: anhalten, spulen, Schleife vor/zurück ----
 
-        /// <summary>Angehalten: Video steht, Ordner lädt nichts nach, bis wieder fortgesetzt wird.</summary>
-        public bool Frozen { get; private set; }
+        public FrameMode Mode { get; private set; } = FrameMode.Normal;
+        public double Speed { get; private set; } = 1;
+        /// <summary>Nicht "Normal": Ordner lädt nichts nach, bis wieder normal abgespielt wird.</summary>
+        public bool Frozen => Mode != FrameMode.Normal;
+
         private DateTime _awaitFrameUntil = DateTime.MinValue;
         private bool _pauseOnNextFrame;
         private double _scrubTarget;
         private long _lastPts = -1;
+        // Schrittweise Wiedergabe: aktuelle Position und Zeitpunkte
+        private double _revPos;
+        private DateTime _revLast, _revNext;
 
-        public void SetFrozen(bool frozen)
+        /// <summary>Läuft die Engine in diesem Modus durchgehend (statt angehalten zu sein)?</summary>
+        private bool RunsContinuously => Mode == FrameMode.Normal || (Mode == FrameMode.Forward && !Stepping);
+
+        public void SetControl(FrameControl c)
         {
-            if (Frozen == frozen) return;
-            Frozen = frozen;
-            if (frozen)
+            var old = Mode;
+            Mode = c.Mode;
+            Speed = c.Speed <= 0 ? 1 : c.Speed;
+            _pauseOnNextFrame = false;
+            _awaitFrameUntil = DateTime.MinValue;
+
+            if (!_isVideo)
             {
-                if (_engine != null && _isVideo) { try { _engine.Pause(); } catch { } }
+                // Bilder im Ordner: beim Fortsetzen wieder volle Anzeigedauer
+                if (Mode == FrameMode.Normal && old != FrameMode.Normal && _playlist != null)
+                    _imageUntil = DateTime.UtcNow.AddSeconds(Math.Max(1, Item.ImageSeconds));
+                return;
             }
-            else
+            if (Mode == FrameMode.Normal && _ended && _playlist != null) { _ended = false; Advance(); return; }
+            ApplyModeToEngine();
+        }
+
+        /// <summary>Überträgt Modus und Tempo auf die Media Engine (auch nach dem Laden einer neuen Datei).</summary>
+        private void ApplyModeToEngine()
+        {
+            if (_engine == null || !_isVideo) return;
+            try
             {
-                _pauseOnNextFrame = false;
-                // weiter: Bilder im Ordner bekommen wieder ihre volle Anzeigedauer
-                if (!_isVideo && _playlist != null) _imageUntil = DateTime.UtcNow.AddSeconds(Math.Max(1, Item.ImageSeconds));
-                if (_ended && _playlist != null) { _ended = false; Advance(); }
-                else if (_engine != null && _isVideo && !_r._paused) { try { _engine.Play(); } catch { } }
+                bool canPlay = !_r._paused;
+                switch (Mode)
+                {
+                    case FrameMode.Normal:
+                        _engine.Loop = _playlist == null;
+                        if (Math.Abs(_engine.PlaybackRate - 1) > 0.001) SetRate(1);
+                        if (canPlay && !_ended) _engine.Play();
+                        break;
+                    case FrameMode.Paused:
+                        _engine.Pause();
+                        break;
+                    case FrameMode.Forward when !Stepping:
+                        _engine.Loop = true;
+                        SetRate(Speed);
+                        if (_ended) { _engine.CurrentTime = 0; _ended = false; }
+                        if (canPlay) _engine.Play();
+                        break;
+                    case FrameMode.Forward:
+                    case FrameMode.Backward:
+                        // Rückwärts und sehr schnell vorwärts: Die Engine meldet dafür zwar Unterstützung, zeigt
+                        // bei H.264/HEVC aber nur Schlüsselbilder (oft eines pro Sekunde). Deshalb schrittweise Sprünge.
+                        _engine.Loop = true;
+                        if (Math.Abs(_engine.PlaybackRate - 1) > 0.001) SetRate(1);
+                        _engine.Pause();
+                        _revPos = _engine.CurrentTime;
+                        _revLast = DateTime.UtcNow;
+                        _revNext = DateTime.MinValue;
+                        break;
+                }
+                ApplyAudio();
             }
+            catch (Exception ex) { Log.Write("Wiedergabemodus: " + ex.Message); }
+        }
+
+        private bool TrySetRate(double rate)
+        {
+            try
+            {
+                using var ex = _engine!.QueryInterface<IMFMediaEngineEx>();
+                if (!ex.IsPlaybackRateSupported(rate)) return false;
+                _engine.DefaultPlaybackRate = rate;
+                _engine.PlaybackRate = rate;
+                return true;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>Tempo vorwärts setzen; nicht unterstützte Werte auf das nächstmögliche begrenzen.</summary>
+        private void SetRate(double rate)
+        {
+            if (TrySetRate(rate)) return;
+            foreach (var r in new[] { 2.0, 1.5, 1.0 })
+                if (r < rate && TrySetRate(r)) { Log.Write($"Tempo {rate} nicht unterstützt, verwende {r}"); return; }
+            TrySetRate(1);
         }
 
         /// <summary>Im angehaltenen Video um <paramref name="seconds"/> vor/zurück springen.</summary>
         public void Scrub(double seconds)
         {
-            if (_engine == null || !_isVideo || !Frozen) return;
+            if (_engine == null || !_isVideo || Mode != FrameMode.Paused) return;
             try
             {
-                double dur = _engine.Duration;
                 // Ausgangspunkt: Ziel des letzten Spulens (falls das Bild noch nicht da ist), sonst aktuelle Zeit
                 double from = _pauseOnNextFrame ? _scrubTarget : _engine.CurrentTime;
-                double t = from + seconds;
-                if (double.IsFinite(dur) && dur > 0) t = Math.Clamp(t, 0, Math.Max(0, dur - 0.1));
-                else t = Math.Max(0, t);
-                _scrubTarget = t;
-                _engine.CurrentTime = t;
-                _ended = false;
-                // Im Pausenzustand liefert die Engine nach größeren Sprüngen (v. a. zurück) oft kein Bild.
-                // Deshalb kurz anspielen und beim ersten neuen Bild wieder anhalten (siehe Tick).
-                _pauseOnNextFrame = true;
-                _engine.Play();
-                _awaitFrameUntil = DateTime.UtcNow.AddSeconds(2);
+                SeekAndShow(from + seconds);
             }
             catch (Exception ex) { Log.Write("Spulen: " + ex.Message); }
         }
 
+        /// <summary>
+        /// Springt an eine Stelle und zeigt das Bild dort. Im Pausenzustand liefert die Engine nach größeren
+        /// Sprüngen (v. a. zurück) oft kein Bild; deshalb kurz anspielen und beim ersten neuen Bild anhalten (Tick).
+        /// </summary>
+        private void SeekAndShow(double t)
+        {
+            double dur = _engine!.Duration;
+            if (double.IsFinite(dur) && dur > 0) t = Math.Clamp(t, 0, Math.Max(0, dur - 0.1));
+            else t = Math.Max(0, t);
+            _scrubTarget = t;
+            _engine.CurrentTime = t;
+            _ended = false;
+            _pauseOnNextFrame = true;
+            _engine.Play();
+            _awaitFrameUntil = DateTime.UtcNow.AddSeconds(2);
+        }
+
+        /// <summary>Schrittweise Wiedergabe (rückwärts bzw. schneller als 2× vorwärts) mit Schleife.</summary>
+        private bool Stepping => Mode == FrameMode.Backward || (Mode == FrameMode.Forward && Speed > 2);
+
+        private void StepManual(DateTime now)
+        {
+            if (!Stepping || _engine == null || _r._paused) return;
+            double dt = Math.Min(0.5, (now - _revLast).TotalSeconds);
+            _revLast = now;
+            double dur = _engine.Duration;
+            _revPos += (Mode == FrameMode.Forward ? 1 : -1) * Speed * dt;
+            if (double.IsFinite(dur) && dur > 0.2)
+            {
+                double len = dur - 0.1;
+                while (_revPos < 0) _revPos += len;     // rückwärts: vom Anfang ans Ende
+                while (_revPos > len) _revPos -= len;   // vorwärts: vom Ende an den Anfang
+            }
+            else _revPos = Math.Max(0, _revPos);
+
+            // nächsten Sprung erst, wenn das vorige Bild da ist (oder die Wartezeit abgelaufen ist)
+            if (now < _revNext || (_pauseOnNextFrame && now < _awaitFrameUntil)) return;
+            SeekAndShow(_revPos);
+            // Bildabstand: höchstens ~15 Sprünge/s; bei langsamem Tempo seltener, damit jeder Sprung ein neues Bild zeigt
+            _revNext = now.AddSeconds(Math.Max(1 / 15.0, (1 / 30.0) / Speed));
+        }
         public long? NextDue(DateTime now, long frameTicks)
         {
-            if (Frozen)
+            if (_isVideo && Stepping) return frameTicks;
+            if (Mode == FrameMode.Paused)
                 return _isVideo && _awaitFrameUntil > now ? frameTicks : null;   // angehalten: nur nach dem Spulen
             if (_isVideo && _engine != null && !_ended) return frameTicks;
-            if (!_isVideo && _playlist != null && _imageUntil != DateTime.MaxValue)
+            if (!_isVideo && _playlist != null && !Frozen && _imageUntil != DateTime.MaxValue)
                 return Math.Max(TimeSpan.TicksPerMillisecond, (_imageUntil - now).Ticks);
             return null;
         }
