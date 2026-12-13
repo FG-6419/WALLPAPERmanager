@@ -11,12 +11,17 @@ public sealed class PinboardLayout
 {
     public int BackgroundColor { get; set; } = unchecked((int)0xFF2B2B2B);   // ARGB
     public string? BackgroundImage { get; set; }
+    /// <summary>Live gerechnete Szene als Hintergrund (hat Vorrang vor dem Hintergrundbild).</summary>
+    public SceneKind BackgroundScene { get; set; }
     public List<PinItem> Items { get; set; } = new();   // Reihenfolge = Ebenen (letztes oben)
+
+    [JsonIgnore] public bool HasContent => Items.Count > 0 || !string.IsNullOrEmpty(BackgroundImage) || BackgroundScene != SceneKind.None;
 
     public PinboardLayout Clone() => new()
     {
         BackgroundColor = BackgroundColor,
         BackgroundImage = BackgroundImage,
+        BackgroundScene = BackgroundScene,
         Items = Items.Select(i => i.Clone()).ToList(),
     };
 }

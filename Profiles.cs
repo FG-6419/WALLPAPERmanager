@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace WALLPAPERmanager;
 
-public enum ProfileKind { Pinboard, Image, Video, Folder }
+public enum ProfileKind { Pinboard, Image, Video, Folder, Scene }
 
 /// <summary>
 /// Eine gespeicherte Wallpaper-Konfiguration (Pinwand, Bild, Video oder Ordner) mit optionalem Namen.
@@ -29,6 +29,9 @@ public sealed class WallpaperProfile
     public PinFit Fit { get; set; } = PinFit.Fill;
     // Pinwand
     public PinboardLayout Pinboard { get; set; } = new();
+    // Szene
+    public SceneKind Scene { get; set; } = SceneKind.Aurora;
+    public SceneTime SceneTime { get; set; } = SceneTime.Auto;
 
     [JsonIgnore]
     public string DisplayName
@@ -40,6 +43,7 @@ public sealed class WallpaperProfile
             return Kind switch
             {
                 ProfileKind.Pinboard => $"Pinwand ({Pinboard.Items.Count} Element{(Pinboard.Items.Count == 1 ? "" : "e")})",
+                ProfileKind.Scene => Scenes.Name(Scene),
                 _ when src.Length > 0 => src,
                 _ => KindLabel(Kind),
             };
@@ -52,6 +56,7 @@ public sealed class WallpaperProfile
         ProfileKind.Image => "Bild",
         ProfileKind.Video => "Video",
         ProfileKind.Folder => "Ordner",
+        ProfileKind.Scene => "Szene",
         _ => k.ToString(),
     };
 
@@ -105,6 +110,11 @@ public sealed class WallpaperProfile
                 s.Shuffle = Shuffle;
                 s.ImageSeconds = ImageSeconds;
                 break;
+            case ProfileKind.Scene:
+                s.Mode = WallpaperMode.Scene;
+                s.Scene = Scene;
+                s.SceneTime = SceneTime;
+                break;
         }
     }
 
@@ -126,8 +136,12 @@ public sealed class WallpaperProfile
         switch (s.Mode)
         {
             case WallpaperMode.Pinboard:
-                if (s.Pinboard.Items.Count == 0 && string.IsNullOrEmpty(s.Pinboard.BackgroundImage)) return false;
+                if (!s.Pinboard.HasContent) return false;
                 kind = ProfileKind.Pinboard;
+                break;
+            case WallpaperMode.Scene:
+                if (s.Scene == SceneKind.None) return false;
+                kind = ProfileKind.Scene;
                 break;
             case WallpaperMode.Single:
                 if (string.IsNullOrEmpty(s.Source)) return false;
@@ -161,9 +175,19 @@ public sealed class WallpaperProfile
                 }
                 else { FolderTiles = false; Fit = s.SingleFit; ImageSeconds = s.ImageSeconds; }
                 break;
+            case ProfileKind.Scene:
+                Scene = s.Scene; SceneTime = s.SceneTime;
+                break;
         }
         return true;
     }
+
+    /// <summary>Layout für eine Szene im Vollbild: nur der Szenen-Hintergrund.</summary>
+    public static PinboardLayout SceneLayout(Settings s) => new()
+    {
+        BackgroundColor = unchecked((int)0xFF000000),
+        BackgroundScene = s.Scene,
+    };
 
     /// <summary>Pinwand-Layout für "Bild/Ordner im Vollbild": ein einziges Element über den ganzen Bildschirm.</summary>
     public static PinboardLayout SingleLayout(Settings s) => new()

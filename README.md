@@ -27,6 +27,9 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
 
 - **Wallpaper collection:** save configurations (pinboard, picture, video, folder) with a name and a preview picture. Left-click activates one, right-click opens its settings.
 - **Picture or folder full screen:** a single picture, or the videos and pictures of a folder one after another, across the whole screen.
+- **Scenes:** animated backgrounds rendered live on the graphics card – aurora over a lake, misty mountains, ocean, cloudy sky, color flow. No files, no download.
+  - Time of day: light and colors follow the position of the sun – dawn, day, sunset, night with moon and stars. Or a fixed morning, day, evening or night.
+  - Full screen or as the moving background of a pinboard. At most 30 frames per second; the scene stands still while the desktop is covered.
 - **Desktop notes:** double-click a free spot on the desktop to create a note – a replacement for sticky notes on the edge of the monitor. Notes sit above the desktop icons, apply whatever background is chosen and can be turned off in the tray menu.
   - Text plus attached files or folders (paper clip button or drag & drop) that open with a click; missing files are shown in grey.
   - Six colors, move by the header, resize with the bottom-right corner, + adds a new note next to it, × deletes.
@@ -36,7 +39,7 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
 ## Usage
 
 - Left-click the tray icon: pause / resume
-- Right-click: menu with what is showing (pinboard name or file) in the first line, wallpaper collection, configuration, choose video, choose folder, show/edit pinboard, notes, settings, show Windows wallpaper, about, exit. "Next video" appears only for a folder without a pinboard, "show current file in Explorer" only without a pinboard.
+- Right-click: menu with what is showing (pinboard name or file) in the first line, wallpaper collection, configuration, choose video, choose folder, show/edit pinboard, scenes (with time of day), notes, settings, show Windows wallpaper, about, exit. "Next video" appears only for a folder without a pinboard, "show current file in Explorer" only without a pinboard.
 - Settings: general, display (scaling, tiles), pinboard (frame rate), sound (volume), energy saving, info
 - Pinboard on the desktop: middle-click a frame to pause it (it then loads nothing new), use the mouse wheel to step the paused frame forward/back (Shift = bigger steps).
 - Shift + middle-click: frame menu – change source, loop forward/backward at 0.25× to 4× (the mouse wheel then changes the speed and flips the direction below 0.25×), set A/B markers with the slider or the mouse wheel, play only between A and B, clear markers.

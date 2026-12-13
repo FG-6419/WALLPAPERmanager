@@ -27,6 +27,8 @@ internal static class ProfilePreview
     public static Bitmap RenderOnly(WallpaperProfile p)
     {
         var screen = Screen.PrimaryScreen?.Bounds.Size ?? new Size(1920, 1080);
+        if (p.Kind == ProfileKind.Scene)
+            return SceneRenderer.RenderPreview(p.Scene, p.SceneTime, Size, 40) ?? new Bitmap(Size.Width, Size.Height);
         return p.Kind == ProfileKind.Pinboard
             ? PinboardCanvas.RenderPreview(p.Pinboard, screen, Size)
             : RenderMedia(p, screen);

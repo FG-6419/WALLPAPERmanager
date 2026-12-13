@@ -37,6 +37,11 @@ public sealed class Settings
     /// <summary>Anzeigedauer von Bildern in einem Ordner (Sekunden).</summary>
     public int ImageSeconds { get; set; } = 10;
 
+    // ---- Szene (live gerechnet) ----
+    public SceneKind Scene { get; set; } = SceneKind.Aurora;
+    /// <summary>Tageszeit aller Szenen (auch einer Szene als Pinwand-Hintergrund).</summary>
+    public SceneTime SceneTime { get; set; } = SceneTime.Auto;
+
     // ---- Wallpaper-Sammlung ----
     public List<WallpaperProfile> Profiles { get; set; } = new();
     public Guid? ActiveProfileId { get; set; }

@@ -14,6 +14,7 @@ internal sealed class ProfileEditForm : Form
     private readonly RadioButton _rbImage = Radio("Bild");
     private readonly RadioButton _rbVideo = Radio("Video");
     private readonly RadioButton _rbFolder = Radio("Ordner (Videos und/oder Bilder)");
+    private readonly RadioButton _rbScene = Radio("Szene (bewegt, live gerechnet)");
     private readonly TextBox _txtSource = new() { ReadOnly = true, Width = 300, BackColor = Color.White };
     private readonly Button _btnSource = new() { Text = "Wählen…", Width = 90, Height = 27 };
     private readonly Label _lblSourceCaption = Caption("Quelle");
@@ -32,8 +33,11 @@ internal sealed class ProfileEditForm : Form
     private readonly ComboBox _cmbOrder = Combo("Nach Name (Ordnerreihenfolge)", "Zufällig");
     private readonly NumericUpDown _numSeconds = new() { Minimum = 1, Maximum = 3600, Width = 80 };
     private readonly CheckBox _chkDifferent = new() { Text = "Verschiedene Videos in den Kacheln", AutoSize = true };
+    // Szene
+    private readonly ComboBox _cmbScene = Combo(Scenes.All.Select(Scenes.Name).ToArray());
+    private readonly ComboBox _cmbSceneTime = Combo(Scenes.Times.Select(Scenes.TimeName).ToArray());
 
-    private readonly FlowLayoutPanel _pinPanel = Section(), _imagePanel = Section(), _videoPanel = Section(), _folderPanel = Section();
+    private readonly FlowLayoutPanel _pinPanel = Section(), _imagePanel = Section(), _videoPanel = Section(), _folderPanel = Section(), _scenePanel = Section();
     private readonly PictureBox _preview = new() { Size = new Size(320, 180), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Black, Margin = new Padding(3, 4, 3, 3) };
 
     public WallpaperProfile Result => _p;
@@ -62,6 +66,7 @@ internal sealed class ProfileEditForm : Form
         left.Controls.Add(Caption("Art"));
         left.Controls.Add(Row(_rbPinboard, _rbImage, _rbVideo));
         left.Controls.Add(_rbFolder);
+        left.Controls.Add(_rbScene);
         left.Controls.Add(_lblSourceCaption);
         _txtSource.Margin = new Padding(3, 5, 6, 3);
         left.Controls.Add(Row(_txtSource, _btnSource));
@@ -86,7 +91,17 @@ internal sealed class ProfileEditForm : Form
         _folderPanel.Controls.Add(Row(Label("Bilder anzeigen (s):"), _numSeconds));
         _folderPanel.Controls.Add(Row(Label("Kacheln:"), _cmbTilesFolder));
         _folderPanel.Controls.Add(_chkDifferent);
-        foreach (var p in new[] { _pinPanel, _imagePanel, _videoPanel, _folderPanel }) left.Controls.Add(p);
+        // Szene
+        _scenePanel.Controls.Add(Caption("Szene"));
+        _scenePanel.Controls.Add(Row(Label("Motiv:"), _cmbScene));
+        _scenePanel.Controls.Add(Row(Label("Tageszeit:"), _cmbSceneTime));
+        _scenePanel.Controls.Add(new Label
+        {
+            AutoSize = true, MaximumSize = new Size(400, 0), ForeColor = Color.DimGray, Margin = new Padding(3, 8, 3, 3),
+            Text = "Die Szene wird auf der Grafikkarte gerechnet – keine Dateien, kein Download. Im Tagesverlauf folgen " +
+                   "Licht und Farben dem Sonnenstand: Morgenrot, Tag, Abendrot, Nacht mit Sternen.",
+        });
+        foreach (var p in new[] { _pinPanel, _imagePanel, _videoPanel, _folderPanel, _scenePanel }) left.Controls.Add(p);
 
         var right = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 350, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(8, 10, 12, 8) };
         right.Controls.Add(Caption("Vorschau"));
@@ -146,6 +161,9 @@ internal sealed class ProfileEditForm : Form
         _rbImage.Checked = _p.Kind == ProfileKind.Image;
         _rbVideo.Checked = _p.Kind == ProfileKind.Video;
         _rbFolder.Checked = _p.Kind == ProfileKind.Folder;
+        _rbScene.Checked = _p.Kind == ProfileKind.Scene;
+        _cmbScene.SelectedIndex = Math.Max(0, Array.IndexOf(Scenes.All, _p.Scene));
+        _cmbSceneTime.SelectedIndex = Math.Max(0, Array.IndexOf(Scenes.Times, _p.SceneTime));
         _txtSource.Text = _p.Source ?? "";
         _cmbFit.SelectedIndex = _cmbFitFolder.SelectedIndex = _p.Fit == PinFit.Fit ? 1 : 0;
         _cmbScale.SelectedIndex = (int)_p.Scale;
@@ -162,7 +180,8 @@ internal sealed class ProfileEditForm : Form
     private void ReadValues()
     {
         _p.Name = string.IsNullOrWhiteSpace(_txtName.Text) ? null : _txtName.Text.Trim();
-        _p.Kind = _rbPinboard.Checked ? ProfileKind.Pinboard : _rbImage.Checked ? ProfileKind.Image : _rbVideo.Checked ? ProfileKind.Video : ProfileKind.Folder;
+        _p.Kind = _rbPinboard.Checked ? ProfileKind.Pinboard : _rbImage.Checked ? ProfileKind.Image : _rbVideo.Checked ? ProfileKind.Video
+                : _rbScene.Checked ? ProfileKind.Scene : ProfileKind.Folder;
         _p.Source = string.IsNullOrWhiteSpace(_txtSource.Text) ? null : _txtSource.Text;
         switch (_p.Kind)
         {
@@ -181,6 +200,10 @@ internal sealed class ProfileEditForm : Form
                 _p.TileCount = _cmbTilesFolder.SelectedIndex <= 0 ? 0 : _cmbTilesFolder.SelectedIndex + 1;
                 _p.TileDifferent = _chkDifferent.Checked;
                 break;
+            case ProfileKind.Scene:
+                _p.Scene = Scenes.All[Math.Max(0, _cmbScene.SelectedIndex)];
+                _p.SceneTime = Scenes.Times[Math.Max(0, _cmbSceneTime.SelectedIndex)];
+                break;
         }
     }
 
@@ -190,7 +213,7 @@ internal sealed class ProfileEditForm : Form
         message = "";
         switch (_p.Kind)
         {
-            case ProfileKind.Pinboard when _p.Pinboard.Items.Count == 0 && string.IsNullOrEmpty(_p.Pinboard.BackgroundImage):
+            case ProfileKind.Pinboard when !_p.Pinboard.HasContent:
                 message = "Die Pinwand ist noch leer – bitte zuerst „Pinwand bearbeiten…“.";
                 return false;
             case ProfileKind.Image or ProfileKind.Video or ProfileKind.Folder when string.IsNullOrEmpty(_p.Source):
@@ -213,9 +236,9 @@ internal sealed class ProfileEditForm : Form
 
     private void Wire()
     {
-        foreach (var rb in new[] { _rbPinboard, _rbImage, _rbVideo, _rbFolder, _rbFull, _rbTiles })
+        foreach (var rb in new[] { _rbPinboard, _rbImage, _rbVideo, _rbFolder, _rbScene, _rbFull, _rbTiles })
             rb.CheckedChanged += (_, _) => { if (!_loading && ((RadioButton)rb).Checked) { UpdateVisibility(); UpdatePreview(); } };
-        foreach (var cb in new[] { _cmbFit, _cmbScale, _cmbTiles, _cmbFitFolder, _cmbTilesFolder, _cmbOrder })
+        foreach (var cb in new[] { _cmbFit, _cmbScale, _cmbTiles, _cmbFitFolder, _cmbTilesFolder, _cmbOrder, _cmbScene, _cmbSceneTime })
             cb.SelectedIndexChanged += (_, _) => { if (!_loading) { UpdateVisibility(); UpdatePreview(); } };
         _chkDifferent.CheckedChanged += (_, _) => { if (!_loading) UpdatePreview(); };
         _btnSource.Click += (_, _) => ChooseSource();
@@ -224,12 +247,13 @@ internal sealed class ProfileEditForm : Form
 
     private void UpdateVisibility()
     {
-        bool pin = _rbPinboard.Checked, image = _rbImage.Checked, video = _rbVideo.Checked, folder = _rbFolder.Checked;
+        bool pin = _rbPinboard.Checked, image = _rbImage.Checked, video = _rbVideo.Checked, folder = _rbFolder.Checked, scene = _rbScene.Checked;
         _pinPanel.Visible = pin;
         _imagePanel.Visible = image;
         _videoPanel.Visible = video;
         _folderPanel.Visible = folder;
-        _lblSourceCaption.Visible = _txtSource.Parent!.Visible = !pin;
+        _scenePanel.Visible = scene;
+        _lblSourceCaption.Visible = _txtSource.Parent!.Visible = !pin && !scene;
         _lblSourceCaption.Text = image ? "Bild" : video ? "Video" : "Ordner";
         _cmbTiles.Enabled = _cmbScale.SelectedIndex == (int)ScaleMode.Tile;
         bool tiles = _rbTiles.Checked;

@@ -27,6 +27,9 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
 
 - **Wallpaper-Sammlung:** Konfigurationen (Pinwand, Bild, Video, Ordner) mit Namen und Vorschaubild speichern. Linksklick aktiviert, Rechtsklick öffnet die Einstellungen.
 - **Bild oder Ordner im Vollbild:** ein Bild oder Videos und Bilder eines Ordners nacheinander über den ganzen Bildschirm.
+- **Szenen:** bewegte Hintergründe, live auf der Grafikkarte gerechnet – Polarlicht über dem See, Berge im Nebel, Meer, Wolkenhimmel, Farbfluss. Keine Dateien, kein Download.
+  - Tagesverlauf: Licht und Farben folgen dem Sonnenstand – Morgenrot, Tag, Abendrot, Nacht mit Mond und Sternen. Oder fest Morgen, Tag, Abend oder Nacht.
+  - Im Vollbild oder als bewegter Hintergrund einer Pinwand. Höchstens 30 Bilder/s, bei verdecktem Desktop steht die Szene still.
 - **Desktop-Notizen:** Doppelklick auf eine freie Stelle des Desktops erzeugt eine Notiz – als Ersatz für Klebezettel am Bildschirmrand. Notizen liegen über den Desktop-Symbolen, gelten unabhängig vom gewählten Hintergrund und lassen sich im Tray-Menü abschalten.
   - Text, angehängte Dateien oder Ordner (per Büroklammer oder Drag & Drop), die sich per Klick öffnen; fehlende Dateien werden grau angezeigt.
   - Sechs Farben, verschieben an der Kopfzeile, Größe über die Ecke unten rechts, + legt eine neue Notiz daneben an, × löscht.
@@ -36,7 +39,7 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
 ## Bedienung
 
 - Linksklick auf das Tray-Symbol: Pause / weiter
-- Rechtsklick: Menü mit dem aktuellen Inhalt (Pinwand-Name oder Datei) in der ersten Zeile, Wallpaper-Sammlung, Konfiguration, Video wählen, Ordner wählen, Pinwand anzeigen/bearbeiten, Notizen, Einstellungen, Windows-Hintergrund anzeigen, Über, Beenden. „Nächstes Video“ erscheint nur bei einem Ordner ohne Pinwand, „Aktuelle Datei im Explorer zeigen“ nur ohne Pinwand.
+- Rechtsklick: Menü mit dem aktuellen Inhalt (Pinwand-Name oder Datei) in der ersten Zeile, Wallpaper-Sammlung, Konfiguration, Video wählen, Ordner wählen, Pinwand anzeigen/bearbeiten, Szenen (mit Tageszeit), Notizen, Einstellungen, Windows-Hintergrund anzeigen, Über, Beenden. „Nächstes Video“ erscheint nur bei einem Ordner ohne Pinwand, „Aktuelle Datei im Explorer zeigen“ nur ohne Pinwand.
 - Einstellungen: Allgemein, Darstellung (Skalierung, Kacheln), Pinwand (Bildrate), Ton (Lautstärke), Energie sparen, Info
 - Pinwand auf dem Desktop: Mittelklick auf einen Rahmen hält ihn an (lädt dann nichts nach), Mausrad spult den angehaltenen Rahmen vor/zurück (Umschalt = größere Schritte).
 - Umschalt + Mittelklick: Rahmen-Menü – Quelle ändern, Schleife vor/zurück mit 0,25× bis 4× (das Mausrad ändert dann das Tempo und kehrt unterhalb von 0,25× die Richtung um), Marker A/B mit Schieberegler oder Mausrad einstellen, nur zwischen A und B abspielen, Marker löschen.

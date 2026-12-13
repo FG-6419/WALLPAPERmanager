@@ -56,6 +56,13 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     private ID2D1SolidColorBrush? _brush, _shadow, _placeholder;
     private ID2D1Bitmap1? _background;
     private string? _backgroundPath;
+    // Live gerechnete Szene als Hintergrund
+    private SceneRenderer? _scene;
+    private ID2D1Bitmap1? _sceneBitmap;
+    private bool _sceneFailed;
+    private SceneTime _sceneTime;
+    private double _sceneClock = 40;   // Sekunden Szenenzeit (läuft nur, solange nicht pausiert)
+    private long _sceneLast;
     private readonly Dictionary<Guid, Slot> _slots = new();
 
     public Rectangle Bounds => _bounds;
@@ -72,6 +79,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         _mute = s.Mute;
         _volume = s.Volume;
         _fps = Math.Clamp(s.PinboardFps, 10, 60);
+        _sceneTime = s.SceneTime;
     }
 
     public bool Start()
@@ -95,8 +103,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     public void SetAutoPaused(bool paused) => Post(() => { if (_autoPaused != paused) { _autoPaused = paused; ApplyPause(); } });
     public void ApplySettings(Settings s)
     {
-        bool mute = s.Mute; double vol = s.Volume;
-        Post(() => { _mute = mute; _volume = vol; foreach (var sl in _slots.Values) sl.ApplyAudio(); });
+        bool mute = s.Mute; double vol = s.Volume; var st = s.SceneTime;
+        Post(() => { _mute = mute; _volume = vol; _sceneTime = st; _dirty = true; foreach (var sl in _slots.Values) sl.ApplyAudio(); });
     }
     public void Next() => Post(() => { foreach (var sl in _slots.Values) if (!sl.Frozen) sl.Advance(); _dirty = true; });
 
@@ -189,6 +197,18 @@ internal sealed class PinboardRenderer : IWallpaperSurface
                     }
                 }
 
+                // Szene: läuft gleichmäßig weiter, angehalten steht sie (kein Zeichnen, keine Last)
+                long nowTicks = clock.Elapsed.Ticks;
+                if (_layout.BackgroundScene != SceneKind.None && !_sceneFailed && !_paused)
+                {
+                    if (_sceneLast != 0)
+                        _sceneClock += Math.Min(0.2, (nowTicks - _sceneLast) / (double)TimeSpan.TicksPerSecond);
+                    dirty = true;
+                    long due = Math.Max(frameTicks, TimeSpan.TicksPerSecond / 30);   // Szenen höchstens 30 Bilder/s
+                    nextDue = nextDue == null ? due : Math.Min(nextDue.Value, due);
+                }
+                _sceneLast = _paused ? 0 : nowTicks;
+
                 if (dirty) Draw();
 
                 if (nextDue == null) _wake.WaitOne();   // nichts bewegt sich: schlafen bis zum nächsten Befehl
@@ -264,6 +284,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         foreach (var s in _slots.Values) s.Dispose();
         _slots.Clear();
         _background?.Dispose();
+        _sceneBitmap?.Dispose();
+        _scene?.Dispose();
         _brush?.Dispose(); _shadow?.Dispose(); _placeholder?.Dispose();
         foreach (var f in _textFormats.Values) f.Dispose();
         _textFormats.Clear();
@@ -336,10 +358,14 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     private void Draw()
     {
         var dc = _dc!;
+        bool scene = RenderScene();   // vor BeginDraw: Direct3D zeichnet in die Szenen-Textur
         dc.BeginDraw();
         dc.Transform = Matrix3x2.Identity;
         dc.Clear(ToColor(_layout.BackgroundColor));
-        if (_background != null)
+        if (scene)
+            dc.DrawBitmap(_sceneBitmap!, new Rect(0, 0, _bounds.Width, _bounds.Height), 1f,
+                Vortice.Direct2D1.BitmapInterpolationMode.Linear, null);
+        else if (_background != null)
         {
             var size = _background.PixelSize;
             dc.DrawBitmap(_background, new Rect(0, 0, _bounds.Width, _bounds.Height), 1f,
@@ -357,6 +383,33 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         var hr = dc.EndDraw();
         hr.CheckError();
         _swapChain!.Present(0, PresentFlags.None).CheckError();
+    }
+
+    /// <summary>Rechnet das aktuelle Bild der Szene; false, wenn keine Szene gewählt ist oder sie nicht läuft.</summary>
+    private bool RenderScene()
+    {
+        if (_layout.BackgroundScene == SceneKind.None || _sceneFailed)
+        {
+            if (_scene != null) { _sceneBitmap?.Dispose(); _sceneBitmap = null; _scene.Dispose(); _scene = null; }
+            return false;
+        }
+        try
+        {
+            _scene ??= new SceneRenderer(_device!);
+            var size = SceneRenderer.RenderSize(_bounds.Size);
+            if (_scene.EnsureSize(size.Width, size.Height) || _sceneBitmap == null)
+            {
+                _sceneBitmap?.Dispose();
+                using var surface = _scene.Texture!.QueryInterface<IDXGISurface>();
+                _sceneBitmap = _dc!.CreateBitmapFromDxgiSurface(surface, new BitmapProperties1(
+                    new PixelFormat(Format.B8G8R8A8_UNorm, AlphaMode.Ignore), 96, 96, BitmapOptions.None));
+            }
+            float seed = (_bounds.X + _bounds.Y) * 0.0137f;   // weitere Monitore zeigen eine andere Ansicht
+            if (_scene.Render(_layout.BackgroundScene, _sceneClock, _sceneTime, seed)) return true;
+        }
+        catch (Exception ex) { Log.Write("Szene: " + ex.Message); }
+        _sceneFailed = true;   // nicht bei jedem Bild erneut versuchen; Farbe/Bild bleibt sichtbar
+        return false;
     }
 
     private void DrawItem(ID2D1DeviceContext dc, PinItem item, Slot slot)

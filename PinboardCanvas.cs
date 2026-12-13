@@ -371,8 +371,17 @@ internal sealed class PinboardCanvas : Control
 
     private void DrawBackground(Graphics g, RectangleF screenRect)
     {
-        if (string.IsNullOrEmpty(_layout.BackgroundImage)) return;
         var size = Size.Round(screenRect.Size);
+        if (_layout.BackgroundScene != SceneKind.None)
+        {
+            // Standbild der Szene (auf dem Desktop bewegt sie sich)
+            if (SceneRenderer.Preview(_layout.BackgroundScene, SceneTime.Auto, size) is { } sc)
+            {
+                g.DrawImageUnscaled(sc, (int)screenRect.X, (int)screenRect.Y);
+                return;
+            }
+        }
+        if (string.IsNullOrEmpty(_layout.BackgroundImage)) return;
         string key = $"{_layout.BackgroundImage}|{size.Width}x{size.Height}";
         if (_bgCache?.Key != key)
         {
@@ -434,7 +443,9 @@ internal sealed class PinboardCanvas : Control
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         var dst = new RectangleF(0, 0, size.Width, size.Height);
         using (var bg = new SolidBrush(Color.FromArgb(layout.BackgroundColor))) g.FillRectangle(bg, dst);
-        if (!string.IsNullOrEmpty(layout.BackgroundImage) && ShellThumbnail.Get(layout.BackgroundImage, 1024) is { } bgImg)
+        if (layout.BackgroundScene != SceneKind.None && SceneRenderer.Preview(layout.BackgroundScene, SceneTime.Auto, size) is { } sc)
+            g.DrawImage(sc, dst);
+        else if (!string.IsNullOrEmpty(layout.BackgroundImage) && ShellThumbnail.Get(layout.BackgroundImage, 1024) is { } bgImg)
             DrawCover(g, bgImg, dst);
         float s = Math.Min((float)size.Width / screen.Width, (float)size.Height / screen.Height);
         g.ScaleTransform(s, s);

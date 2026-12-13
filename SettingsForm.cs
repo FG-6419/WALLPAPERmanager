@@ -27,6 +27,9 @@ internal sealed class SettingsForm : Form
     private readonly RadioButton _rbClassic = Radio("Video oder Ordner");
     private readonly RadioButton _rbPinboard = Radio("Pinwand");
     private readonly RadioButton _rbSingle = Radio("Bild oder Ordner im Vollbild");
+    private readonly RadioButton _rbScene = Radio("Szene (bewegt, live gerechnet)");
+    private readonly ComboBox _cmbScene = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+    private readonly ComboBox _cmbSceneTime = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
     private readonly TextBox _txtSource = new() { ReadOnly = true, Width = 360, BackColor = Color.White };
     private readonly CheckBox _chkShuffle = Check("Zufällige Reihenfolge");
     private readonly Label _lblDisplayHint = new()
@@ -83,6 +86,7 @@ internal sealed class SettingsForm : Form
         AddPage("", "Allgemein", PageGeneral());
         AddPage("", "Darstellung", PageDisplay());
         AddPage("", "Pinwand", PagePinboard());
+        AddPage("", "Szenen", PageScenes());
         AddPage("", "Ton", PageSound());
         AddPage("", "Energie sparen", PageEnergy());
         AddPage("", "Info", PageInfo());
@@ -173,6 +177,8 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(Hint("Frei angeordnete Videos, Bilder und Ordner – gestaltet im Pinwand-Editor."));
         p.Controls.Add(_rbSingle);
         p.Controls.Add(Hint("Ein Bild oder ein Ordner mit Videos und Bildern über den ganzen Bildschirm. Am einfachsten in der Wallpaper-Sammlung einzustellen."));
+        p.Controls.Add(_rbScene);
+        p.Controls.Add(Hint("Polarlicht, Berge im Nebel, Meer, Wolken oder Farbfluss – auf der Grafikkarte gerechnet, mit Tagesverlauf. Auswahl unter „Szenen“."));
 
         p.Controls.Add(Section("Video oder Ordner"));
         p.Controls.Add(_lblGeneralHint);
@@ -232,6 +238,23 @@ internal sealed class SettingsForm : Form
         return p;
     }
 
+    private Control PageScenes()
+    {
+        var p = Page("Szenen");
+        foreach (var k in Scenes.All) _cmbScene.Items.Add(Scenes.Name(k));
+        foreach (var t in Scenes.Times) _cmbSceneTime.Items.Add(Scenes.TimeName(t));
+        p.Controls.Add(Section("Motiv"));
+        p.Controls.Add(Row(new Label { Text = "Szene:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _cmbScene));
+        p.Controls.Add(Hint("Gilt, wenn unter „Allgemein“ die Szene gewählt ist. Eine Szene kann auch Hintergrund einer Pinwand sein (Pinwand-Editor → Hintergrund)."));
+        p.Controls.Add(Section("Tageszeit"));
+        p.Controls.Add(Row(new Label { Text = "Licht:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _cmbSceneTime));
+        p.Controls.Add(Hint("Tagesverlauf: Licht und Farben folgen dem Sonnenstand (für Mitteleuropa gerechnet) – Morgenrot, heller Tag, Abendrot, " +
+                            "Nacht mit Mond und Sternen, beim Polarlicht nur nachts. Oder eine Tageszeit fest wählen."));
+        p.Controls.Add(Section("Leistung"));
+        p.Controls.Add(Hint("Höchstens 30 Bilder pro Sekunde in höchstens 1080 Zeilen, hochskaliert. Ist der Desktop verdeckt oder der PC gesperrt, steht die Szene still und kostet nichts."));
+        return p;
+    }
+
     private Control PageSound()
     {
         var p = Page("Ton");
@@ -287,6 +310,9 @@ internal sealed class SettingsForm : Form
         _rbClassic.Checked = _s.Mode == WallpaperMode.Classic;
         _rbPinboard.Checked = _s.Mode == WallpaperMode.Pinboard;
         _rbSingle.Checked = _s.Mode == WallpaperMode.Single;
+        _rbScene.Checked = _s.Mode == WallpaperMode.Scene;
+        _cmbScene.SelectedIndex = Math.Max(0, Array.IndexOf(Scenes.All, _s.Scene));
+        _cmbSceneTime.SelectedIndex = Math.Max(0, Array.IndexOf(Scenes.Times, _s.SceneTime));
         _txtSource.Text = _s.Source ?? "";
         _chkShuffle.Checked = _s.Shuffle;
         _chkAllMonitors.Checked = _s.AllMonitors;
@@ -308,7 +334,10 @@ internal sealed class SettingsForm : Form
 
     private void ReadValues()
     {
-        _s.Mode = _rbPinboard.Checked ? WallpaperMode.Pinboard : _rbSingle.Checked ? WallpaperMode.Single : WallpaperMode.Classic;
+        _s.Mode = _rbPinboard.Checked ? WallpaperMode.Pinboard : _rbSingle.Checked ? WallpaperMode.Single
+                : _rbScene.Checked ? WallpaperMode.Scene : WallpaperMode.Classic;
+        _s.Scene = Scenes.All[Math.Max(0, _cmbScene.SelectedIndex)];
+        _s.SceneTime = Scenes.Times[Math.Max(0, _cmbSceneTime.SelectedIndex)];
         _s.Source = string.IsNullOrWhiteSpace(_txtSource.Text) ? null : _txtSource.Text;
         _s.Shuffle = _chkShuffle.Checked;
         _s.AllMonitors = _chkAllMonitors.Checked;
@@ -325,7 +354,9 @@ internal sealed class SettingsForm : Form
 
     private void WireChanges()
     {
-        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _rbSingle, _chkShuffle, _chkMouse, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
+        _cmbScene.SelectedIndexChanged += (_, _) => Changed();
+        _cmbSceneTime.SelectedIndexChanged += (_, _) => Changed();
+        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _rbSingle, _rbScene, _chkShuffle, _chkMouse, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
         {
             if (c is RadioButton rb) rb.CheckedChanged += (_, _) => Changed();
             else if (c is CheckBox cb) cb.CheckedChanged += (_, _) => Changed();
@@ -412,6 +443,8 @@ internal sealed class SettingsForm : Form
             _s.Mode = current.Mode;
             _rbClassic.Checked = current.Mode == WallpaperMode.Classic;
             _rbPinboard.Checked = current.Mode == WallpaperMode.Pinboard;
+            _rbSingle.Checked = current.Mode == WallpaperMode.Single;
+            _rbScene.Checked = current.Mode == WallpaperMode.Scene;
             _loading = false;
         }
     }

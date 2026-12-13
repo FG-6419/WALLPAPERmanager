@@ -56,9 +56,12 @@ internal sealed class App : ApplicationContext, IProfileHost
             ActiveLayout.Items.Select(i => i.Clone()).ToArray(),
             _windows.OfType<PinboardRenderer>().Select(r => r.Bounds).ToArray());
 
+    /// <summary>Rahmen, die sich per Maus steuern lassen, gibt es auf der Pinwand und im Vollbild (keine bei Szenen).</summary>
+    private bool FramesControllable => _s.Mode is WallpaperMode.Pinboard or WallpaperMode.Single;
+
     private void UpdateMouseHook()
     {
-        bool want = (_s.Mode != WallpaperMode.Classic && _s.PinboardMouseControl && _windows.Any(w => w is PinboardRenderer))
+        bool want = (FramesControllable && _s.PinboardMouseControl && _windows.Any(w => w is PinboardRenderer))
                     || _s.NotesEnabled;   // Notizen: Doppelklick auf freie Desktopfläche
         if (want && _mouseHook == null) _mouseHook = new DesktopMouseHook(OnDesktopMouse);
         else if (!want && _mouseHook != null) { _mouseHook.Dispose(); _mouseHook = null; }
@@ -88,7 +91,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         }
         if (kind == DesktopMouseHook.Kind.MiddleUp) return true;
         // Mittelklick/Mausrad nur für die Pinwand-Steuerung
-        if (!(_s.Mode != WallpaperMode.Classic && _s.PinboardMouseControl)) return false;
+        if (!(FramesControllable && _s.PinboardMouseControl)) return false;
         var item = HitPinItem(pt);
         if (item == null) return false;   // kein Rahmen getroffen: Desktop bekommt das Ereignis normal
         var id = item.Id;
@@ -451,12 +454,20 @@ internal sealed class App : ApplicationContext, IProfileHost
                 "Rechtsklick auf das Symbol → Video oder Ordner wählen.", ToolTipIcon.Info);
     }
 
-    private bool HasContent => _s.Mode == WallpaperMode.Pinboard
-        ? _s.Pinboard.Items.Count > 0 || !string.IsNullOrEmpty(_s.Pinboard.BackgroundImage)
-        : !string.IsNullOrEmpty(_s.Source);   // Classic und Single brauchen eine Quelle
+    private bool HasContent => _s.Mode switch
+    {
+        WallpaperMode.Pinboard => _s.Pinboard.HasContent,
+        WallpaperMode.Scene => _s.Scene != SceneKind.None,
+        _ => !string.IsNullOrEmpty(_s.Source),   // Classic und Single brauchen eine Quelle
+    };
 
-    /// <summary>Was der Pinwand-Renderer zeigt: die Pinwand oder (Bild/Ordner im Vollbild) ein einzelnes Element.</summary>
-    private PinboardLayout ActiveLayout => _s.Mode == WallpaperMode.Single ? WallpaperProfile.SingleLayout(_s) : _s.Pinboard;
+    /// <summary>Was der Pinwand-Renderer zeigt: die Pinwand, (Bild/Ordner im Vollbild) ein einzelnes Element oder eine Szene.</summary>
+    private PinboardLayout ActiveLayout => _s.Mode switch
+    {
+        WallpaperMode.Single => WallpaperProfile.SingleLayout(_s),
+        WallpaperMode.Scene => WallpaperProfile.SceneLayout(_s),
+        _ => _s.Pinboard,
+    };
 
     private IWallpaperSurface CreateSurface(Screen screen)
     {
@@ -550,7 +561,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         if (_s.Profiles.Count > 0) return;
         var cur = WallpaperProfile.FromCurrent(_s);
         if (cur != null) { _s.Profiles.Add(cur); _s.ActiveProfileId = cur.Id; }
-        if (_s.Mode != WallpaperMode.Pinboard && (_s.Pinboard.Items.Count > 0 || !string.IsNullOrEmpty(_s.Pinboard.BackgroundImage)))
+        if (_s.Mode != WallpaperMode.Pinboard && _s.Pinboard.HasContent)
             _s.Profiles.Add(new WallpaperProfile { Kind = ProfileKind.Pinboard, Pinboard = _s.Pinboard.Clone() });
         if (_s.Profiles.Count > 0) _s.Save();
     }
@@ -718,7 +729,36 @@ internal sealed class App : ApplicationContext, IProfileHost
         menu.Opening += (_, _) =>
         {
             miPinboard.Checked = _s.Mode == WallpaperMode.Pinboard;
-            miPinboard.Enabled = _s.Pinboard.Items.Count > 0 || !string.IsNullOrEmpty(_s.Pinboard.BackgroundImage);
+            miPinboard.Enabled = _s.Pinboard.HasContent;
+        };
+
+        // Szenen: live gerechnet, Tageszeit nach Uhr oder fest
+        var scenes = new ToolStripMenuItem("Szenen");
+        var sceneItems = new List<(ToolStripMenuItem Item, SceneKind Kind)>();
+        foreach (var k in Scenes.All)
+        {
+            var kind = k;
+            var mi = new ToolStripMenuItem(Scenes.Name(k), null, (_, _) => SetScene(kind));
+            scenes.DropDownItems.Add(mi);
+            sceneItems.Add((mi, k));
+        }
+        scenes.DropDownItems.Add(new ToolStripSeparator());
+        scenes.DropDownItems.Add(new ToolStripMenuItem("Tageszeit") { Enabled = false });
+        var timeItems = new List<(ToolStripMenuItem Item, SceneTime Time)>();
+        foreach (var t in Scenes.Times)
+        {
+            var time = t;
+            var mi = new ToolStripMenuItem(Scenes.TimeName(t), null, (_, _) => SetSceneTime(time));
+            scenes.DropDownItems.Add(mi);
+            timeItems.Add((mi, t));
+        }
+        menu.Items.Add(scenes);
+        menu.Opening += (_, _) =>
+        {
+            bool on = _s.Mode == WallpaperMode.Scene && !_s.UseWindowsWallpaper;
+            scenes.Checked = on;
+            foreach (var (mi, k) in sceneItems) mi.Checked = on && _s.Scene == k;
+            foreach (var (mi, t) in timeItems) mi.Checked = _s.SceneTime == t;
         };
         menu.Items.Add(new ToolStripSeparator());
 
@@ -751,7 +791,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         menu.Items.Add(miExplorer);
         menu.Opening += (_, _) =>
         {
-            bool own = _s.Mode != WallpaperMode.Pinboard && !_s.UseWindowsWallpaper && !string.IsNullOrEmpty(_s.Source);
+            bool own = (_s.Mode is WallpaperMode.Classic or WallpaperMode.Single) &&!_s.UseWindowsWallpaper && !string.IsNullOrEmpty(_s.Source);
             miExplorer.Visible = own;
             miNext.Visible = own && PathCache.IsFolder(_s.Source!);
             miNext.Text = _s.Mode == WallpaperMode.Single ? "Nächste Datei" : "Nächstes Video";   // Ordner im Vollbild: auch Bilder
@@ -771,6 +811,26 @@ internal sealed class App : ApplicationContext, IProfileHost
         menu.Items.Add($"Über WALLPAPERmanager {AppVersion.Display} …", null, (_, _) => ShowAbout());
         menu.Items.Add("Beenden", null, (_, _) => ExitThread());
         return menu;
+    }
+
+    /// <summary>Szene im Vollbild zeigen.</summary>
+    private void SetScene(SceneKind kind)
+    {
+        _s.Scene = kind;
+        _s.Mode = WallpaperMode.Scene;
+        _s.UseWindowsWallpaper = false;
+        _s.Save();
+        RebuildWindows();
+        SyncActiveProfile();
+    }
+
+    /// <summary>Tageszeit der Szenen (auch einer Szene als Pinwand-Hintergrund) – ohne Neuaufbau.</summary>
+    private void SetSceneTime(SceneTime time)
+    {
+        _s.SceneTime = time;
+        _s.Save();
+        foreach (var w in _windows) w.ApplySettings(_s);
+        if (_s.Mode == WallpaperMode.Scene) SyncActiveProfile();
     }
 
     /// <summary>Notizen ein-/ausblenden (bleiben gespeichert).</summary>
@@ -812,6 +872,8 @@ internal sealed class App : ApplicationContext, IProfileHost
         _s.PauseOnBattery = n.PauseOnBattery;
         _s.SingleFit = n.SingleFit;
         _s.ImageSeconds = n.ImageSeconds;
+        _s.Scene = n.Scene;
+        _s.SceneTime = n.SceneTime;
         _s.Save();
         RebuildWindows();
         SyncActiveProfile();
@@ -968,6 +1030,11 @@ internal sealed class App : ApplicationContext, IProfileHost
             int n = _s.Pinboard.Items.Count;
             name = p != null && !string.IsNullOrWhiteSpace(p.Name) ? "Pinwand: " + p.Name.Trim()
                  : $"Pinwand ({n} Element{(n == 1 ? "" : "e")})";
+        }
+        else if (_s.Mode == WallpaperMode.Scene)
+        {
+            var p = _s.Profiles.FirstOrDefault(x => x.Id == _s.ActiveProfileId && x.Kind == ProfileKind.Scene);
+            name = p != null && !string.IsNullOrWhiteSpace(p.Name) ? "Szene: " + p.Name.Trim() : "Szene: " + Scenes.Name(_s.Scene);
         }
         else
         {

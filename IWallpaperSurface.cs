@@ -1,8 +1,9 @@
 namespace WALLPAPERmanager;
 
 /// <summary>Classic = Video/Ordner (mit Kacheln), Pinboard = Pinwand,
-/// Single = Bild oder Ordner (Videos und Bilder) im Vollbild über den Pinwand-Renderer.</summary>
-public enum WallpaperMode { Classic, Pinboard, Single }
+/// Single = Bild oder Ordner (Videos und Bilder) im Vollbild über den Pinwand-Renderer,
+/// Scene = live gerechnete Szene (ebenfalls über den Pinwand-Renderer).</summary>
+public enum WallpaperMode { Classic, Pinboard, Single, Scene }
 
 /// <summary>Was auf einem Monitor läuft: klassisch (1..n Kacheln) oder eine Pinwand.</summary>
 internal interface IWallpaperSurface : IDisposable

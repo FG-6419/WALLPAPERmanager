@@ -130,7 +130,7 @@ internal sealed class PinboardEditor : Form
         var bg = new ToolStripDropDownButton("")
         {
             Font = new Font(IconFont, 15f),
-            ToolTipText = "Hintergrund der Pinwand: Farbe oder Bild",
+            ToolTipText = "Hintergrund der Pinwand: Farbe, Bild oder bewegte Szene",
             AutoSize = false,
             Size = new Size(52, 40),
             ShowDropDownArrow = true,
@@ -138,6 +138,29 @@ internal sealed class PinboardEditor : Form
         bg.DropDownItems.Add(MenuItem("Hintergrundfarbe…", (_, _) => ChooseBackgroundColor()));
         bg.DropDownItems.Add(MenuItem("Hintergrundbild… (z. B. Kork oder Holz)", (_, _) => ChooseBackgroundImage()));
         bg.DropDownItems.Add(MenuItem("Kein Hintergrundbild", (_, _) => { _canvas.Board.BackgroundImage = null; _canvas.NotifyChanged(); }));
+        // Szene: live gerechnet, bewegt sich hinter den Rahmen
+        var sceneMenu = new ToolStripMenuItem("Szene als Hintergrund (bewegt)");
+        var sceneItems = new List<(ToolStripMenuItem, SceneKind)>();
+        foreach (var k in Scenes.All.Prepend(SceneKind.None))
+        {
+            var kind = k;
+            var mi = new ToolStripMenuItem(k == SceneKind.None ? "Keine Szene" : Scenes.Name(k), null, (_, _) =>
+            {
+                _canvas.Board.BackgroundScene = kind;
+                _canvas.NotifyChanged();
+            });
+            sceneMenu.DropDownItems.Add(mi);
+            sceneItems.Add((mi, k));
+            if (k == SceneKind.None) sceneMenu.DropDownItems.Add(new ToolStripSeparator());
+        }
+        sceneMenu.DropDownItems.Add(new ToolStripSeparator());
+        sceneMenu.DropDownItems.Add(new ToolStripMenuItem("Tageszeit: im Tray-Menü unter „Szenen“") { Enabled = false });
+        bg.DropDownItems.Add(new ToolStripSeparator());
+        bg.DropDownItems.Add(sceneMenu);
+        bg.DropDownOpening += (_, _) =>
+        {
+            foreach (var (mi, k) in sceneItems) mi.Checked = _canvas.Board.BackgroundScene == k;
+        };
         ts.Items.Add(bg);
         ts.Items.Add(new ToolStripSeparator());
         ts.Items.Add(Icon("", "Alles entfernen\nDie Dateien selbst bleiben unverändert", (_, _) => ClearAll()));
@@ -667,6 +690,7 @@ internal sealed class PinboardEditor : Form
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         _canvas.Board.BackgroundImage = dlg.FileName;
+        _canvas.Board.BackgroundScene = SceneKind.None;   // ein Bild wählen heißt: das Bild zeigen
         _canvas.NotifyChanged();
     }
 }

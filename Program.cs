@@ -5,6 +5,18 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // --render-scenes <Ordner>: alle Szenen zu allen Tageszeiten als PNG ablegen (zum Prüfen der Shader)
+        int ri = Array.FindIndex(args, a => a.Equals("--render-scenes", StringComparison.OrdinalIgnoreCase));
+        if (ri >= 0 && ri + 1 < args.Length)
+        {
+            Directory.CreateDirectory(args[ri + 1]);
+            foreach (var k in Scenes.All)
+                foreach (var t in Scenes.Times.Skip(1))
+                    using (var b = SceneRenderer.RenderPreview(k, t, new Size(960, 540), 40))
+                        b?.Save(Path.Combine(args[ri + 1], $"{k}_{t}.png"));
+            return;
+        }
+
         using var mutex = new Mutex(true, @"Local\WALLPAPERmanager_SingleInstance", out bool first);
         if (!first)
         {

@@ -2,6 +2,14 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.024 · 2026-12-13 17:45
+
+- Neu: **Szenen** – bewegte Hintergründe, die live auf der Grafikkarte gerechnet werden (keine Dateien, kein Download): „Polarlicht über dem See“, „Berge im Nebel“, „Meer“, „Wolkenhimmel“ und „Farbfluss“.
+- Tagesverlauf: Licht und Farben folgen dem Sonnenstand (grob für Mitteleuropa gerechnet, Sommer lang hell, Winter früh dunkel) – Morgenrot, heller Tag mit Sonne, Abendrot, Nacht mit Mond und funkelnden Sternen; das Polarlicht erscheint nur nachts. Alternativ fest Morgen, Tag, Abend oder Nacht.
+- Auswahl im Tray-Menü unter „Szenen“ (mit Tageszeit), in den Einstellungen (Allgemein → „Szene“, neue Seite „Szenen“) und in der Wallpaper-Sammlung als neue Art „Szene“ mit Vorschaubild.
+- Pinwand-Editor → Hintergrund → „Szene als Hintergrund (bewegt)“: Die Szene läuft hinter den Rahmen der Pinwand.
+- Sparsam: höchstens 30 Bilder/s in höchstens 1080 Zeilen; bei verdecktem Desktop, gesperrtem PC oder Pause steht die Szene still und kostet nichts.
+
 ## 1.0.023 · 2026-12-13 12:34
 
 - Tray-Menü, erste Zeile (und Tooltip des Tray-Symbols): Bei einer Pinwand steht dort jetzt deren Name aus der Wallpaper-Sammlung („Pinwand: Aletta“) bzw. „Pinwand (n Elemente)“ statt einer Datei daraus; beim Windows-Hintergrund „Windows-Hintergrund“.
