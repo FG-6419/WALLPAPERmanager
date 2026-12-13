@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.022 · 2026-12-13 12:14
+
+- Marker-Fenster: Der Positionspunkt auf der Leiste entfällt. Ein Klick auf die Leiste holt jetzt den näheren Griff (A oder B) an diese Stelle; man kann direkt weiterziehen. Mausrad und Pfeiltasten verschieben den zuletzt benutzten Griff. Statt der Position steht dort die Länge des Videos.
+
 ## 1.0.021 · 2026-12-13 12:08
 
 - Rahmen-Menü auf dem Desktop (Umschalt+Mittelklick): „Quelle ändern“ → „Video oder Bild wählen…“ bzw. „Ordner wählen…“ setzt einen anderen Inhalt in den Rahmen. Lage, Größe, Drehung, Rahmen und Befestigung bleiben; Marker und Wiedergabemodus des alten Inhalts werden zurückgesetzt. Die Änderung wird in der Pinwand und in der aktiven Konfiguration der Sammlung gespeichert.

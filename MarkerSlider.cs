@@ -3,29 +3,27 @@ using System.Drawing.Drawing2D;
 namespace WALLPAPERmanager;
 
 /// <summary>
-/// Zeitleiste eines Videos: Positionsregler (oben) und zwei ziehbare Griffe für Marker A und B (unten).
-/// Klick/Ziehen auf der Leiste setzt die Position, Ziehen an einem Griff verschiebt den Marker.
-/// Mausrad und Pfeiltasten verschieben das zuletzt benutzte Element fein (0,1 s, mit Umschalt 1 s).
+/// Zeitleiste eines Videos mit zwei ziehbaren Griffen für Marker A und B.
+/// Ziehen an einem Griff verschiebt den Marker; ein Klick irgendwo auf die Leiste holt den näheren Griff dorthin.
+/// Mausrad und Pfeiltasten verschieben den zuletzt benutzten Griff fein (0,1 s, mit Umschalt 1 s).
 /// </summary>
 internal sealed class MarkerTrack : Control
 {
     public double Duration { get; set; } = 1;
-    public double Position { get; set; }
     public double? A { get; set; }
     public double? B { get; set; }
     public bool LoopOn { get; set; }
 
-    /// <summary>Zuletzt gezogenes/benutztes Element: 'P' Position, 'A', 'B'.</summary>
-    public char Active { get; private set; } = 'P';
+    /// <summary>Zuletzt gezogener/benutzter Griff: 'A' oder 'B'.</summary>
+    public char Active { get; private set; } = 'A';
     private char _drag = '\0';
 
-    /// <summary>Wert geändert: 'P' Position, 'A'/'B' Marker. Läuft auch während des Ziehens.</summary>
+    /// <summary>Marker geändert ('A'/'B'). Läuft auch während des Ziehens.</summary>
     public event Action<char>? ValueChanged;
-    /// <summary>Ziehen begonnen ('A'/'B'/'P') bzw. beendet ('\0').</summary>
+    /// <summary>Ziehen begonnen ('A'/'B') bzw. beendet ('\0').</summary>
     public event Action<char>? DragChanged;
 
     private const int EdgePad = 16;
-    private static readonly Color Accent = Color.FromArgb(0, 120, 212);
     private static readonly Color MarkerColor = Color.FromArgb(232, 160, 0);
 
     public MarkerTrack()
@@ -33,7 +31,7 @@ internal sealed class MarkerTrack : Control
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint
                  | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         Height = 64;
-        Cursor = Cursors.Hand;
+        Cursor = Cursors.SizeWE;
         TabStop = true;
     }
 
@@ -77,40 +75,31 @@ internal sealed class MarkerTrack : Control
                 using (var pen = new Pen(Color.FromArgb(120, MarkerColor), 1) { DashStyle = DashStyle.Dot })
                     g.DrawRectangle(pen, x - 11, y + 20, 22, 16);
         }
-
-        // Positionsregler
-        float xp = X(Position);
-        using (var br = new SolidBrush(Color.White)) g.FillEllipse(br, xp - 8, y - 8, 16, 16);
-        using (var pen = new Pen(Accent, Active == 'P' ? 3 : 2)) g.DrawEllipse(pen, xp - 8, y - 8, 16, 16);
     }
 
-    private char HitTest(Point pt)
+    /// <summary>Näherer Griff zur Stelle x (bei gleichem Abstand der zuletzt benutzte).</summary>
+    private char Nearest(int x)
     {
-        // Griffe liegen unter der Leiste; der nähere gewinnt
-        if (pt.Y > TrackY + 4)
-        {
-            char best = '\0'; float bestD = 14;
-            foreach (var (w, v) in new[] { ('A', A), ('B', B) })
-                if (v is double t && Math.Abs(X(t) - pt.X) < bestD) { best = w; bestD = Math.Abs(X(t) - pt.X); }
-            if (best != '\0') return best;
-        }
-        return 'P';
+        double da = A is double a ? Math.Abs(X(a) - x) : double.MaxValue;
+        double db = B is double b ? Math.Abs(X(b) - x) : double.MaxValue;
+        return Math.Abs(da - db) < 0.5 ? Active : da < db ? 'A' : 'B';
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
         Focus();
         if (e.Button != MouseButtons.Left) return;
-        _drag = Active = HitTest(e.Location);
+        _drag = Active = Nearest(e.X);
         DragChanged?.Invoke(_drag);
-        if (_drag == 'P') Set('P', T(e.X));
+        // nicht genau auf dem Griff geklickt: Griff springt an die Klickstelle
+        double cur = (_drag == 'A' ? A : B) ?? 0;
+        if (Math.Abs(X(cur) - e.X) > 3) Set(_drag, T(e.X));
         Invalidate();
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         if (_drag != '\0') Set(_drag, T(e.X));
-        else Cursor = HitTest(e.Location) == 'P' ? Cursors.Hand : Cursors.SizeWE;
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
@@ -137,25 +126,20 @@ internal sealed class MarkerTrack : Control
         else if (e.KeyCode == Keys.Right) { Step(step); e.Handled = true; }
     }
 
-    /// <summary>Aktives Element fein verschieben.</summary>
+    /// <summary>Zuletzt benutzten Griff fein verschieben.</summary>
     public void Step(double seconds)
     {
-        double cur = Active switch { 'A' => A ?? Position, 'B' => B ?? Position, _ => Position };
+        double cur = (Active == 'A' ? A : B) ?? 0;
         Set(Active, cur + seconds);
     }
 
-    /// <summary>Aktives Element festlegen (z. B. nach "A hier setzen").</summary>
+    /// <summary>Griff festlegen, den Mausrad und Pfeiltasten bewegen.</summary>
     public void Activate(char w) { Active = w; Invalidate(); }
 
     private void Set(char w, double t)
     {
         t = Math.Round(Math.Clamp(t, 0, Math.Max(0, Duration - 0.1)), 2);
-        switch (w)
-        {
-            case 'A': A = t; break;
-            case 'B': B = t; break;
-            default: Position = t; break;
-        }
+        if (w == 'A') A = t; else B = t;
         Invalidate();
         ValueChanged?.Invoke(w);
     }
@@ -187,8 +171,8 @@ internal sealed class MarkerSliderForm : Form
     public bool LoopOn => _hasMarkers && _track.LoopOn;
 
     /// <param name="showAt">Bild an dieser Stelle im Rahmen zeigen (gedrosselt).</param>
-    /// <param name="changed">Marker geändert: A, B, Schleife an, gerade gezogener Griff ('A'/'B' oder 'S').</param>
-    public MarkerSliderForm(string title, double duration, double position, double? a, double? b, bool loopOn,
+    /// <param name="changed">Marker geändert: A, B, Schleife an, gerade benutzter Griff ('A'/'B').</param>
+    public MarkerSliderForm(string title, double duration, double? a, double? b, bool loopOn,
                             Action<double> showAt, Action<double?, double?, bool, char> changed)
     {
         _showAt = showAt;
@@ -205,7 +189,7 @@ internal sealed class MarkerSliderForm : Form
 
         _hasMarkers = a != null || b != null;
         double end = Math.Max(0, Math.Round(duration - 0.1, 2));
-        _track = new MarkerTrack { Left = 8, Top = 10, Width = 544, Duration = duration, Position = position,
+        _track = new MarkerTrack { Left = 8, Top = 10, Width = 544, Duration = duration,
                                    A = a ?? 0, B = b ?? end, LoopOn = loopOn };
         _track.ValueChanged += OnTrackChanged;
         _track.DragChanged += d => { _dragging = d; NotifyChanged(); };
@@ -227,7 +211,7 @@ internal sealed class MarkerSliderForm : Form
         var hint = new Label
         {
             Left = 16, Top = 146, Width = 300, Height = 30, ForeColor = SystemColors.GrayText,
-            Text = "Leiste: Position · Griffe A/B ziehen\nMausrad/Pfeiltasten: fein (Umschalt = 1 s)",
+            Text = "Griffe ziehen oder Leiste anklicken\nMausrad/Pfeiltasten: fein (Umschalt = 1 s)",
         };
         var btnClear = new Button { Text = "Löschen", Left = 318, Top = 144, Width = 70, Height = 28 };
         btnClear.Click += (_, _) =>
@@ -236,7 +220,7 @@ internal sealed class MarkerSliderForm : Form
             _chkLoop.Checked = false;
             _hasMarkers = false;
             _track.A = 0; _track.B = end;
-            _track.Activate('P');
+            _track.Activate('A');
             UpdateLabels();
             NotifyChanged();
         };
@@ -261,27 +245,23 @@ internal sealed class MarkerSliderForm : Form
 
     private void OnTrackChanged(char w)
     {
-        // Bild an der gezogenen Stelle zeigen: Position oder Marker
-        _pendingShow = w switch { 'A' => _track.A, 'B' => _track.B, _ => _track.Position };
-        if (w != 'P')
-        {
-            _track.Position = _pendingShow ?? _track.Position;
-            // erster Griff bewegt, ohne dass es Marker gab → jetzt gesetzt, Schleife an
-            if (!_hasMarkers) { _hasMarkers = true; _chkLoop.Checked = true; }
-        }
+        // Bild am bewegten Marker im Rahmen zeigen
+        _pendingShow = w == 'A' ? _track.A : _track.B;
+        // erster Griff bewegt, ohne dass es Marker gab → jetzt gesetzt, Schleife an
+        if (!_hasMarkers) { _hasMarkers = true; _chkLoop.Checked = true; }
         UpdateLabels();
-        if (w != 'P') NotifyChanged();
+        NotifyChanged();
     }
 
     private void NotifyChanged()
     {
-        char edit = _dragging is 'A' or 'B' ? _dragging : _track.Active is 'A' or 'B' ? _track.Active : 'S';
+        char edit = _dragging is 'A' or 'B' ? _dragging : _track.Active;
         _changed(A, B, LoopOn, edit);
     }
 
     private void UpdateLabels()
     {
-        _lblPos.Text = $"Position {PinItem.TimeLabel(_track.Position)} / {PinItem.TimeLabel(_track.Duration)}";
+        _lblPos.Text = $"Länge {PinItem.TimeLabel(_track.Duration)}";
         _lblA.Text = "A " + (_hasMarkers && _track.A is double a ? PinItem.TimeLabel(a) : "–");
         _lblB.Text = "B " + (_hasMarkers && _track.B is double b ? PinItem.TimeLabel(b) : "–");
         _chkLoop.Enabled = _track.A is double x && _track.B is double y && Math.Abs(y - x) >= 0.2;

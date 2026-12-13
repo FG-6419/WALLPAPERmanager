@@ -342,7 +342,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         SetControl(id, new FrameControl(FrameMode.Paused, 1));
 
         PinItem? Find() => _s.Pinboard.Items.FirstOrDefault(i => i.Id == id);
-        var f = new MarkerSliderForm(Path.GetFileName(item.Source), p.Dur, p.Pos, item.LoopA, item.LoopB, item.LoopOn,
+        var f = new MarkerSliderForm(Path.GetFileName(item.Source), p.Dur, item.LoopA, item.LoopB, item.LoopOn,
             t =>
             {
                 if (ControlOf(id).Mode != FrameMode.Paused) SetControl(id, new FrameControl(FrameMode.Paused, 1));
