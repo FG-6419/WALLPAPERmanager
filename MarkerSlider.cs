@@ -178,10 +178,13 @@ internal sealed class MarkerSliderForm : Form
     private readonly System.Windows.Forms.Timer _showTimer;
     private double? _pendingShow;
     private char _dragging = '\0';
+    // Gab es noch keine Marker, stehen die Griffe zunächst am Anfang und Ende. Erst wenn einer bewegt wird,
+    // gelten sie als gesetzt (und die Schleife geht an); unberührt bleibt das Video ohne Marker.
+    private bool _hasMarkers;
 
-    public double? A => _track.A;
-    public double? B => _track.B;
-    public bool LoopOn => _track.LoopOn;
+    public double? A => _hasMarkers ? _track.A : null;
+    public double? B => _hasMarkers ? _track.B : null;
+    public bool LoopOn => _hasMarkers && _track.LoopOn;
 
     /// <param name="showAt">Bild an dieser Stelle im Rahmen zeigen (gedrosselt).</param>
     /// <param name="changed">Marker geändert: A, B, Schleife an, gerade gezogener Griff ('A'/'B' oder 'S').</param>
@@ -200,7 +203,10 @@ internal sealed class MarkerSliderForm : Form
         ClientSize = new Size(560, 178);
         KeyPreview = true;
 
-        _track = new MarkerTrack { Left = 8, Top = 10, Width = 544, Duration = duration, Position = position, A = a, B = b, LoopOn = loopOn };
+        _hasMarkers = a != null || b != null;
+        double end = Math.Max(0, Math.Round(duration - 0.1, 2));
+        _track = new MarkerTrack { Left = 8, Top = 10, Width = 544, Duration = duration, Position = position,
+                                   A = a ?? 0, B = b ?? end, LoopOn = loopOn };
         _track.ValueChanged += OnTrackChanged;
         _track.DragChanged += d => { _dragging = d; NotifyChanged(); };
 
@@ -208,12 +214,15 @@ internal sealed class MarkerSliderForm : Form
         _lblA = new Label { Left = 196, Top = 78, Width = 110, Height = 20, ForeColor = Color.FromArgb(160, 100, 0) };
         _lblB = new Label { Left = 316, Top = 78, Width = 110, Height = 20, ForeColor = Color.FromArgb(160, 100, 0) };
 
-        var btnA = new Button { Text = "A hier setzen", Left = 14, Top = 104, Width = 110, Height = 28 };
-        var btnB = new Button { Text = "B hier setzen", Left = 130, Top = 104, Width = 110, Height = 28 };
-        btnA.Click += (_, _) => SetHere('A');
-        btnB.Click += (_, _) => SetHere('B');
-        _chkLoop = new CheckBox { Text = "Nur zwischen A und B abspielen", Left = 254, Top = 108, Width = 230, Checked = loopOn };
-        _chkLoop.CheckedChanged += (_, _) => { _track.LoopOn = _chkLoop.Checked; _track.Invalidate(); NotifyChanged(); };
+        _chkLoop = new CheckBox { Text = "Nur zwischen A und B abspielen", Left = 16, Top = 106, Width = 260, Checked = loopOn };
+        _chkLoop.CheckedChanged += (_, _) =>
+        {
+            if (_chkLoop.Checked) _hasMarkers = true;   // Schleife einschalten = Griffe gelten als gesetzt
+            _track.LoopOn = _chkLoop.Checked;
+            _track.Invalidate();
+            UpdateLabels();
+            NotifyChanged();
+        };
 
         var hint = new Label
         {
@@ -221,7 +230,16 @@ internal sealed class MarkerSliderForm : Form
             Text = "Leiste: Position · Griffe A/B ziehen\nMausrad/Pfeiltasten: fein (Umschalt = 1 s)",
         };
         var btnClear = new Button { Text = "Löschen", Left = 318, Top = 144, Width = 70, Height = 28 };
-        btnClear.Click += (_, _) => { _track.A = _track.B = null; _chkLoop.Checked = false; _track.Activate('P'); UpdateLabels(); NotifyChanged(); };
+        btnClear.Click += (_, _) =>
+        {
+            // Griffe zurück an Anfang/Ende, Video ohne Marker
+            _chkLoop.Checked = false;
+            _hasMarkers = false;
+            _track.A = 0; _track.B = end;
+            _track.Activate('P');
+            UpdateLabels();
+            NotifyChanged();
+        };
         var btnCancel = new Button { Text = "Abbrechen", Left = 394, Top = 144, Width = 76, Height = 28, DialogResult = DialogResult.Cancel };
         var btnOk = new Button { Text = "Fertig", Left = 476, Top = 144, Width = 76, Height = 28, DialogResult = DialogResult.OK };
         btnOk.Click += (_, _) => Close();
@@ -229,7 +247,7 @@ internal sealed class MarkerSliderForm : Form
         AcceptButton = btnOk;
         CancelButton = btnCancel;
 
-        Controls.AddRange(new Control[] { _track, _lblPos, _lblA, _lblB, btnA, btnB, _chkLoop, hint, btnClear, btnCancel, btnOk });
+        Controls.AddRange(new Control[] { _track, _lblPos, _lblA, _lblB, _chkLoop, hint, btnClear, btnCancel, btnOk });
 
         _showTimer = new System.Windows.Forms.Timer { Interval = 50 };
         _showTimer.Tick += (_, _) =>
@@ -245,34 +263,27 @@ internal sealed class MarkerSliderForm : Form
     {
         // Bild an der gezogenen Stelle zeigen: Position oder Marker
         _pendingShow = w switch { 'A' => _track.A, 'B' => _track.B, _ => _track.Position };
-        if (w != 'P') _track.Position = _pendingShow ?? _track.Position;
+        if (w != 'P')
+        {
+            _track.Position = _pendingShow ?? _track.Position;
+            // erster Griff bewegt, ohne dass es Marker gab → jetzt gesetzt, Schleife an
+            if (!_hasMarkers) { _hasMarkers = true; _chkLoop.Checked = true; }
+        }
         UpdateLabels();
         if (w != 'P') NotifyChanged();
-    }
-
-    private void SetHere(char w)
-    {
-        if (w == 'A') _track.A = _track.Position; else _track.B = _track.Position;
-        // beide gesetzt → Schleife an
-        if (_track.A is double a && _track.B is double b && Math.Abs(b - a) >= 0.2) _chkLoop.Checked = true;
-        _track.Activate(w);
-        _track.Invalidate();
-        UpdateLabels();
-        NotifyChanged();
-        _track.Focus();
     }
 
     private void NotifyChanged()
     {
         char edit = _dragging is 'A' or 'B' ? _dragging : _track.Active is 'A' or 'B' ? _track.Active : 'S';
-        _changed(_track.A, _track.B, _track.LoopOn, edit);
+        _changed(A, B, LoopOn, edit);
     }
 
     private void UpdateLabels()
     {
         _lblPos.Text = $"Position {PinItem.TimeLabel(_track.Position)} / {PinItem.TimeLabel(_track.Duration)}";
-        _lblA.Text = "A " + (_track.A is double a ? PinItem.TimeLabel(a) : "–");
-        _lblB.Text = "B " + (_track.B is double b ? PinItem.TimeLabel(b) : "–");
+        _lblA.Text = "A " + (_hasMarkers && _track.A is double a ? PinItem.TimeLabel(a) : "–");
+        _lblB.Text = "B " + (_hasMarkers && _track.B is double b ? PinItem.TimeLabel(b) : "–");
         _chkLoop.Enabled = _track.A is double x && _track.B is double y && Math.Abs(y - x) >= 0.2;
     }
 

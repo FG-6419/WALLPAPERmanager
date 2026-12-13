@@ -164,17 +164,11 @@ internal sealed class App : ApplicationContext, IProfileHost
             var pos = _windows.OfType<PinboardRenderer>().Select(r => r.VideoPosition(item.Id)).FirstOrDefault(p => p != null);
             m.Items.Add(new ToolStripMenuItem("Marker mit Schieberegler einstellen…", null, (_, _) => OpenMarkerSlider(item.Id, pt))
                 { Enabled = pos is { } pz && double.IsFinite(pz.Dur) && pz.Dur > 0.3, Font = new Font(m.Font, FontStyle.Bold) });
-            string now = pos is { } p0 ? " – jetzt " + PinItem.TimeLabel(p0.Pos) : "";
-            string Was(double? v) => v is double x ? $"  (bisher {PinItem.TimeLabel(x)})" : "";
-            m.Items.Add(new ToolStripMenuItem("Marker A hier setzen" + now + Was(item.LoopA), null,
-                (_, _) => SetLoopMarker(item.Id, 'A', pos?.Pos)) { Enabled = pos != null });
-            m.Items.Add(new ToolStripMenuItem("Marker B hier setzen" + now + Was(item.LoopB), null,
-                (_, _) => SetLoopMarker(item.Id, 'B', pos?.Pos)) { Enabled = pos != null });
             bool both = item.LoopA is double a && item.LoopB is double b && Math.Abs(b - a) >= 0.2;
             string range = both ? $"  ({PinItem.TimeLabel(Math.Min(item.LoopA!.Value, item.LoopB!.Value))} – {PinItem.TimeLabel(Math.Max(item.LoopA.Value, item.LoopB.Value))})" : "";
             m.Items.Add(new ToolStripMenuItem("Nur zwischen A und B abspielen" + range, null,
-                (_, _) => SetLoopMarker(item.Id, item.LoopOn ? 'O' : 'I', null)) { Enabled = both, Checked = item.LoopOn && both });
-            m.Items.Add(new ToolStripMenuItem("Marker löschen", null, (_, _) => SetLoopMarker(item.Id, 'X', null))
+                (_, _) => SetLoopMarker(item.Id, item.LoopOn ? 'O' : 'I')) { Enabled = both, Checked = item.LoopOn && both });
+            m.Items.Add(new ToolStripMenuItem("Marker löschen", null, (_, _) => SetLoopMarker(item.Id, 'X'))
                 { Enabled = item.LoopA != null || item.LoopB != null });
             _markerEdit.TryGetValue(item.Id, out var editing);
             foreach (var w in new[] { 'A', 'B' })
@@ -207,31 +201,20 @@ internal sealed class App : ApplicationContext, IProfileHost
     }
 
     /// <summary>
-    /// Marker eines Pinwand-Videos ändern: 'A'/'B' an <paramref name="pos"/> setzen, 'I'/'O' Schleife ein/aus,
-    /// 'X' löschen. Sind danach beide Marker gesetzt, läuft das Video nur noch dazwischen. Wird mit der Pinwand gespeichert.
+    /// Marker eines Pinwand-Videos aus dem Menü: 'I'/'O' Schleife ein/aus, 'X' Marker löschen.
+    /// Wird mit der Pinwand gespeichert. (Setzen geht über das Schieberegler-Fenster oder das Mausrad.)
     /// </summary>
-    private void SetLoopMarker(Guid id, char what, double? pos)
+    private void SetLoopMarker(Guid id, char what)
     {
         if (what == 'X') EndMarkerEdit(id);
         var it = _s.Pinboard.Items.FirstOrDefault(i => i.Id == id);
         if (it == null) return;
         switch (what)
         {
-            case 'A' when pos != null: it.LoopA = Math.Round(pos.Value, 2); break;
-            case 'B' when pos != null: it.LoopB = Math.Round(pos.Value, 2); break;
             case 'I': it.LoopOn = true; break;
             case 'O': it.LoopOn = false; break;
             case 'X': it.LoopA = it.LoopB = null; it.LoopOn = false; break;
             default: return;
-        }
-        if (what is 'A' or 'B')
-        {
-            // A soll vor B liegen; beide gesetzt → Schleife automatisch an
-            if (it.LoopA is double a && it.LoopB is double b)
-            {
-                if (a > b) (it.LoopA, it.LoopB) = (b, a);
-                it.LoopOn = Math.Abs(b - a) >= 0.2;
-            }
         }
         Log.Write($"Rahmen {id.ToString()[..8]}: Marker A={it.LoopA} B={it.LoopB} Schleife={it.LoopOn}");
         foreach (var r in _windows.OfType<PinboardRenderer>()) r.Update(_s.Pinboard);

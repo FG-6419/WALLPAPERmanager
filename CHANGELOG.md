@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.018 · 2026-12-13 10:12
+
+- Marker-Fenster: Die Knöpfe „A hier setzen“ und „B hier setzen“ entfallen. Die Griffe A und B sind immer da – ohne Marker stehen sie am Anfang und Ende des Videos. Sobald einer gezogen wird, gelten die Marker als gesetzt und die Schleife geht an. „Löschen“ stellt die Griffe wieder an Anfang und Ende.
+- Rahmen-Menü: „Marker A/B hier setzen“ entfällt; Marker setzt man über das Fenster „Marker mit Schieberegler einstellen…“ (oder per Mausrad).
+
 ## 1.0.017 · 2026-12-13 09:59
 
 - Autostart: Zeigt der Eintrag auf eine andere Exe (z. B. eine alte Version in einem früheren Build-Ordner), stellt die App ihn beim Start auf sich selbst um. Bisher wurde nur geprüft, ob es einen Eintrag gibt, sodass nach einem Neustart eine veraltete Version starten konnte. Test-Builds aus bin\ bzw. bin-test\ ändern den Eintrag nicht.
