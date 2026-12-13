@@ -8,7 +8,7 @@ namespace WALLPAPERmanager;
 /// Das Pinwand-Fenster liegt hinter den Desktop-Symbolen und bekommt selbst keine Klicks;
 /// deshalb werden Mittelklick und Mausrad hier abgefangen – aber nur, wenn der Zeiger
 /// wirklich auf dem Desktop steht (nicht über einem Programmfenster).
-/// Linksklick, Doppelklick und Rechtsklick werden nie angefasst.
+/// Linksklick, Doppelklick und Rechtsklick werden nie verschluckt (Doppelklicks nur beobachtet, für Notizen).
 ///
 /// Der Hook läuft in einem eigenen Thread mit eigener Nachrichtenschleife: Windows entfernt einen
 /// Low-Level-Hook stillschweigend, wenn er einmal zu langsam antwortet. Im Haupt-Thread hätte schon
@@ -17,12 +17,23 @@ namespace WALLPAPERmanager;
 /// </summary>
 internal sealed class DesktopMouseHook : IDisposable
 {
-    public enum Kind { MiddleDown, MiddleUp, Wheel }
+    public enum Kind { MiddleDown, MiddleUp, Wheel, LeftDouble }
+
+    /// <summary>
+    /// Doppelklicks auf dem Desktop melden (für Notizen). Nur beobachten: der Desktop bekommt den Klick
+    /// trotzdem; der Rückgabewert des Handlers wird dafür ignoriert.
+    /// </summary>
+    public volatile bool ObserveDoubleClick;
+    private uint _lastLeftTime;
+    private Point _lastLeftPt;
 
     /// <summary>Rückgabe true = Ereignis verschlucken (nicht an den Desktop weitergeben).</summary>
     public delegate bool Handler(Point screenPoint, Kind kind, int wheelDelta, bool shift, bool ctrl);
 
     private const int WH_MOUSE_LL = 14;
+    [DllImport("user32.dll")] private static extern uint GetDoubleClickTime();
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
+    private const int WM_LBUTTONDOWN = 0x0201;
     private const int WM_MBUTTONDOWN = 0x0207, WM_MBUTTONUP = 0x0208, WM_MOUSEWHEEL = 0x020A, WM_QUIT = 0x0012, WM_TIMER = 0x0113;
     [DllImport("user32.dll")] private static extern IntPtr SetTimer(IntPtr hwnd, IntPtr id, uint ms, IntPtr proc);
     [DllImport("user32.dll")] private static extern bool KillTimer(IntPtr hwnd, IntPtr id);
@@ -96,6 +107,25 @@ internal sealed class DesktopMouseHook : IDisposable
         if (code >= 0)
         {
             int msg = (int)wParam;
+            if (msg == WM_LBUTTONDOWN && ObserveDoubleClick)
+            {
+                try
+                {
+                    var data = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
+                    var pt = new Point(data.X, data.Y);
+                    bool dbl = data.Time - _lastLeftTime <= GetDoubleClickTime()
+                               && Math.Abs(pt.X - _lastLeftPt.X) <= GetSystemMetrics(36 /*SM_CXDOUBLECLK*/) / 2 + 1
+                               && Math.Abs(pt.Y - _lastLeftPt.Y) <= GetSystemMetrics(37 /*SM_CYDOUBLECLK*/) / 2 + 1;
+                    if (dbl)
+                    {
+                        _lastLeftTime = 0;   // ein dritter Klick ist kein neuer Doppelklick
+                        if (IsDesktopAt(pt)) _handler(pt, Kind.LeftDouble, 0, false, false);
+                    }
+                    else { _lastLeftTime = data.Time; _lastLeftPt = pt; }
+                }
+                catch (Exception ex) { Log.Write("Maus-Hook: " + ex.Message); }
+                return CallNextHookEx(_hook, code, wParam, lParam);   // Linksklicks nie verschlucken
+            }
             if (msg is WM_MBUTTONDOWN or WM_MBUTTONUP or WM_MOUSEWHEEL)
             {
                 try

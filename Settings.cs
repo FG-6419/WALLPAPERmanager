@@ -29,6 +29,8 @@ public sealed class Settings
     public int PinboardFps { get; set; } = 30;
     /// <summary>Rahmen auf dem Desktop per Mittelklick anhalten und per Mausrad spulen.</summary>
     public bool PinboardMouseControl { get; set; } = true;
+    /// <summary>Notizen auf dem Desktop anzeigen (Doppelklick auf freie Fläche legt eine an).</summary>
+    public bool NotesEnabled { get; set; } = true;
 
     // ---- Bild oder Ordner im Vollbild ----
     public PinFit SingleFit { get; set; } = PinFit.Fill;

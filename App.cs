@@ -18,6 +18,7 @@ internal sealed class App : ApplicationContext, IProfileHost
     private readonly ShellWatcher _shellWatcher;
     private readonly uint _ownPid = (uint)Environment.ProcessId;
     private bool _locked;
+    private readonly NotesManager _notes;   // Notizen auf dem Desktop (eigene Datei, unabhängig vom Hintergrund)
 
     // ------------------------------------------------------------ Pinwand per Maus auf dem Desktop steuern
     // Mittelklick: normal ↔ angehalten (aus jedem Sondermodus zurück auf normal).
@@ -57,9 +58,11 @@ internal sealed class App : ApplicationContext, IProfileHost
 
     private void UpdateMouseHook()
     {
-        bool want = _s.Mode != WallpaperMode.Classic && _s.PinboardMouseControl && _windows.Any(w => w is PinboardRenderer);
+        bool want = (_s.Mode != WallpaperMode.Classic && _s.PinboardMouseControl && _windows.Any(w => w is PinboardRenderer))
+                    || _s.NotesEnabled;   // Notizen: Doppelklick auf freie Desktopfläche
         if (want && _mouseHook == null) _mouseHook = new DesktopMouseHook(OnDesktopMouse);
         else if (!want && _mouseHook != null) { _mouseHook.Dispose(); _mouseHook = null; }
+        if (_mouseHook != null) _mouseHook.ObserveDoubleClick = _s.NotesEnabled;
 
         // Rahmen-Modi nach einem Neuaufbau wieder setzen; entfernte Rahmen vergessen
         var ids = ActiveLayout.Items.Select(i => i.Id).ToHashSet();
@@ -77,7 +80,15 @@ internal sealed class App : ApplicationContext, IProfileHost
     /// <summary>Läuft im Hook-Thread: nur entscheiden (verschlucken ja/nein), Aktion an den UI-Thread geben.</summary>
     private bool OnDesktopMouse(Point pt, DesktopMouseHook.Kind kind, int delta, bool shift, bool ctrl)
     {
+        if (kind == DesktopMouseHook.Kind.LeftDouble)
+        {
+            // Doppelklick auf freie Desktopfläche → neue Notiz (Prüfung auf Symbol im UI-Thread, nicht im Hook)
+            _ui.Post(_ => { if (_s.NotesEnabled && NotesManager.IsFreeDesktopSpot(pt)) _notes.AddAt(pt); }, null);
+            return false;
+        }
         if (kind == DesktopMouseHook.Kind.MiddleUp) return true;
+        // Mittelklick/Mausrad nur für die Pinwand-Steuerung
+        if (!(_s.Mode != WallpaperMode.Classic && _s.PinboardMouseControl)) return false;
         var item = HitPinItem(pt);
         if (item == null) return false;   // kein Rahmen getroffen: Desktop bekommt das Ereignis normal
         var id = item.Id;
@@ -389,11 +400,12 @@ internal sealed class App : ApplicationContext, IProfileHost
         if (openEditor) Application.Idle += OpenEditorOnce;
         if (openSettings) Application.Idle += OpenSettingsOnce;
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
-        _tray = new NotifyIcon { Icon = CreateIcon(), Visible = true, Text = "WALLPAPERmanager" };
+        _notes = new NotesManager(() => SetNotesEnabled(false));
+        _tray =new NotifyIcon { Icon = CreateIcon(), Visible = true, Text = "WALLPAPERmanager" };
         _tray.ContextMenuStrip = BuildMenu();
         _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) TogglePause(); };
 
-        _watchTimer.Tick += (_, _) => CheckVisibility();
+        _watchTimer.Tick += (_, _) => { CheckVisibility(); _notes.KeepAbove(); };
         _rebuildTimer.Tick += (_, _) => { _rebuildTimer.Stop(); RebuildWindows(); };
 
         _shellWatcher = new ShellWatcher(() => ScheduleRebuild());   // Explorer neu gestartet
@@ -552,6 +564,7 @@ internal sealed class App : ApplicationContext, IProfileHost
             }
         }
         if (_windows.Count == 0) RefreshWallpaper();
+        _notes.SetEnabled(_s.NotesEnabled);   // nach Explorer-Neustart/Bildschirmwechsel neu einbetten
         UpdateMouseHook();
         CheckVisibility();
         UpdateCurrentInfo();
@@ -684,6 +697,26 @@ internal sealed class App : ApplicationContext, IProfileHost
         };
         menu.Items.Add(new ToolStripSeparator());
 
+        // Notizen: unabhängig vom Hintergrund, eigene Datei
+        var notes = new ToolStripMenuItem("Notizen");
+        var miNew = new ToolStripMenuItem("Neue Notiz", null, (_, _) => { if (!_s.NotesEnabled) SetNotesEnabled(true); _notes.AddDefault(); });
+        var miShow = new ToolStripMenuItem("Notizen auf dem Desktop anzeigen", null, (_, _) => SetNotesEnabled(!_s.NotesEnabled));
+        var miDelAll = new ToolStripMenuItem("Alle Notizen löschen…", null, (_, _) => _notes.DeleteAll());
+        notes.DropDownItems.Add(miNew);
+        notes.DropDownItems.Add(miShow);
+        notes.DropDownItems.Add(new ToolStripSeparator());
+        notes.DropDownItems.Add(miDelAll);
+        notes.DropDownItems.Add(new ToolStripSeparator());
+        notes.DropDownItems.Add(new ToolStripMenuItem("Doppelklick auf freie Desktopfläche = neue Notiz") { Enabled = false });
+        menu.Items.Add(notes);
+        menu.Opening += (_, _) =>
+        {
+            miShow.Checked = _s.NotesEnabled;
+            miDelAll.Enabled = _notes.Count > 0;
+            notes.Text = _notes.Count > 0 ? $"Notizen ({_notes.Count})" : "Notizen";
+        };
+        menu.Items.Add(new ToolStripSeparator());
+
         _miPause = new ToolStripMenuItem("Pause", null, (_, _) => TogglePause()) { Checked = _s.Paused };
         menu.Items.Add(_miPause);
         menu.Items.Add("Nächstes Video", null, (_, _) => { foreach (var w in _windows) w.Next(); });
@@ -697,6 +730,15 @@ internal sealed class App : ApplicationContext, IProfileHost
         menu.Items.Add($"Über WALLPAPERmanager {AppVersion.Display} …", null, (_, _) => ShowAbout());
         menu.Items.Add("Beenden", null, (_, _) => ExitThread());
         return menu;
+    }
+
+    /// <summary>Notizen ein-/ausblenden (bleiben gespeichert).</summary>
+    private void SetNotesEnabled(bool on)
+    {
+        _s.NotesEnabled = on;
+        _s.Save();
+        _notes.SetEnabled(on);
+        UpdateMouseHook();
     }
 
     // ------------------------------------------------------------ Einstellungen
@@ -913,6 +955,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         foreach (var w in _windows) w.Dispose();
         _windows.Clear();
         _shellWatcher.DestroyHandle();
+        _notes.Dispose();
         _mouseHook?.Dispose();
         _mouseHook = null;
         _tray.Visible = false;

@@ -2,6 +2,14 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.019 · 2026-12-13 11:17
+
+- Notizen auf dem Desktop – Ersatz für Klebezettel am Bildschirmrand. Doppelklick auf eine freie Stelle des Desktops (nicht auf ein Symbol) legt eine Notiz an; außerdem Tray → „Notizen“ → „Neue Notiz“.
+- Die Notizen liegen über den Desktop-Symbolen und gelten unabhängig vom gewählten Hintergrund, auch beim Windows-Hintergrund. Gespeichert werden sie in einer eigenen Datei: %APPDATA%\WALLPAPERmanager\notes.json.
+- Klick auf eine Notiz: bearbeiten (Text, sechs Farben, Dateien oder Ordner verknüpfen – über die Büroklammer oder durch Hineinziehen). Schließt beim Klick daneben oder mit Esc und speichert. Eine leer gelassene Notiz verschwindet wieder.
+- Kopfleiste ziehen = verschieben, Ecke unten rechts = Größe ändern, „+“ = neue Notiz daneben, „×“ = löschen (mit Rückfrage). Klick auf einen Link öffnet Datei oder Ordner; fehlende Dateien sind grau. Rechtsklick: Menü mit Farbe, Löschen, Ausblenden.
+- Tray → „Notizen“: anzeigen ein/aus (die Notizen bleiben gespeichert), alle löschen.
+
 ## 1.0.018 · 2026-12-13 10:12
 
 - Marker-Fenster: Die Knöpfe „A hier setzen“ und „B hier setzen“ entfallen. Die Griffe A und B sind immer da – ohne Marker stehen sie am Anfang und Ende des Videos. Sobald einer gezogen wird, gelten die Marker als gesetzt und die Schleife geht an. „Löschen“ stellt die Griffe wieder an Anfang und Ende.
