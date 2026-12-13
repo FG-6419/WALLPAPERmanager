@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.017 · 2026-12-13 09:59
+
+- Autostart: Zeigt der Eintrag auf eine andere Exe (z. B. eine alte Version in einem früheren Build-Ordner), stellt die App ihn beim Start auf sich selbst um. Bisher wurde nur geprüft, ob es einen Eintrag gibt, sodass nach einem Neustart eine veraltete Version starten konnte. Test-Builds aus bin\ bzw. bin-test\ ändern den Eintrag nicht.
+
 ## 1.0.016 · 2026-12-12 20:21
 
 - Rahmen-Menü: „Marker mit Schieberegler einstellen…“ öffnet ein kleines Fenster mit einer Zeitleiste des Videos. Klicken oder Ziehen auf der Leiste springt an die Stelle, die Griffe A und B unter der Leiste lassen sich direkt ziehen; der Rahmen auf dem Desktop zeigt dabei live das Bild an der gezogenen Stelle. Mausrad und Pfeiltasten verschieben fein (0,1 s, mit Umschalt 1 s).

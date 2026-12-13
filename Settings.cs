@@ -75,18 +75,38 @@ public sealed class Settings
     private const string RunName = "WALLPAPERmanager";
     private const string OldRunName = "VideoWallpaper";
 
-    /// <summary>Übernimmt einen Autostart-Eintrag unter dem alten Namen auf die aktuelle Exe.</summary>
+    /// <summary>
+    /// Übernimmt einen Autostart-Eintrag unter dem alten Namen und zieht einen vorhandenen Eintrag auf die
+    /// aktuelle Exe nach, falls er auf eine andere zeigt (z. B. einen alten Build-Ordner). Läuft die App selbst
+    /// aus einem Build-Ordner (bin\, bin-test\), bleibt der Eintrag unverändert, damit Test-Builds ihn nicht verbiegen.
+    /// </summary>
     public static void MigrateAutostart()
     {
         try
         {
             using var k = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
-            if (k?.GetValue(OldRunName) is not string) return;
-            k.DeleteValue(OldRunName, false);
-            k.SetValue(RunName, $"\"{Environment.ProcessPath}\"");
+            if (k == null) return;
+            string self = $"\"{Environment.ProcessPath}\"";
+            if (k.GetValue(OldRunName) is string)
+            {
+                k.DeleteValue(OldRunName, false);
+                k.SetValue(RunName, self);
+                return;
+            }
+            if (k.GetValue(RunName) is not string current || IsBuildFolder(Environment.ProcessPath)) return;
+            if (!string.Equals(current.Trim().Trim('"'), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
+            {
+                k.SetValue(RunName, self);
+                Log.Write($"Autostart zeigte auf {current}, jetzt {self}");
+            }
         }
         catch { }
     }
+
+    private static bool IsBuildFolder(string? exe) =>
+        exe != null && (exe.Contains(@"\bin\", StringComparison.OrdinalIgnoreCase)
+                        || exe.Contains(@"\bin-test\", StringComparison.OrdinalIgnoreCase)
+                        || exe.Contains(@"\obj\", StringComparison.OrdinalIgnoreCase));
 
     public static bool Autostart
     {
