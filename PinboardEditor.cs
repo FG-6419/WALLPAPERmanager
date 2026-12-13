@@ -527,6 +527,20 @@ internal sealed class PinboardEditor : Form
     {
         var i = _canvas.Selected;
         if (i == null) return;
+        string? path = PickSource(this, i, folder);
+        if (path == null) return;
+        i.Source = path;
+        i.LoopA = i.LoopB = null; i.LoopOn = false;   // Marker gehörten zum alten Video
+        _canvas.NotifyChanged();
+        UpdateProps();
+    }
+
+    /// <summary>
+    /// Dialog für eine neue Quelle eines Rahmens (Datei: Video/Bild, oder Ordner), beginnend beim bisherigen Ort.
+    /// null = abgebrochen oder unverändert. Auch vom Rahmen-Menü auf dem Desktop benutzt.
+    /// </summary>
+    internal static string? PickSource(IWin32Window? owner, PinItem i, bool folder)
+    {
         string? path = null;
         if (folder)
         {
@@ -536,7 +550,7 @@ internal sealed class PinboardEditor : Form
                 UseDescriptionForTitle = true,
             };
             if (i.IsFolder) dlg.SelectedPath = i.Source;
-            if (dlg.ShowDialog(this) == DialogResult.OK) path = dlg.SelectedPath;
+            if (dlg.ShowDialog(owner) == DialogResult.OK) path = dlg.SelectedPath;
         }
         else
         {
@@ -553,13 +567,9 @@ internal sealed class PinboardEditor : Form
                 if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) dlg.InitialDirectory = dir;
             }
             catch { }
-            if (dlg.ShowDialog(this) == DialogResult.OK) path = dlg.FileName;
+            if (dlg.ShowDialog(owner) == DialogResult.OK) path = dlg.FileName;
         }
-        if (path == null || string.Equals(path, i.Source, StringComparison.OrdinalIgnoreCase)) return;
-        i.Source = path;
-        i.LoopA = i.LoopB = null; i.LoopOn = false;   // Marker gehörten zum alten Video
-        _canvas.NotifyChanged();
-        UpdateProps();
+        return path == null || string.Equals(path, i.Source, StringComparison.OrdinalIgnoreCase) ? null : path;
     }
 
     /// <summary>Seitenverhältnis (Breite/Höhe) des Inhalts aus der Explorer-Vorschau.</summary>

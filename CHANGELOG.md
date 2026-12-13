@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.021 · 2026-12-13 12:08
+
+- Rahmen-Menü auf dem Desktop (Umschalt+Mittelklick): „Quelle ändern“ → „Video oder Bild wählen…“ bzw. „Ordner wählen…“ setzt einen anderen Inhalt in den Rahmen. Lage, Größe, Drehung, Rahmen und Befestigung bleiben; Marker und Wiedergabemodus des alten Inhalts werden zurückgesetzt. Die Änderung wird in der Pinwand und in der aktiven Konfiguration der Sammlung gespeichert.
+
 ## 1.0.020 · 2026-12-13 11:38
 
 - Tray-Menü: „Nächstes Video“ erscheint nur noch, wenn direkt aus einem Ordner abgespielt wird (keine Pinwand, nicht der Windows-Hintergrund); bei einem Ordner im Vollbild heißt er „Nächste Datei“, weil dort auch Bilder kommen. „Aktuelle Datei im Explorer zeigen“ erscheint nur, wenn keine Pinwand und nicht der Windows-Hintergrund aktiv ist.

@@ -147,6 +147,14 @@ internal sealed class App : ApplicationContext, IProfileHost
         var m = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = true };
         string name = Path.GetFileName(item.Source.TrimEnd('\\'));
         m.Items.Add(new ToolStripMenuItem((item.IsFolder ? "Ordner: " : "") + name) { Enabled = false, Font = new Font(m.Font, FontStyle.Bold) });
+        if (_s.Mode == WallpaperMode.Pinboard)
+        {
+            // andere Datei/anderen Ordner in diesen Rahmen – wird in der Pinwand gespeichert
+            var src = new ToolStripMenuItem("Quelle ändern");
+            src.DropDownItems.Add("Video oder Bild wählen…", null, (_, _) => ChangeFrameSource(item.Id, folder: false));
+            src.DropDownItems.Add("Ordner wählen…", null, (_, _) => ChangeFrameSource(item.Id, folder: true));
+            m.Items.Add(src);
+        }
         m.Items.Add(new ToolStripSeparator());
 
         m.Items.Add(new ToolStripMenuItem("Normal abspielen", null, (_, _) => SetControl(item.Id, FrameControl.Normal))
@@ -292,6 +300,28 @@ internal sealed class App : ApplicationContext, IProfileHost
         Log.Write($"Rahmen {id.ToString()[..8]}: Marker A={it?.LoopA} B={it?.LoopB} Schleife={it?.LoopOn}");
         _markerSaveTimer?.Stop();
         SaveMarkers();
+    }
+
+    /// <summary>
+    /// Quelle eines Pinwand-Rahmens direkt vom Desktop aus ändern. Lage, Größe, Rahmen bleiben; Marker und
+    /// Wiedergabemodus gehörten zum alten Inhalt und werden zurückgesetzt. Gespeichert in Pinwand und aktiver Konfiguration.
+    /// </summary>
+    private void ChangeFrameSource(Guid id, bool folder)
+    {
+        var it = _s.Pinboard.Items.FirstOrDefault(i => i.Id == id);
+        if (it == null) return;
+        string? path = PinboardEditor.PickSource(null, it, folder);
+        if (path == null || _s.Pinboard.Items.All(i => i.Id != id)) return;
+        if (_markerSlider != null) _markerSlider.Close();
+        SetControl(id, FrameControl.Normal);
+        Log.Write($"Rahmen {id.ToString()[..8]}: Quelle {it.Source} → {path}");
+        it.Source = path;
+        it.LoopA = it.LoopB = null;
+        it.LoopOn = false;
+        foreach (var r in _windows.OfType<PinboardRenderer>()) r.Update(_s.Pinboard);
+        UpdateHitSnapshot();
+        _s.Save();
+        SyncActiveProfile();
     }
 
     private MarkerSliderForm? _markerSlider;
