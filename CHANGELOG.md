@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.023 · 2026-12-13 12:34
+
+- Tray-Menü, erste Zeile (und Tooltip des Tray-Symbols): Bei einer Pinwand steht dort jetzt deren Name aus der Wallpaper-Sammlung („Pinwand: Aletta“) bzw. „Pinwand (n Elemente)“ statt einer Datei daraus; beim Windows-Hintergrund „Windows-Hintergrund“.
+- „Windows-Hintergrund anzeigen“ steht jetzt unten im Tray-Menü, zwischen „Einstellungen…“ und „Über“.
+
 ## 1.0.022 · 2026-12-13 12:14
 
 - Marker-Fenster: Der Positionspunkt auf der Leiste entfällt. Ein Klick auf die Leiste holt jetzt den näheren Griff (A oder B) an diese Stelle; man kann direkt weiterziehen. Mausrad und Pfeiltasten verschieben den zuletzt benutzten Griff. Statt der Position steht dort die Länge des Videos.

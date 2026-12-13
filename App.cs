@@ -696,6 +696,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         menu.Items.Add(quick);
         menu.Opening += (_, _) =>
         {
+            UpdateCurrentInfo();   // z. B. nach Umbenennen der aktiven Konfiguration
             quick.DropDownItems.Clear();
             foreach (var p in _s.Profiles)
             {
@@ -711,12 +712,6 @@ internal sealed class App : ApplicationContext, IProfileHost
         menu.Items.Add(new ToolStripSeparator());
 
         // Pinwand
-        // Windows-Hintergrund: eigene Anzeige aus- und wieder einschalten, ohne die App zu beenden
-        var miWindows = new ToolStripMenuItem("Windows-Hintergrund anzeigen", null, (_, _) => ToggleWindowsWallpaper());
-        menu.Items.Add(miWindows);
-        menu.Opening += (_, _) => miWindows.Checked = _s.UseWindowsWallpaper;
-        menu.Items.Add(new ToolStripSeparator());
-
         var miPinboard = new ToolStripMenuItem("Pinwand anzeigen", null, (_, _) => TogglePinboard());
         menu.Items.Add(miPinboard);
         menu.Items.Add("Pinwand bearbeiten…", null, (_, _) => OpenEditor());
@@ -765,6 +760,12 @@ internal sealed class App : ApplicationContext, IProfileHost
 
         var settings = new ToolStripMenuItem("Einstellungen…", null, (_, _) => OpenSettings());
         menu.Items.Add(settings);
+        menu.Items.Add(new ToolStripSeparator());
+
+        // Windows-Hintergrund: eigene Anzeige aus- und wieder einschalten, ohne die App zu beenden
+        var miWindows = new ToolStripMenuItem("Windows-Hintergrund anzeigen", null, (_, _) => ToggleWindowsWallpaper());
+        menu.Items.Add(miWindows);
+        menu.Opening += (_, _) => miWindows.Checked = _s.UseWindowsWallpaper;
 
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add($"Über WALLPAPERmanager {AppVersion.Display} …", null, (_, _) => ShowAbout());
@@ -958,9 +959,22 @@ internal sealed class App : ApplicationContext, IProfileHost
 
     private void UpdateCurrentInfo()
     {
-        var file = _windows.FirstOrDefault()?.CurrentFile;
-        string name = file != null ? Path.GetFileName(file) : "(kein Video)";
-        _miCurrent.Text = name;
+        string name;
+        if (_s.UseWindowsWallpaper) name = "Windows-Hintergrund";
+        else if (_s.Mode == WallpaperMode.Pinboard)
+        {
+            // Pinwand: Name der aktiven Konfiguration statt einer Datei daraus
+            var p = _s.Profiles.FirstOrDefault(x => x.Id == _s.ActiveProfileId && x.Kind == ProfileKind.Pinboard);
+            int n = _s.Pinboard.Items.Count;
+            name = p != null && !string.IsNullOrWhiteSpace(p.Name) ? "Pinwand: " + p.Name.Trim()
+                 : $"Pinwand ({n} Element{(n == 1 ? "" : "e")})";
+        }
+        else
+        {
+            var file = _windows.FirstOrDefault()?.CurrentFile;
+            name = file != null ? Path.GetFileName(file) : "(kein Video)";
+        }
+        _miCurrent.Text = name.Replace("&", "&&");
         string text = $"WALLPAPERmanager {AppVersion.Display}" + (_s.UseWindowsWallpaper ? " (Windows-Hintergrund)" : _s.Paused ? " (pausiert)" : "") + "\n" + name;
         _tray.Text = text.Length > 120 ? text[..120] : text;
     }
