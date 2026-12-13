@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.020 · 2026-12-13 11:38
+
+- Tray-Menü: „Nächstes Video“ erscheint nur noch, wenn direkt aus einem Ordner abgespielt wird (keine Pinwand, nicht der Windows-Hintergrund); bei einem Ordner im Vollbild heißt er „Nächste Datei“, weil dort auch Bilder kommen. „Aktuelle Datei im Explorer zeigen“ erscheint nur, wenn keine Pinwand und nicht der Windows-Hintergrund aktiv ist.
+
 ## 1.0.019 · 2026-12-13 11:17
 
 - Notizen auf dem Desktop – Ersatz für Klebezettel am Bildschirmrand. Doppelklick auf eine freie Stelle des Desktops (nicht auf ein Symbol) legt eine Notiz an; außerdem Tray → „Notizen“ → „Neue Notiz“.

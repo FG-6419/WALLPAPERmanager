@@ -719,8 +719,18 @@ internal sealed class App : ApplicationContext, IProfileHost
 
         _miPause = new ToolStripMenuItem("Pause", null, (_, _) => TogglePause()) { Checked = _s.Paused };
         menu.Items.Add(_miPause);
-        menu.Items.Add("Nächstes Video", null, (_, _) => { foreach (var w in _windows) w.Next(); });
-        menu.Items.Add("Aktuelle Datei im Explorer zeigen", null, (_, _) => ShowCurrentInExplorer());
+        // Nur sinnvoll, wenn keine Pinwand läuft: "Nächstes" bei einem Ordner, "Explorer" bei Datei oder Ordner
+        var miNext = new ToolStripMenuItem("Nächstes Video", null, (_, _) => { foreach (var w in _windows) w.Next(); });
+        var miExplorer = new ToolStripMenuItem("Aktuelle Datei im Explorer zeigen", null, (_, _) => ShowCurrentInExplorer());
+        menu.Items.Add(miNext);
+        menu.Items.Add(miExplorer);
+        menu.Opening += (_, _) =>
+        {
+            bool own = _s.Mode != WallpaperMode.Pinboard && !_s.UseWindowsWallpaper && !string.IsNullOrEmpty(_s.Source);
+            miExplorer.Visible = own;
+            miNext.Visible = own && PathCache.IsFolder(_s.Source!);
+            miNext.Text = _s.Mode == WallpaperMode.Single ? "Nächste Datei" : "Nächstes Video";   // Ordner im Vollbild: auch Bilder
+        };
         menu.Items.Add(new ToolStripSeparator());
 
         var settings = new ToolStripMenuItem("Einstellungen…", null, (_, _) => OpenSettings());
