@@ -7,7 +7,7 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
 ## Features
 
 - **Original files:** Videos are read straight from the chosen path. Nothing is copied or cached.
-  The only file written is `%APPDATA%\WALLPAPERmanager\settings.json` (path and options).
+  The only files written are in `%APPDATA%\WALLPAPERmanager\`: `settings.json` (paths and options), `notes.json` (desktop notes) and `previews\` (preview pictures of the wallpaper collection).
 - **Lightweight:** Media Foundation (MFPlay/EVR) with hardware video decoding on the graphics card.
   Playback pauses automatically while the desktop is covered (maximized or full-screen window), while the PC is locked and, optionally, on battery. Paused means no decoding and 0 % CPU.
 - **Folders:** All videos in a folder play one after another (by name or shuffled). New files are picked up on the next pass.
@@ -21,18 +21,26 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
   - Frame styles: thin, classic, wide, Polaroid, rounded, passe-partout, film strip, outline – in any color; plus a separate fastening (pushpins, tape in several variants, paper clip).
   - Editor with a live preview on the desktop: move, resize, rotate, layers, undo/redo, drag & drop from Explorer.
   - A folder item shows its videos and pictures one after another, by name or shuffled. Several items with the same folder show different files.
+  - The source of a frame (video, picture or folder) can be swapped without creating a new frame – in the editor and directly in the frame menu on the desktop.
+  - **A/B markers** for individually chosen videos: the video then loops between the two markers only. Set them in a slider window (drag the handles or click the bar, mouse wheel/arrow keys for fine steps) or right on the desktop with the mouse wheel. The marker times are shown in the top-left corner of the frame.
   - Everything is drawn with Direct3D/Direct2D into a single window; videos are decoded in hardware (Media Engine). At most 30 frames per second, and nothing is redrawn while nothing moves.
 
 - **Wallpaper collection:** save configurations (pinboard, picture, video, folder) with a name and a preview picture. Left-click activates one, right-click opens its settings.
 - **Picture or folder full screen:** a single picture, or the videos and pictures of a folder one after another, across the whole screen.
+- **Desktop notes:** double-click a free spot on the desktop to create a note – a replacement for sticky notes on the edge of the monitor. Notes sit above the desktop icons, apply whatever background is chosen and can be turned off in the tray menu.
+  - Text plus attached files or folders (paper clip button or drag & drop) that open with a click; missing files are shown in grey.
+  - Six colors, move by the header, resize with the bottom-right corner, + adds a new note next to it, × deletes.
+  - Stored in a separate file, `notes.json`.
+- **Autostart:** the autostart entry always points to the program version started last.
 
 ## Usage
 
 - Left-click the tray icon: pause / resume
-- Right-click: wallpaper collection, configuration, choose video, choose folder, show Windows wallpaper, show pinboard, edit pinboard, next video, settings, about, exit
+- Right-click: menu with what is showing (pinboard name or file) in the first line, wallpaper collection, configuration, choose video, choose folder, show/edit pinboard, notes, settings, show Windows wallpaper, about, exit. "Next video" appears only for a folder without a pinboard, "show current file in Explorer" only without a pinboard.
 - Settings: general, display (scaling, tiles), pinboard (frame rate), sound (volume), energy saving, info
 - Pinboard on the desktop: middle-click a frame to pause it (it then loads nothing new), use the mouse wheel to step the paused frame forward/back (Shift = bigger steps).
-- Shift + middle-click: frame menu – loop forward/backward at 0.25× to 4×; the mouse wheel then changes the speed and flips the direction below 0.25×.
+- Shift + middle-click: frame menu – change source, loop forward/backward at 0.25× to 4× (the mouse wheel then changes the speed and flips the direction below 0.25×), set A/B markers with the slider or the mouse wheel, play only between A and B, clear markers.
+- Double-click a free spot on the desktop: new note. Click a note to edit it, right-click for its menu (color, new note, delete, hide all).
 - `WALLPAPERmanager.exe --editor` opens the pinboard editor directly, `--settings` the settings window, `--gallery` the wallpaper collection.
 
 The user interface is in German.

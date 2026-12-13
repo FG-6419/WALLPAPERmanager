@@ -7,7 +7,7 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
 ## Was es kann
 
 - **Originaldateien:** Die Videos werden direkt vom gewählten Pfad gelesen. Es wird nichts kopiert und nichts zwischengespeichert.
-  Gespeichert wird nur `%APPDATA%\WALLPAPERmanager\settings.json` (Pfad und Optionen).
+  Gespeichert wird nur in `%APPDATA%\WALLPAPERmanager\`: `settings.json` (Pfade und Optionen), `notes.json` (Desktop-Notizen) und `previews\` (Vorschaubilder der Wallpaper-Sammlung).
 - **Sparsam:** Media Foundation (MFPlay/EVR) mit Hardware-Videodekodierung über die Grafikkarte.
   Das Video pausiert automatisch, wenn der Desktop verdeckt ist (maximiertes oder Vollbild-Fenster), bei gesperrtem PC und optional im Akkubetrieb. Pausiert heißt: keine Dekodierung, 0 % CPU.
 - **Ordner:** Alle Videos im Ordner laufen nacheinander (nach Name oder zufällig). Neue Dateien werden beim nächsten Durchlauf erkannt.
@@ -21,18 +21,26 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
   - Rahmenstile: Schmal, Klassisch, Breit, Polaroid, Abgerundet, Passepartout, Filmstreifen, Kontur – in frei wählbaren Farben; dazu getrennt wählbar eine Befestigung (Pinnnadeln, Klebeband in verschiedenen Varianten, Büroklammer).
   - Editor mit Live-Vorschau auf dem Desktop: verschieben, skalieren, drehen, Ebenen, Rückgängig/Wiederholen, Drag & Drop aus dem Explorer.
   - Ein Ordner-Element zeigt seine Videos und Bilder nacheinander, nach Name oder zufällig. Mehrere Elemente mit demselben Ordner zeigen verschiedene Dateien.
+  - Die Quelle eines Rahmens (Video, Bild oder Ordner) lässt sich austauschen, ohne den Rahmen neu anzulegen – im Editor und direkt im Rahmen-Menü auf dem Desktop.
+  - **Marker A/B** für einzeln gewählte Videos: Das Video läuft dann nur zwischen den beiden Markern in Schleife. Einstellen per Schieberegler-Fenster (Griffe ziehen oder Leiste anklicken, Mausrad/Pfeiltasten für feine Schritte) oder direkt auf dem Desktop mit dem Mausrad. Die Marker-Zeiten stehen oben links im Rahmen.
   - Gezeichnet wird mit Direct3D/Direct2D in einem einzigen Fenster, Videos werden in Hardware dekodiert (Media Engine). Höchstens 30 Bilder pro Sekunde, ohne bewegte Inhalte kein Neuzeichnen.
 
 - **Wallpaper-Sammlung:** Konfigurationen (Pinwand, Bild, Video, Ordner) mit Namen und Vorschaubild speichern. Linksklick aktiviert, Rechtsklick öffnet die Einstellungen.
 - **Bild oder Ordner im Vollbild:** ein Bild oder Videos und Bilder eines Ordners nacheinander über den ganzen Bildschirm.
+- **Desktop-Notizen:** Doppelklick auf eine freie Stelle des Desktops erzeugt eine Notiz – als Ersatz für Klebezettel am Bildschirmrand. Notizen liegen über den Desktop-Symbolen, gelten unabhängig vom gewählten Hintergrund und lassen sich im Tray-Menü abschalten.
+  - Text, angehängte Dateien oder Ordner (per Büroklammer oder Drag & Drop), die sich per Klick öffnen; fehlende Dateien werden grau angezeigt.
+  - Sechs Farben, verschieben an der Kopfzeile, Größe über die Ecke unten rechts, + legt eine neue Notiz daneben an, × löscht.
+  - Gespeichert in einer eigenen Datei `notes.json`.
+- **Autostart:** Der Autostart-Eintrag zeigt immer auf die zuletzt gestartete Programmversion.
 
 ## Bedienung
 
 - Linksklick auf das Tray-Symbol: Pause / weiter
-- Rechtsklick: Wallpaper-Sammlung, Konfiguration, Video wählen, Ordner wählen, Windows-Hintergrund anzeigen, Pinwand anzeigen, Pinwand bearbeiten, nächstes Video, Einstellungen, Über, Beenden
+- Rechtsklick: Menü mit dem aktuellen Inhalt (Pinwand-Name oder Datei) in der ersten Zeile, Wallpaper-Sammlung, Konfiguration, Video wählen, Ordner wählen, Pinwand anzeigen/bearbeiten, Notizen, Einstellungen, Windows-Hintergrund anzeigen, Über, Beenden. „Nächstes Video“ erscheint nur bei einem Ordner ohne Pinwand, „Aktuelle Datei im Explorer zeigen“ nur ohne Pinwand.
 - Einstellungen: Allgemein, Darstellung (Skalierung, Kacheln), Pinwand (Bildrate), Ton (Lautstärke), Energie sparen, Info
 - Pinwand auf dem Desktop: Mittelklick auf einen Rahmen hält ihn an (lädt dann nichts nach), Mausrad spult den angehaltenen Rahmen vor/zurück (Umschalt = größere Schritte).
-- Umschalt + Mittelklick: Rahmen-Menü – Schleife vor/zurück mit 0,25× bis 4×; das Mausrad ändert dann das Tempo und kehrt unterhalb von 0,25× die Richtung um.
+- Umschalt + Mittelklick: Rahmen-Menü – Quelle ändern, Schleife vor/zurück mit 0,25× bis 4× (das Mausrad ändert dann das Tempo und kehrt unterhalb von 0,25× die Richtung um), Marker A/B mit Schieberegler oder Mausrad einstellen, nur zwischen A und B abspielen, Marker löschen.
+- Doppelklick auf eine freie Desktop-Stelle: neue Notiz. Klick auf eine Notiz bearbeitet sie, Rechtsklick öffnet ihr Menü (Farbe, neue Notiz, löschen, alle ausblenden).
 - `WALLPAPERmanager.exe --editor` öffnet direkt den Pinwand-Editor, `--settings` die Einstellungen, `--gallery` die Wallpaper-Sammlung.
 
 ## Bauen
