@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.025 · 2026-12-14 10:00
+
+- Fenster „Über WALLPAPERmanager“: Der Knopf „Schließen“ (und die Esc-Taste) schließt das Fenster jetzt wieder – bisher ging das nur über das Kreuz.
+
 ## 1.0.024 · 2026-12-13 17:45
 
 - Neu: **Szenen** – bewegte Hintergründe, die live auf der Grafikkarte gerechnet werden (keine Dateien, kein Download): „Polarlicht über dem See“, „Berge im Nebel“, „Meer“, „Wolkenhimmel“ und „Farbfluss“.

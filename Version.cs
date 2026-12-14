@@ -109,7 +109,9 @@ internal sealed class AboutForm : Form
         var textPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12, 6, 6, 6), BackColor = SystemColors.Window };
         textPanel.Controls.Add(text);
 
-        var ok = new Button { Text = "Schließen", DialogResult = DialogResult.OK, Width = 100, Anchor = AnchorStyles.Right | AnchorStyles.Bottom };
+        // Das Fenster läuft nicht modal (Show statt ShowDialog) – DialogResult allein schließt es dann nicht
+        var ok = new Button { Text = "Schließen", Width = 100, Anchor = AnchorStyles.Right | AnchorStyles.Bottom };
+        ok.Click += (_, _) => Close();
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = 46 };
         ok.Location = new Point(bottom.Width - ok.Width - 12, 10);
         bottom.Controls.Add(ok);
