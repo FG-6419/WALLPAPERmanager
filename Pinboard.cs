@@ -34,7 +34,7 @@ public enum FrameMode { Normal, Paused, Forward, Backward }
 public readonly record struct FrameControl(FrameMode Mode, double Speed)
 {
     public static readonly FrameControl Normal = new(FrameMode.Normal, 1);
-    public static readonly double[] Speeds = { 0.25, 0.5, 0.75, 1, 1.5, 2, 4 };
+    public static readonly double[] Speeds = { 0.1, 0.2, 0.3, 0.4, 0.5, 0.75, 1, 1.5, 2, 4 };
 
     // Die App läuft mit InvariantGlobalization (spart Speicher) – deutsche Kultur gibt es dort nicht,
     // daher das Komma selbst setzen.
@@ -42,7 +42,7 @@ public readonly record struct FrameControl(FrameMode Mode, double Speed)
         s.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + "×";
 
     /// <summary>
-    /// Durchgehende Tempo-Skala mit Richtung: ◀ 4× … ◀ 0,25× | ▶ 0,25× … ▶ 4× (negativ = rückwärts).
+    /// Durchgehende Tempo-Skala mit Richtung: ◀ 4× … ◀ 0,1× | ▶ 0,1× … ▶ 4× (negativ = rückwärts).
     /// Das Mausrad wandert darauf entlang – über die langsamste Stufe hinaus kehrt sich die Richtung um.
     /// </summary>
     public static readonly double[] SignedSpeeds =

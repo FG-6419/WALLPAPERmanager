@@ -139,8 +139,8 @@ internal sealed class App : ApplicationContext, IProfileHost
                 break;
             case FrameMode.Forward:
             case FrameMode.Backward:
-                // Tempo auf der Skala ◀ 4× … ◀ 0,25× | ▶ 0,25× … ▶ 4×: Rad hoch = Richtung vorwärts.
-                // Wird es langsamer als 0,25×, kehrt sich die Richtung automatisch um.
+                // Tempo auf der Skala ◀ 4× … ◀ 0,1× | ▶ 0,1× … ▶ 4×: Rad hoch = Richtung vorwärts.
+                // Wird es langsamer als 0,1×, kehrt sich die Richtung automatisch um.
                 SetControl(id, c.StepSigned(Math.Sign(delta)));
                 break;
         }
@@ -173,7 +173,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         m.Items.Add(new ToolStripMenuItem("Anhalten", null, (_, _) => SetControl(item.Id, new FrameControl(FrameMode.Paused, 1)))
             { Checked = c.Mode == FrameMode.Paused });
 
-        // Ein Menüpunkt für beide Richtungen, von oben nach unten wie das Mausrad: ▶ 4× … ▶ 0,25× | ◀ 0,25× … ◀ 4×
+        // Ein Menüpunkt für beide Richtungen, von oben nach unten wie das Mausrad: ▶ 4× … ▶ 0,1× | ◀ 0,1× … ◀ 4×
         bool looping = c.Mode is FrameMode.Forward or FrameMode.Backward;
         var loop = new ToolStripMenuItem("Schleife vor / zurück") { Checked = looping };
         bool separated = false;

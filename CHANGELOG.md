@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.027 · 2026-12-14 12:31
+
+- Schleife vor/zurück: feinere Zeitlupe – unter 0,5× jetzt in 0,1er-Schritten (0,1× / 0,2× / 0,3× / 0,4×) in beiden Richtungen; die Stufe 0,25× entfällt dafür. Im Rahmen-Menü und mit dem Mausrad; die Richtung kehrt sich jetzt erst unterhalb von 0,1× um.
+- Kann die Wiedergabe ein so langsames Tempo vorwärts nicht direkt, wird das Video schrittweise abgespielt statt auf 1× zurückzufallen.
+
 ## 1.0.026 · 2026-12-14 10:44
 
 - Rahmen-Menü auf dem Desktop jetzt auch mit **Alt + Linksklick** auf einen Rahmen (Umschalt + Mittelklick geht weiterhin).

@@ -1077,6 +1077,9 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             try
             {
                 bool canPlay = !_r._paused;
+                // Sehr langsames Tempo, das die Engine nicht kann: schrittweise statt auf 1× zurückzufallen
+                _slowStep = Mode == FrameMode.Forward && Speed < 1 && !RateSupported(Speed);
+                if (_slowStep) Log.Write($"Tempo {Speed} nicht unterstützt, spiele schrittweise");
                 switch (Mode)
                 {
                     case FrameMode.Normal:
@@ -1108,6 +1111,18 @@ internal sealed class PinboardRenderer : IWallpaperSurface
                 ApplyAudio();
             }
             catch (Exception ex) { Log.Write("Wiedergabemodus: " + ex.Message); }
+        }
+
+        private bool _slowStep;
+
+        private bool RateSupported(double rate)
+        {
+            try
+            {
+                using var ex = _engine!.QueryInterface<IMFMediaEngineEx>();
+                return ex.IsPlaybackRateSupported(rate);
+            }
+            catch { return false; }
         }
 
         private bool TrySetRate(double rate)
@@ -1162,8 +1177,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             _awaitFrameUntil = DateTime.UtcNow.AddSeconds(2);
         }
 
-        /// <summary>Schrittweise Wiedergabe (rückwärts bzw. schneller als 2× vorwärts) mit Schleife.</summary>
-        private bool Stepping => Mode == FrameMode.Backward || (Mode == FrameMode.Forward && Speed > 2);
+        /// <summary>Schrittweise Wiedergabe (rückwärts, schneller als 2× oder nicht unterstütztes Zeitlupentempo vorwärts) mit Schleife.</summary>
+        private bool Stepping => Mode == FrameMode.Backward || (Mode == FrameMode.Forward && (Speed > 2 || _slowStep));
 
         private void StepManual(DateTime now)
         {
