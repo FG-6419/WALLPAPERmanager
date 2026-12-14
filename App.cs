@@ -90,6 +90,12 @@ internal sealed class App : ApplicationContext, IProfileHost
             return false;
         }
         if (kind == DesktopMouseHook.Kind.MiddleUp) return true;
+        // Alt + Linksklick bei offenem Rahmen-Menü: Menü schließen (umschalten), egal wo auf dem Desktop
+        if (kind == DesktopMouseHook.Kind.AltLeft && _frameMenuOpen)
+        {
+            _ui.Post(_ => _frameMenu?.Close(ToolStripDropDownCloseReason.AppClicked), null);
+            return true;
+        }
         // Mittelklick/Mausrad nur für die Pinwand-Steuerung
         if (!(FramesControllable && _s.PinboardMouseControl)) return false;
         var item = HitPinItem(pt);
@@ -147,8 +153,10 @@ internal sealed class App : ApplicationContext, IProfileHost
     }
 
     private ContextMenuStrip? _frameMenu;
+    /// <summary>Für den Hook-Thread: Ist das Rahmen-Menü gerade offen? (Alt+Linksklick schaltet dann aus.)</summary>
+    private volatile bool _frameMenuOpen;
 
-    /// <summary>Rahmen-Menü direkt auf dem Desktop (Alt+Linksklick oder Umschalt+Mittelklick).</summary>
+    /// <summary>Rahmen-Menü direkt auf dem Desktop (Alt+Linksklick oder Umschalt+Mittelklick; Alt+Linksklick schließt es wieder).</summary>
     private void ShowFrameMenu(Guid id, Point pt)
     {
         var item = ActiveLayout.Items.FirstOrDefault(i => i.Id == id);
@@ -227,6 +235,8 @@ internal sealed class App : ApplicationContext, IProfileHost
             : "Mausrad: angehalten spulen, in Schleife Tempo/Richtung ändern") { Enabled = false });
 
         _frameMenu = m;
+        m.Opened += (_, _) => _frameMenuOpen = true;
+        m.Closed += (_, _) => { if (ReferenceEquals(_frameMenu, m)) _frameMenuOpen = false; };
         m.Show(pt);
     }
 

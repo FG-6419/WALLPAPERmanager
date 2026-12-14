@@ -42,7 +42,7 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
 - Right-click: menu with what is showing (pinboard name or file) in the first line, wallpaper collection, configuration, choose video, choose folder, show/edit pinboard, scenes (with time of day), notes, settings, show Windows wallpaper, about, exit. "Next video" appears only for a folder without a pinboard, "show current file in Explorer" only without a pinboard.
 - Settings: general, display (scaling, tiles), pinboard (frame rate), sound (volume), energy saving, info
 - Pinboard on the desktop: middle-click a frame to pause it (it then loads nothing new), use the mouse wheel to step the paused frame forward/back (Shift = bigger steps).
-- Alt + left-click (on a spot without a desktop icon) or Shift + middle-click: frame menu – change source, loop forward/backward at 0.1× to 4× (in 0.1 steps below 0.5×; the mouse wheel then changes the speed and flips the direction below 0.1×), set A/B markers with the slider or the mouse wheel, play only between A and B, clear markers.
+- Alt + left-click (on a spot without a desktop icon; Alt + left-click again closes it) or Shift + middle-click: frame menu – change source, loop forward/backward at 0.1× to 4× (in 0.1 steps below 0.5×; the mouse wheel then changes the speed and flips the direction below 0.1×), set A/B markers with the slider or the mouse wheel, play only between A and B, clear markers.
 - Double-click a free spot on the desktop: new note. Click a note to edit it, right-click for its menu (color, new note, delete, hide all).
 - `WALLPAPERmanager.exe --editor` opens the pinboard editor directly, `--settings` the settings window, `--gallery` the wallpaper collection.
 

@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.028 · 2026-12-14 13:49
+
+- Rahmen-Menü auf dem Desktop: Alt + Linksklick schaltet jetzt um – ist das Menü offen, schließt ein weiterer Alt + Linksklick irgendwo auf dem Desktop es wieder.
+
 ## 1.0.027 · 2026-12-14 12:31
 
 - Schleife vor/zurück: feinere Zeitlupe – unter 0,5× jetzt in 0,1er-Schritten (0,1× / 0,2× / 0,3× / 0,4×) in beiden Richtungen; die Stufe 0,25× entfällt dafür. Im Rahmen-Menü und mit dem Mausrad; die Richtung kehrt sich jetzt erst unterhalb von 0,1× um.
