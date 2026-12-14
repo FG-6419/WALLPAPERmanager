@@ -227,7 +227,8 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(Section("Steuerung auf dem Desktop"));
         p.Controls.Add(_chkMouse);
         p.Controls.Add(Hint("• Mittelklick (aufs Mausrad drücken) auf einen Rahmen: anhalten bzw. wieder normal abspielen.\n" +
-                            "• Umschalt + Mittelklick: Rahmen-Menü – Schleife vor/zurück, 0,25× bis 4×.\n" +
+                            "• Alt + Linksklick oder Umschalt + Mittelklick: Rahmen-Menü – Quelle ändern, Schleife vor/zurück (0,25× bis 4×), Marker A/B. " +
+                            "Alt + Linksklick wirkt nur auf Rahmen an Stellen ohne Desktop-Symbol.\n" +
                             "• Mausrad über einem angehaltenen Rahmen: spulen (0,1 s je Raste, mit Umschalt 1 s); über einem Rahmen in Schleife: Tempo ändern – unterhalb von 0,25× kehrt sich die Richtung um.\n" +
                             "Ein gesteuerter Rahmen lädt keine neuen Videos oder Bilder aus seinem Ordner nach und zeigt oben rechts seinen Zustand. " +
                             "Linksklick, Doppelklick und Rechtsklick auf dem Desktop bleiben unverändert."));

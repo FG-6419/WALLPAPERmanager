@@ -96,6 +96,14 @@ internal sealed class App : ApplicationContext, IProfileHost
         if (item == null) return false;   // kein Rahmen getroffen: Desktop bekommt das Ereignis normal
         var id = item.Id;
 
+        if (kind == DesktopMouseHook.Kind.AltLeft)
+        {
+            // Alt + Linksklick: Rahmen-Menü – aber nie auf einem Desktop-Symbol (Alt+Doppelklick = Eigenschaften)
+            if (!NotesManager.IsFreeDesktopSpot(pt)) return false;
+            _ui.Post(_ => ShowFrameMenu(id, pt), null);
+            return true;
+        }
+
         if (kind == DesktopMouseHook.Kind.MiddleDown)
         {
             if (shift) _ui.Post(_ => ShowFrameMenu(id, pt), null);
@@ -140,7 +148,7 @@ internal sealed class App : ApplicationContext, IProfileHost
 
     private ContextMenuStrip? _frameMenu;
 
-    /// <summary>Rahmen-Menü direkt auf dem Desktop (Umschalt+Mittelklick).</summary>
+    /// <summary>Rahmen-Menü direkt auf dem Desktop (Alt+Linksklick oder Umschalt+Mittelklick).</summary>
     private void ShowFrameMenu(Guid id, Point pt)
     {
         var item = ActiveLayout.Items.FirstOrDefault(i => i.Id == id);

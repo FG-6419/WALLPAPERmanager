@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.026 · 2026-12-14 10:44
+
+- Rahmen-Menü auf dem Desktop jetzt auch mit **Alt + Linksklick** auf einen Rahmen (Umschalt + Mittelklick geht weiterhin).
+- Windows bleibt unberührt: Der Klick wird nur abgefangen, wenn er einen Rahmen an einer Stelle ohne Desktop-Symbol trifft – Alt + Doppelklick auf ein Symbol öffnet wie gewohnt dessen Eigenschaften. Damit das Programm, das gerade den Fokus hat, beim Loslassen von Alt nicht seine Menüleiste öffnet, sendet WALLPAPERmanager dabei einen unbelegten Tastendruck.
+
 ## 1.0.025 · 2026-12-14 10:00
 
 - Fenster „Über WALLPAPERmanager“: Der Knopf „Schließen“ (und die Esc-Taste) schließt das Fenster jetzt wieder – bisher ging das nur über das Kreuz.

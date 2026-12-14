@@ -8,7 +8,8 @@ namespace WALLPAPERmanager;
 /// Das Pinwand-Fenster liegt hinter den Desktop-Symbolen und bekommt selbst keine Klicks;
 /// deshalb werden Mittelklick und Mausrad hier abgefangen – aber nur, wenn der Zeiger
 /// wirklich auf dem Desktop steht (nicht über einem Programmfenster).
-/// Linksklick, Doppelklick und Rechtsklick werden nie verschluckt (Doppelklicks nur beobachtet, für Notizen).
+/// Linksklick, Doppelklick und Rechtsklick werden nie verschluckt (Doppelklicks nur beobachtet, für Notizen) –
+/// einzige Ausnahme: Alt + Linksklick auf einen Rahmen an einer Stelle ohne Desktop-Symbol (Rahmen-Menü).
 ///
 /// Der Hook läuft in einem eigenen Thread mit eigener Nachrichtenschleife: Windows entfernt einen
 /// Low-Level-Hook stillschweigend, wenn er einmal zu langsam antwortet. Im Haupt-Thread hätte schon
@@ -17,7 +18,8 @@ namespace WALLPAPERmanager;
 /// </summary>
 internal sealed class DesktopMouseHook : IDisposable
 {
-    public enum Kind { MiddleDown, MiddleUp, Wheel, LeftDouble }
+    /// <summary>AltLeft = Alt + Linksklick (Rahmen-Menü); wird nur verschluckt, wenn der Handler es übernimmt.</summary>
+    public enum Kind { MiddleDown, MiddleUp, Wheel, LeftDouble, AltLeft }
 
     /// <summary>
     /// Doppelklicks auf dem Desktop melden (für Notizen). Nur beobachten: der Desktop bekommt den Klick
@@ -33,7 +35,14 @@ internal sealed class DesktopMouseHook : IDisposable
     private const int WH_MOUSE_LL = 14;
     [DllImport("user32.dll")] private static extern uint GetDoubleClickTime();
     [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
-    private const int WM_LBUTTONDOWN = 0x0201;
+    private const int WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202;
+    private const int VK_MENU = 0x12;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KEYBDINPUT { public ushort Vk, Scan; public uint Flags, Time; public IntPtr Extra; }
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    private struct INPUT { [FieldOffset(0)] public uint Type; [FieldOffset(8)] public KEYBDINPUT Ki; }
+    [DllImport("user32.dll")] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
     private const int WM_MBUTTONDOWN = 0x0207, WM_MBUTTONUP = 0x0208, WM_MOUSEWHEEL = 0x020A, WM_QUIT = 0x0012, WM_TIMER = 0x0113;
     [DllImport("user32.dll")] private static extern IntPtr SetTimer(IntPtr hwnd, IntPtr id, uint ms, IntPtr proc);
     [DllImport("user32.dll")] private static extern bool KillTimer(IntPtr hwnd, IntPtr id);
@@ -64,13 +73,14 @@ internal sealed class DesktopMouseHook : IDisposable
     private readonly ManualResetEventSlim _ready = new(false);
     private IntPtr _hook;
     private uint _threadId;
-    private bool _swallowMiddleUp;
+    private bool _swallowMiddleUp, _swallowLeftUp;
 
     public DesktopMouseHook(Handler handler)
     {
         _handler = handler;
         _proc = Callback;
         _thread = new Thread(Run) { IsBackground = true, Name = "Maus-Hook" };
+        _thread.SetApartmentState(ApartmentState.STA);   // für die Symbol-Prüfung per Accessibility (Alt+Linksklick)
         _thread.Start();
         _ready.Wait(2000);
     }
@@ -107,6 +117,27 @@ internal sealed class DesktopMouseHook : IDisposable
         if (code >= 0)
         {
             int msg = (int)wParam;
+            // Alt + Linksklick auf einen Rahmen: Rahmen-Menü. Nur dann wird der Klick (samt Loslassen) verschluckt.
+            if (msg == WM_LBUTTONDOWN && (GetAsyncKeyState(VK_MENU) & 0x8000) != 0)
+            {
+                try
+                {
+                    var data = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
+                    var pt = new Point(data.X, data.Y);
+                    if (IsDesktopAt(pt) && _handler(pt, Kind.AltLeft, 0, (GetAsyncKeyState(0x10) & 0x8000) != 0, false))
+                    {
+                        _swallowLeftUp = true;
+                        SuppressAltMenu();
+                        return (IntPtr)1;
+                    }
+                }
+                catch (Exception ex) { Log.Write("Maus-Hook: " + ex.Message); }
+            }
+            if (msg == WM_LBUTTONUP && _swallowLeftUp)
+            {
+                _swallowLeftUp = false;
+                return (IntPtr)1;
+            }
             if (msg == WM_LBUTTONDOWN && ObserveDoubleClick)
             {
                 try
@@ -155,6 +186,21 @@ internal sealed class DesktopMouseHook : IDisposable
             }
         }
         return CallNextHookEx(_hook, code, wParam, lParam);
+    }
+
+    /// <summary>
+    /// Ein unbelegter Tastendruck (VK 0xFF) zwischen Alt-Drücken und -Loslassen: Sonst würde das Programm, das noch
+    /// den Fokus hat (der Klick ging ja nicht an den Desktop), beim Loslassen von Alt seine Menüleiste öffnen.
+    /// </summary>
+    private static void SuppressAltMenu()
+    {
+        const uint INPUT_KEYBOARD = 1, KEYEVENTF_KEYUP = 2;
+        var inputs = new[]
+        {
+            new INPUT { Type = INPUT_KEYBOARD, Ki = new KEYBDINPUT { Vk = 0xFF } },
+            new INPUT { Type = INPUT_KEYBOARD, Ki = new KEYBDINPUT { Vk = 0xFF, Flags = KEYEVENTF_KEYUP } },
+        };
+        SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
 
     /// <summary>Steht der Zeiger auf dem Desktop (Symbolansicht bzw. Hintergrund), nicht über einem Fenster?</summary>
