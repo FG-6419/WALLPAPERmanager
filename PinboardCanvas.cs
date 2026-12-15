@@ -338,7 +338,7 @@ internal sealed class PinboardCanvas : Control
     {
         int pw = Math.Max(1, (int)Math.Round(w * scale)), ph = Math.Max(1, (int)Math.Round(h * scale));
         string thumbSource = ThumbnailSource(item);
-        string key = $"{thumbSource}|{item.FrameStyle}|{item.Material}|{item.Profile}|{item.Zoom}|{item.PanX}|{item.PanY}|{item.Shape}|{item.ShapePoints}|{item.ShapeInner}|{item.Decoration}|{item.FrameColor}|{item.AccentColor}|{item.Fit}|{item.Shadow}|{pw}x{ph}";
+        string key = $"{thumbSource}|{item.FrameStyle}|{item.FrameWidth}|{item.Material}|{item.Profile}|{item.Zoom}|{item.PanX}|{item.PanY}|{item.Shape}|{item.ShapePoints}|{item.ShapeInner}|{item.Decoration}|{item.FrameColor}|{item.AccentColor}|{item.Fit}|{item.Shadow}|{pw}x{ph}";
         if (_cache.TryGetValue(item.Id, out var c) && c.Key == key) return c;
         c?.Bitmap.Dispose();
 
@@ -506,7 +506,7 @@ internal sealed class PinboardCanvas : Control
             if (material)
             {
                 // Leiste kommt als Werkstoff-Bild; darunter nur die Innenfläche (für "Einpassen")
-                var ins0 = PinFrame.Insets(style, w, h);
+                var ins0 = PinFrame.Insets(style, w, h, item.WidthK);
                 if (style != PinFrameStyle.Passepartout)
                     g.FillRectangle(fb, outer.X + ins0.L, outer.Y + ins0.T, Math.Max(1, w - ins0.L - ins0.R), Math.Max(1, h - ins0.T - ins0.B));
                 DrawMaterial(g, item, w, h, matScale);
@@ -515,24 +515,24 @@ internal sealed class PinboardCanvas : Control
             else g.FillRectangle(fb, outer);
             if (style == PinFrameStyle.Passepartout)
             {
-                float o = PinFrame.PassepartoutOuter(w, h);
+                float o = PinFrame.PassepartoutOuter(w, h, item.WidthK);
                 using var mat = new SolidBrush(Color.FromArgb(PinColors.Mat));
                 g.FillRectangle(mat, RectangleF.Inflate(outer, -o, -o));
             }
             else if (style == PinFrameStyle.Film)
             {
                 using var hb = new SolidBrush(Color.FromArgb(230, 237, 237, 230));
-                foreach (var hole in PinFrame.FilmHoles(w, h))
+                foreach (var hole in PinFrame.FilmHoles(w, h, item.WidthK))
                 {
                     using var hp = RoundedRect(new RectangleF(hole.X, hole.Y, hole.W, hole.H), hole.H * 0.18f);
                     g.FillPath(hb, hp);
                 }
             }
         }
-        var ins = PinFrame.Insets(style, w, h);
+        var ins = PinFrame.Insets(style, w, h, item.WidthK);
         content = new RectangleF(outer.X + ins.L, outer.Y + ins.T, Math.Max(1, w - ins.L - ins.R), Math.Max(1, h - ins.T - ins.B));
 
-        float inner = PinFrame.InnerRadius(style, w, h);
+        float inner = PinFrame.InnerRadius(style, w, h, item.WidthK);
         GraphicsPath? clip = null;
         Region? oldClip = null;
         if (inner > 0) { oldClip = g.Clip; clip = RoundedRect(content, inner); g.SetClip(clip, CombineMode.Intersect); }
@@ -566,7 +566,7 @@ internal sealed class PinboardCanvas : Control
             if (material) DrawMaterial(g, item, w, h, matScale);
             else
             {
-                float lw = PinFrame.OutlineWidth(w, h);
+                float lw = PinFrame.OutlineWidth(w, h, item.WidthK);
                 using var pen = new Pen(Color.FromArgb(item.FrameColor), lw);
                 g.DrawRectangle(pen, outer.X + lw / 2, outer.Y + lw / 2, outer.Width - lw, outer.Height - lw);
             }
@@ -594,7 +594,7 @@ internal sealed class PinboardCanvas : Control
             using var head = new SolidBrush(Color.FromArgb(255, accent));
             using var dim = new SolidBrush(Color.FromArgb(46, 0, 0, 0));
             using var hi = new SolidBrush(Color.FromArgb(140, 255, 255, 255));
-            foreach (var p in PinFrame.PinHeads(dec, style, dw, dh))
+            foreach (var p in PinFrame.PinHeads(dec, style, dw, dh, item.WidthK))
             {
                 float r = p.R;
                 g.FillEllipse(shadowB, p.Cx + r * 0.35f - r, p.Cy + r * 0.5f - r, 2 * r, 2 * r);
@@ -679,14 +679,14 @@ internal sealed class PinboardCanvas : Control
         var style = item.FrameStyle;
         if (style == PinFrameStyle.Passepartout)
         {
-            float o = PinFrame.PassepartoutOuter(bw, bh), m = PinShapes.MatWidth(bw, bh);
+            float o = PinFrame.PassepartoutOuter(bw, bh, item.WidthK), m = PinShapes.MatWidth(bw, bh, item.WidthK);
             using (var edge = RoundPen(Color.FromArgb(46, 0, 0, 0), 2 * (o + m) + 3)) g.DrawPath(edge, path);
             using (var mat = RoundPen(Color.FromArgb(PinColors.Mat), 2 * (o + m))) g.DrawPath(mat, path);
             if (!material) { using var fp = RoundPen(Color.FromArgb(item.FrameColor), 2 * o); g.DrawPath(fp, path); }
         }
         else if (!material)
         {
-            float bWidth = PinShapes.BorderWidth(style, bw, bh);
+            float bWidth = PinShapes.BorderWidth(style, bw, bh, item.WidthK);
             if (bWidth > 0) { using var fp = RoundPen(Color.FromArgb(item.FrameColor), 2 * bWidth); g.DrawPath(fp, path); }
         }
         g.Clip = oldClip;

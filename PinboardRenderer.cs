@@ -459,7 +459,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
                 dc.DrawBitmap(ob, new Rect(outer.X, outer.Y, outer.Width, outer.Height), 1f, Vortice.Direct2D1.BitmapInterpolationMode.Linear, null);
             else if (style == PinFrameStyle.Outline)
             {
-                float lw = PinFrame.OutlineWidth(g.W, g.H);
+                float lw = PinFrame.OutlineWidth(g.W, g.H, item.WidthK);
                 brush.Color = ToColor(item.FrameColor);
                 dc.DrawRectangle(new Rect(outer.X + lw / 2, outer.Y + lw / 2, outer.Width - lw, outer.Height - lw), brush, lw);
             }
@@ -491,7 +491,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         }
         else if (PinFrame.IsPin(dec))
         {
-            foreach (var p in PinFrame.PinHeads(dec, style, dw, dh))
+            foreach (var p in PinFrame.PinHeads(dec, style, dw, dh, item.WidthK))
                 DrawPinHead(dc, brush, g.Cx + p.Cx, g.Cy + p.Cy, p.R, accent);
         }
         else if (dec == PinDecoration.Clip)
@@ -534,7 +534,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     {
         var content = g.Content;
         string key = FormattableString.Invariant(
-            $"{item.Shape}|{item.ShapePoints}|{item.ShapeInner}|{item.FrameStyle}|{item.FrameColor}|{item.Material}|{item.Shadow}|{g.Cx:0.##}|{g.Cy:0.##}|{g.W:0.##}|{g.H:0.##}");
+            $"{item.Shape}|{item.ShapePoints}|{item.ShapeInner}|{item.FrameStyle}|{item.FrameWidth}|{item.FrameColor}|{item.Material}|{item.Shadow}|{g.Cx:0.##}|{g.Cy:0.##}|{g.W:0.##}|{g.H:0.##}");
         if (_shapes.TryGetValue(item.Id, out var c) && c.Key == key) return c;
         c?.Dispose();
         c = new ShapeCache { Key = key };
@@ -554,14 +554,14 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         var style = item.FrameStyle;
         if (style == PinFrameStyle.Passepartout)
         {
-            float o = PinFrame.PassepartoutOuter(content.Width, content.Height), m = PinShapes.MatWidth(content.Width, content.Height);
+            float o = PinFrame.PassepartoutOuter(content.Width, content.Height, item.WidthK), m = PinShapes.MatWidth(content.Width, content.Height, item.WidthK);
             AddRing(c, 2 * (o + m) + 3, unchecked((int)0x2E000000));   // feine Schattenkante zum Bild
             AddRing(c, 2 * (o + m), PinColors.Mat);
             if (!FrameMaterial.Applies(item)) AddRing(c, 2 * o, item.FrameColor);   // sonst: Werkstoff-Bild
         }
         else if (!FrameMaterial.Applies(item))
         {
-            float b = PinShapes.BorderWidth(style, content.Width, content.Height);
+            float b = PinShapes.BorderWidth(style, content.Width, content.Height, item.WidthK);
             if (b > 0) AddRing(c, 2 * b, item.FrameColor);
         }
         if (item.Shadow)
@@ -778,7 +778,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             if (style == PinFrameStyle.Passepartout)
             {
                 // Karton innerhalb der Rahmenleiste, mit feiner Schattenkante zum Bild
-                float o = PinFrame.PassepartoutOuter(g.W, g.H);
+                float o = PinFrame.PassepartoutOuter(g.W, g.H, item.WidthK);
                 brush.Color = ToColor(PinColors.Mat);
                 dc.FillRectangle(new Rect(outer.X + o, outer.Y + o, outer.Width - 2 * o, outer.Height - 2 * o), brush);
                 brush.Color = new Color4(0, 0, 0, 0.18f);
@@ -788,7 +788,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             else if (style == PinFrameStyle.Film)
             {
                 brush.Color = new Color4(0.93f, 0.93f, 0.9f, 0.9f);
-                foreach (var hole in PinFrame.FilmHoles(g.W, g.H))
+                foreach (var hole in PinFrame.FilmHoles(g.W, g.H, item.WidthK))
                     dc.FillRoundedRectangle(new RoundedRectangle(
                         new System.Drawing.RectangleF(g.Cx + hole.X, g.Cy + hole.Y, hole.W, hole.H), hole.H * 0.18f, hole.H * 0.18f), brush);
             }
@@ -796,7 +796,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
 
         // Inhalt (bei abgerundetem Rahmen mit abgerundeten Ecken beschnitten)
         var content = g.Content;
-        float inner = PinFrame.InnerRadius(style, g.W, g.H);
+        float inner = PinFrame.InnerRadius(style, g.W, g.H, item.WidthK);
         ID2D1RoundedRectangleGeometry? mask = null;
         if (inner > 0)
         {
@@ -987,7 +987,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             var (bw, bh) = PinShapes.Box(item, w, h);
             return new ItemGeometry(cx, cy, w, h, new Rect(cx - bw / 2, cy - bh / 2, Math.Max(1, bw), Math.Max(1, bh)));
         }
-        var i = PinFrame.Insets(item.FrameStyle, w, h);
+        var i = PinFrame.Insets(item.FrameStyle, w, h, item.WidthK);
         var content = new Rect(cx - w / 2 + i.L, cy - h / 2 + i.T, Math.Max(1, w - i.L - i.R), Math.Max(1, h - i.T - i.B));
         return new ItemGeometry(cx, cy, w, h, content);
     }

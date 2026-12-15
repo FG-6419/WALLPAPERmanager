@@ -36,7 +36,13 @@ internal sealed class PinboardEditor : Form
     private readonly NumericUpDown _numPoints = new() { Minimum = 3, Maximum = 24, Value = 5, Width = 80 };
     private readonly Label _lblInner = new() { Text = "Zackentiefe (Innenradius in %)", AutoSize = true, Margin = new Padding(3, 6, 3, 2) };
     private readonly NumericUpDown _numInner = new() { Minimum = 20, Maximum = 85, Value = 50, Increment = 5, Width = 80 };
-    private readonly ComboBox _cmbMaterial = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 196 };
+    private readonly Label _lblWidth = new() { Text = "Rahmenbreite: 100 %", AutoSize = true, Margin = new Padding(3, 8, 3, 0) };
+    private readonly TrackBar _trkWidth = new()
+    {
+        Minimum = 25, Maximum = 400, Value = 100, TickFrequency = 25, SmallChange = 5, LargeChange = 25,
+        Width = 200, AutoSize = false, Height = 32, TickStyle = TickStyle.BottomRight,
+    };
+    private readonly ComboBox _cmbMaterial =new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 196 };
     private readonly ComboBox _cmbProfile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 196 };
     private readonly Label _lblProfile = new() { Text = "Profil der Leiste", AutoSize = true, Margin = new Padding(3, 6, 3, 2) };
     private readonly Label _lblFrameColor = new() { Text = "Rahmenfarbe", AutoSize = true, Margin = new Padding(3, 8, 3, 2) };
@@ -220,6 +226,10 @@ internal sealed class PinboardEditor : Form
 
         flow.Controls.Add(Caption("Rahmen"));
         flow.Controls.Add(_cmbFrame);
+        flow.Controls.Add(_lblWidth);
+        flow.Controls.Add(_trkWidth);
+        _tip.SetToolTip(_trkWidth, "Breite der Rahmenleiste: 100 % = Standard des Rahmenstils (25 % bis 400 %).\nDoppelklick auf den Text darüber: zurück auf 100 %.");
+        _lblWidth.DoubleClick += (_, _) => _trkWidth.Value = 100;
         flow.Controls.Add(new Label { Text = "Material", AutoSize = true, Margin = new Padding(3, 8, 3, 2) });
         foreach (var mt in FrameMaterial.All) _cmbMaterial.Items.Add(FrameMaterial.Label(mt));
         foreach (var pr in FrameMaterial.Profiles) _cmbProfile.Items.Add(FrameMaterial.Label(pr));
@@ -273,7 +283,12 @@ internal sealed class PinboardEditor : Form
         _numPoints.ValueChanged += (_, _) => EditStyle(i => i.ShapePoints = (int)_numPoints.Value);
         _numInner.ValueChanged += (_, _) => EditStyle(i => i.ShapeInner = (double)_numInner.Value / 100.0);
         _cmbFrame.SelectedIndexChanged += (_, _) => EditStyle(i => i.FrameStyle = PinFrame.Styles[Math.Max(0, _cmbFrame.SelectedIndex)]);
-        _cmbMaterial.SelectedIndexChanged += (_, _) => EditStyle(i => i.Material = FrameMaterial.All[Math.Max(0, _cmbMaterial.SelectedIndex)]);
+        _trkWidth.ValueChanged += (_, _) =>
+        {
+            _lblWidth.Text = $"Rahmenbreite: {_trkWidth.Value} %";
+            EditStyle(i => i.FrameWidth = _trkWidth.Value / 100.0);
+        };
+        _cmbMaterial.SelectedIndexChanged +=(_, _) => EditStyle(i => i.Material = FrameMaterial.All[Math.Max(0, _cmbMaterial.SelectedIndex)]);
         _cmbProfile.SelectedIndexChanged += (_, _) => EditStyle(i => i.Profile = FrameMaterial.Profiles[Math.Max(0, _cmbProfile.SelectedIndex)]);
         _cmbDeco.SelectedIndexChanged += (_, _) => EditStyle(i =>
         {
@@ -408,6 +423,7 @@ internal sealed class PinboardEditor : Form
         if (_accentColor.Enabled != accent) _accentColor.Enabled = _lblAccent.Enabled = accent;
         if (_frameColor.Enabled != color) _frameColor.Enabled = _lblFrameColor.Enabled = color;
         if (_cmbMaterial.Enabled != frame) _cmbMaterial.Enabled = frame;
+        if (_trkWidth.Enabled != frame) _trkWidth.Enabled = _lblWidth.Enabled = frame;
         if (_cmbProfile.Enabled != profile) _cmbProfile.Enabled = _lblProfile.Enabled = profile;
     }
 
@@ -432,6 +448,7 @@ internal sealed class PinboardEditor : Form
             i.ShapeInner = s.ShapeInner;
             i.FrameStyle = s.FrameStyle;
             i.Material = s.Material;
+            i.FrameWidth = s.FrameWidth;
             i.Profile = s.Profile;
             i.Decoration = s.Decoration;
             i.FrameColor = s.FrameColor;
@@ -445,7 +462,7 @@ internal sealed class PinboardEditor : Form
     {
         var i = _canvas.Selected;
         _updatingProps = true;
-        foreach (Control c in new Control[] { _btnSource, _cmbShape, _numPoints, _numInner, _cmbFrame, _cmbMaterial, _cmbProfile, _cmbDeco, _frameColor, _accentColor, _chkShadow, _btnApplyAll, _chkSound, _cmbFit, _numRotation })
+        foreach (Control c in new Control[] { _btnSource, _cmbShape, _numPoints, _numInner, _cmbFrame, _trkWidth, _cmbMaterial, _cmbProfile, _cmbDeco, _frameColor, _accentColor, _chkShadow, _btnApplyAll, _chkSound, _cmbFit, _numRotation })
             c.Enabled = i != null;
         _cmbOrder.Enabled = _chkDistinct.Enabled = _numSeconds.Enabled = i?.IsFolder == true;
         foreach (var b in _needsSelection) b.Enabled = i != null;
@@ -457,6 +474,8 @@ internal sealed class PinboardEditor : Form
             _numInner.Value = (decimal)Math.Clamp(Math.Round(i.ShapeInner * 100), 20, 85);
             _cmbFrame.SelectedIndex = Math.Max(0, Array.IndexOf(PinFrame.Styles, i.FrameStyle));
             _cmbMaterial.SelectedIndex = Math.Max(0, Array.IndexOf(FrameMaterial.All, i.Material));
+            _trkWidth.Value = (int)Math.Clamp(Math.Round(i.FrameWidth * 100), 25, 400);
+            _lblWidth.Text = $"Rahmenbreite: {_trkWidth.Value} %";
             _cmbProfile.SelectedIndex = Math.Max(0, Array.IndexOf(FrameMaterial.Profiles, i.Profile));
             _cmbDeco.SelectedIndex = Math.Max(0, Array.IndexOf(PinFrame.Decorations, i.Decoration));
             _frameColor.Selected = i.FrameColor;

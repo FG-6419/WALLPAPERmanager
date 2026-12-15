@@ -120,17 +120,17 @@ public static class PinShapes
     }
 
     /// <summary>Breite des Randes entlang des Umrisses (0 = ohne Rand).</summary>
-    public static float BorderWidth(PinFrameStyle style, float bw, float bh) => style switch
+    public static float BorderWidth(PinFrameStyle style, float bw, float bh, float k = 1) => style switch
     {
         PinFrameStyle.None => 0,
-        PinFrameStyle.Outline => PinFrame.OutlineWidth(bw, bh),
-        PinFrameStyle.Thin => PinFrame.Insets(PinFrameStyle.Thin, bw, bh).L,
-        PinFrameStyle.Wide => PinFrame.Insets(PinFrameStyle.Wide, bw, bh).L,
-        _ => PinFrame.Insets(PinFrameStyle.Classic, bw, bh).L,
+        PinFrameStyle.Outline => PinFrame.OutlineWidth(bw, bh, k),
+        PinFrameStyle.Thin => PinFrame.Insets(PinFrameStyle.Thin, bw, bh, k).L,
+        PinFrameStyle.Wide => PinFrame.Insets(PinFrameStyle.Wide, bw, bh, k).L,
+        _ => PinFrame.Insets(PinFrameStyle.Classic, bw, bh, k).L,
     };
 
     /// <summary>Breite des Kartons beim Passepartout (zusätzlich zur Rahmenleiste).</summary>
-    public static float MatWidth(float bw, float bh) => Math.Max(6f, Math.Min(bw, bh) * 0.065f);
+    public static float MatWidth(float bw, float bh, float k = 1) => Math.Min(Math.Min(bw, bh) * 0.3f, Math.Max(6f, Math.Min(bw, bh) * 0.065f) * k);
 
     /// <summary>Bereich innerhalb der Form für Schilder (Pause, Tempo, Marker), relativ zur Formgröße.</summary>
     public static float BadgeScale(PinItem item) => item.Shape switch
@@ -283,44 +283,59 @@ public static class PinFrame
     public static bool IsTape(PinDecoration d) => d is PinDecoration.TapeTop or PinDecoration.TapeCorners or PinDecoration.TapeAllCorners or PinDecoration.TapeSides;
     public static bool IsPin(PinDecoration d) => d is PinDecoration.Pin or PinDecoration.PinsTwo or PinDecoration.PinsFour;
 
-    /// <summary>Rahmenbreiten links, oben, rechts, unten in Pixeln.</summary>
-    public static (float L, float T, float R, float B) Insets(PinFrameStyle s, float w, float h)
+    /// <summary>Kleinster und größter Breitenfaktor (Regler im Editor, in Prozent 25–400).</summary>
+    public const double MinWidth = 0.25, MaxWidth = 4;
+
+    /// <summary>
+    /// Rahmenbreiten links, oben, rechts, unten in Pixeln. k = Breitenfaktor des Elements (1 = Standard des Stils);
+    /// begrenzt, damit vom Inhalt immer mindestens ein Drittel übrig bleibt.
+    /// </summary>
+    public static (float L, float T, float R, float B) Insets(PinFrameStyle s, float w, float h, float k = 1)
+    {
+        var i = RawInsets(s, w, h, k);
+        float fx = (i.L + i.R) > w * 0.66f ? w * 0.66f / (i.L + i.R) : 1;
+        float fy = (i.T + i.B) > h * 0.66f ? h * 0.66f / (i.T + i.B) : 1;
+        float f = Math.Min(fx, fy);
+        return (i.L * f, i.T * f, i.R * f, i.B * f);
+    }
+
+    private static (float L, float T, float R, float B) RawInsets(PinFrameStyle s, float w, float h, float k)
     {
         float m = Math.Min(w, h);
         switch (s)
         {
             case PinFrameStyle.None: return (0, 0, 0, 0);
-            case PinFrameStyle.Thin: { float b = Math.Max(2f, m * 0.012f); return (b, b, b, b); }
-            case PinFrameStyle.Wide: { float b = Math.Max(8f, m * 0.075f); return (b, b, b, b); }
-            case PinFrameStyle.Polaroid: { float b = Math.Max(5f, m * 0.045f); return (b, b, b, Math.Max(14f, m * 0.16f)); }
-            case PinFrameStyle.Passepartout: { float b = PassepartoutOuter(w, h) + Math.Max(6f, m * 0.065f); return (b, b, b, b); }
-            case PinFrameStyle.Film: { float side = Math.Max(3f, m * 0.025f), band = Math.Max(10f, m * 0.11f); return (side, band, side, band); }
-            case PinFrameStyle.Outline: { float b = OutlineWidth(w, h); return (b, b, b, b); }
-            default: { float b = Math.Max(4f, m * 0.035f); return (b, b, b, b); }   // Klassisch, Abgerundet
+            case PinFrameStyle.Thin: { float b = Math.Max(1f, Math.Max(2f, m * 0.012f) * k); return (b, b, b, b); }
+            case PinFrameStyle.Wide: { float b = Math.Max(8f, m * 0.075f) * k; return (b, b, b, b); }
+            case PinFrameStyle.Polaroid: { float b = Math.Max(5f, m * 0.045f) * k; return (b, b, b, Math.Max(14f, m * 0.16f) * k); }
+            case PinFrameStyle.Passepartout: { float b = PassepartoutOuter(w, h, k) + Math.Max(6f, m * 0.065f) * k; return (b, b, b, b); }
+            case PinFrameStyle.Film: { float side = Math.Max(3f, m * 0.025f) * k, band = Math.Max(10f, m * 0.11f) * k; return (side, band, side, band); }
+            case PinFrameStyle.Outline: { float b = OutlineWidth(w, h, k); return (b, b, b, b); }
+            default: { float b = Math.Max(4f, m * 0.035f) * k; return (b, b, b, b); }   // Klassisch, Abgerundet
         }
     }
 
     /// <summary>Breite der äußeren Rahmenleiste beim Passepartout.</summary>
-    public static float PassepartoutOuter(float w, float h) => Math.Max(3f, Math.Min(w, h) * 0.025f);
+    public static float PassepartoutOuter(float w, float h, float k = 1) => Math.Max(1f, Math.Max(3f, Math.Min(w, h) * 0.025f) * k);
 
-    public static float OutlineWidth(float w, float h) => Math.Max(2f, Math.Min(w, h) * 0.01f);
+    public static float OutlineWidth(float w, float h, float k = 1) => Math.Max(1f, Math.Max(2f, Math.Min(w, h) * 0.01f) * k);
 
     /// <summary>Eckenradius des äußeren Rahmens (0 = eckig).</summary>
     public static float Radius(PinFrameStyle s, float w, float h) =>
         s == PinFrameStyle.Rounded ? Math.Min(w, h) * 0.07f : 0;
 
     /// <summary>Eckenradius des Inhalts innerhalb des Rahmens.</summary>
-    public static float InnerRadius(PinFrameStyle s, float w, float h)
+    public static float InnerRadius(PinFrameStyle s, float w, float h, float k = 1)
     {
         if (s != PinFrameStyle.Rounded) return 0;
-        var i = Insets(s, w, h);
+        var i = Insets(s, w, h, k);
         return Math.Max(0, Radius(s, w, h) - i.L * 0.8f);
     }
 
     /// <summary>Lochung beim Filmstreifen: Rechtecke (Element-Koordinaten, Mitte = 0/0).</summary>
-    public static IEnumerable<(float X, float Y, float W, float H)> FilmHoles(float w, float h)
+    public static IEnumerable<(float X, float Y, float W, float H)> FilmHoles(float w, float h, float k = 1)
     {
-        var ins = Insets(PinFrameStyle.Film, w, h);
+        var ins = Insets(PinFrameStyle.Film, w, h, k);
         float band = ins.T, hh = band * 0.42f, hw = hh * 1.35f, step = hw * 2.1f;
         int n = Math.Max(1, (int)((w - ins.L - ins.R) / step));
         float x0 = -n * step / 2 + (step - hw) / 2;
@@ -352,10 +367,10 @@ public static class PinFrame
     }
 
     /// <summary>Pinnnadeln je nach Befestigung: Mitte und Radius des Kopfes.</summary>
-    public static (float Cx, float Cy, float R)[] PinHeads(PinDecoration d, PinFrameStyle style, float w, float h)
+    public static (float Cx, float Cy, float R)[] PinHeads(PinDecoration d, PinFrameStyle style, float w, float h, float k = 1)
     {
         float r = Math.Clamp(Math.Min(w, h) * 0.06f, 7, 48);
-        var ins = Insets(style, w, h);
+        var ins = Insets(style, w, h, k);
         float top = -h / 2 + Math.Max(ins.T * 0.5f, r * 1.3f), bottom = h / 2 - Math.Max(ins.B * 0.5f, r * 1.3f);
         float left = -w / 2 + Math.Max(ins.L * 0.5f, r * 1.3f), right = w / 2 - Math.Max(ins.R * 0.5f, r * 1.3f);
         return d switch
@@ -407,6 +422,9 @@ public sealed class PinItem
 
     /// <summary>Werkstoff der Rahmenleiste (einfarbig, Lack, Metalle, Hölzer) und ihr Querschnitt.</summary>
     public PinMaterial Material { get; set; } = PinMaterial.None;
+    /// <summary>Breite der Rahmenleiste als Faktor zur Standardbreite des Stils (0,25–4).</summary>
+    public double FrameWidth { get; set; } = 1;
+    [JsonIgnore] public float WidthK => (float)Math.Clamp(FrameWidth, PinFrame.MinWidth, PinFrame.MaxWidth);
     public PinProfile Profile { get; set; } = PinProfile.Rounded;
 
     /// <summary>Umriss des Rahmens (Rechteck, Kreis, Oval, Stern, Herz, Vieleck).</summary>

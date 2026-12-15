@@ -53,7 +53,7 @@ public static class FrameMaterial
 
     /// <summary>Schlüssel für Zwischenspeicher: alles, was das Bild der Leiste verändert.</summary>
     public static string Key(PinItem item, int pw, int ph) => FormattableString.Invariant(
-        $"{item.Material}|{item.Profile}|{item.FrameStyle}|{item.FrameColor}|{item.Shape}|{item.ShapePoints}|{item.ShapeInner}|{pw}x{ph}");
+        $"{item.Material}|{item.Profile}|{item.FrameStyle}|{item.FrameWidth}|{item.FrameColor}|{item.Shape}|{item.ShapePoints}|{item.ShapeInner}|{pw}x{ph}");
 
     /// <summary>
     /// Leiste als Bild (32 bpp, vormultipliziertes Alpha, BGRA) über die ganze Elementfläche w×h,
@@ -158,7 +158,7 @@ public static class FrameMaterial
         if (item.Shape != PinShape.Rectangle)
         {
             var (bw, bh) = PinShapes.Box(item, w, h);
-            float band = style == PinFrameStyle.Passepartout ? PinFrame.PassepartoutOuter(bw, bh) : PinShapes.BorderWidth(style, bw, bh);
+            float band = style == PinFrameStyle.Passepartout ? PinFrame.PassepartoutOuter(bw, bh, item.WidthK) : PinShapes.BorderWidth(style, bw, bh, item.WidthK);
             if (band <= 0) return 0;
             using var path = new GraphicsPath();
             path.AddPolygon(PinShapes.Outline(item, w, h));
@@ -173,24 +173,24 @@ public static class FrameMaterial
         float radius = PinFrame.Radius(style, w, h);
         using var ring = new GraphicsPath(FillMode.Alternate);
         AddRounded(ring, outer, radius);
-        var ins = PinFrame.Insets(style, w, h);
+        var ins = PinFrame.Insets(style, w, h, item.WidthK);
         float bandRef;
         if (style == PinFrameStyle.Passepartout)
         {
-            float o = PinFrame.PassepartoutOuter(w, h);
+            float o = PinFrame.PassepartoutOuter(w, h, item.WidthK);
             ring.AddRectangle(RectangleF.Inflate(outer, -o, -o));
             bandRef = o;
         }
         else if (style == PinFrameStyle.Outline)
         {
-            float lw = PinFrame.OutlineWidth(w, h);
+            float lw = PinFrame.OutlineWidth(w, h, item.WidthK);
             ring.AddRectangle(RectangleF.Inflate(outer, -lw, -lw));
             bandRef = lw;
         }
         else
         {
             var content = new RectangleF(outer.X + ins.L, outer.Y + ins.T, Math.Max(1, w - ins.L - ins.R), Math.Max(1, h - ins.T - ins.B));
-            AddRounded(ring, content, PinFrame.InnerRadius(style, w, h));
+            AddRounded(ring, content, PinFrame.InnerRadius(style, w, h, item.WidthK));
             bandRef = Math.Min(Math.Min(ins.L, ins.R), Math.Min(ins.T, ins.B));
         }
         using var b = new SolidBrush(Color.White);

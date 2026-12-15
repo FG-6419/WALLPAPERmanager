@@ -2,6 +2,12 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.033 · 2026-12-15 17:59
+
+- Pinwand-Editor: Regler „Rahmenbreite“ (25 % bis 400 % der Standardbreite des Rahmenstils), für jedes Element einzeln. Gilt für alle Rahmenstile, Formen und Materialien – beim Passepartout wachsen Leiste und Karton gemeinsam, beim Polaroid der breitere untere Rand mit. Doppelklick auf die Beschriftung setzt auf 100 % zurück.
+- Der Rahmen nimmt höchstens zwei Drittel des Elements ein, damit vom Bild immer etwas zu sehen bleibt.
+- „Rahmen für alle übernehmen“ überträgt auch die Rahmenbreite.
+
 ## 1.0.032 · 2026-12-15 17:25
 
 - Pinwand: Rahmen-Materialien (Schritt 2 des Rahmeneditors). Im Editor unter „Material“: Gold, Silber, Chrom, Kupfer, Messing, Holz (Eiche, Nussbaum, Kirsche) oder glänzender Lack in der Rahmenfarbe. Licht kommt von oben links; Metalle mit feinem Schliff entlang der Leiste, Chrom mit Spiegelstreifen, Holz mit Maserung entlang der Leiste und Gehrungsfugen an den Ecken.
