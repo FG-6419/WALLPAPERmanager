@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Vortice.DCommon;
@@ -54,6 +54,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     private IWICImagingFactory? _wic;
     private Vortice.DirectWrite.IDWriteFactory? _dwrite;
     private ID2D1SolidColorBrush? _brush, _shadow, _placeholder;
+    private ID2D1StrokeStyle? _roundStroke;
     private ID2D1Bitmap1? _background;
     private string? _backgroundPath;
     // Live gerechnete Szene als Hintergrund
@@ -277,6 +278,11 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         _brush = _dc.CreateSolidColorBrush(new Color4(0.97f, 0.97f, 0.95f, 1f));
         _shadow = _dc.CreateSolidColorBrush(new Color4(0f, 0f, 0f, 0.10f));
         _placeholder = _dc.CreateSolidColorBrush(new Color4(0.12f, 0.12f, 0.12f, 1f));
+        // Rand von Formen: runde Ecken, sonst sticht die Linie an Kerben (Herz) weit ins Bild
+        _roundStroke = _d2dFactory!.CreateStrokeStyle(new StrokeStyleProperties
+        {
+            LineJoin = LineJoin.Round, StartCap = CapStyle.Round, EndCap = CapStyle.Round, MiterLimit = 1,
+        });
 
         _dxgiManager = MediaFactory.MFCreateDXGIDeviceManager();
         _dxgiManager.ResetDevice(_device).CheckError();
@@ -293,6 +299,9 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         _sceneBitmap?.Dispose();
         _scene?.Dispose();
         _brush?.Dispose(); _shadow?.Dispose(); _placeholder?.Dispose();
+        foreach (var sc in _shapes.Values) sc.Dispose();
+        _shapes.Clear();
+        _roundStroke?.Dispose(); _roundStroke = null;
         foreach (var f in _textFormats.Values) f.Dispose();
         _textFormats.Clear();
         _dwrite?.Dispose();
@@ -337,6 +346,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             _slots[item.Id].Layout();
         }
         PruneSharedPlaylists();
+        PruneShapes(_layout.Items);
         if (_backgroundPath != _layout.BackgroundImage)
         {
             _background?.Dispose();
@@ -365,6 +375,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     {
         var dc = _dc!;
         bool scene = RenderScene();   // vor BeginDraw: Direct3D zeichnet in die Szenen-Textur
+        PrepareShapes();              // vor BeginDraw: Schatten-Bilder der Formen (nur bei Änderungen)
         dc.BeginDraw();
         dc.Transform = Matrix3x2.Identity;
         dc.Clear(ToColor(_layout.BackgroundColor));
@@ -428,7 +439,259 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         var outer = new System.Drawing.RectangleF(g.Cx - g.W / 2, g.Cy - g.H / 2, g.W, g.H);
         float radius = PinFrame.Radius(style, g.W, g.H);
         var brush = _brush!;
+        var content = g.Content;
+        float dw = g.W, dh = g.H;   // Maße für Befestigungen
 
+        if (item.Shape != PinShape.Rectangle)
+        {
+            DrawShapedBody(dc, item, slot, g, itemTransform);
+            dw = content.Width; dh = content.Height;
+            // Schilder innerhalb der Form
+            float k = PinShapes.BadgeScale(item);
+            content = new Rect(g.Cx - content.Width * k / 2, g.Cy - content.Height * k / 2, content.Width * k, content.Height * k);
+        }
+        else
+        {
+            DrawRectBody(dc, item, slot, g, outer, radius, style, brush);
+            if (style == PinFrameStyle.Outline)
+            {
+                float lw = PinFrame.OutlineWidth(g.W, g.H);
+                brush.Color = ToColor(item.FrameColor);
+                dc.DrawRectangle(new Rect(outer.X + lw / 2, outer.Y + lw / 2, outer.Width - lw, outer.Height - lw), brush, lw);
+            }
+        }
+
+        // Steuerung auf dem Desktop: Pause-Symbol bzw. Schild "▶ 0,5×" / "◀ 2×" oben rechts im Inhalt
+        if (slot.Frozen) DrawModeBadge(dc, brush, content, slot.Mode, slot.Speed);
+        // Marker A/B oben links: bei aktiver Schleife oder während ein Marker mit dem Mausrad eingestellt wird
+        char edit = _markerEdit.TryGetValue(item.Id, out var me) ? me : '\0';
+        if (slot.IsSingleVideo && (item.LoopA != null || item.LoopB != null) && (slot.LoopActive || edit != '\0'))
+            DrawLoopBadge(dc, brush, content, item, edit);
+
+        // Befestigung (unabhängig vom Rahmenstil)
+        var accent = Color.FromArgb(item.AccentColor);
+        var dec = item.Decoration;
+        if (PinFrame.IsTape(dec))
+        {
+            brush.Color = new Color4(accent.R / 255f, accent.G / 255f, accent.B / 255f, 0.78f);
+            foreach (var t in PinFrame.TapeStrips(dec, dw, dh))
+            {
+                var c = new Vector2(g.Cx + t.Cx, g.Cy + t.Cy);
+                dc.Transform = Matrix3x2.CreateRotation(t.Angle * MathF.PI / 180, c) * itemTransform;
+                dc.FillRectangle(new Rect(c.X - t.W / 2, c.Y - t.H / 2, t.W, t.H), brush);
+            }
+            dc.Transform = itemTransform;
+        }
+        else if (PinFrame.IsPin(dec))
+        {
+            foreach (var p in PinFrame.PinHeads(dec, style, dw, dh))
+                DrawPinHead(dc, brush, g.Cx + p.Cx, g.Cy + p.Cy, p.R, accent);
+        }
+        else if (dec == PinDecoration.Clip)
+        {
+            var (o, i, sw) = PinFrame.Clip(dw, dh);
+            var oo = new System.Drawing.RectangleF(g.Cx + o.X, g.Cy + o.Y, o.Width, o.Height);
+            var ii = new System.Drawing.RectangleF(g.Cx + i.X, g.Cy + i.Y, i.Width, i.Height);
+            brush.Color = new Color4(0, 0, 0, 0.25f);   // Schatten
+            dc.DrawRoundedRectangle(new RoundedRectangle(new System.Drawing.RectangleF(oo.X + sw * 0.6f, oo.Y + sw, oo.Width, oo.Height), oo.Width / 2, oo.Width / 2), brush, sw);
+            brush.Color = new Color4(accent.R / 255f, accent.G / 255f, accent.B / 255f, 1f);
+            dc.DrawRoundedRectangle(new RoundedRectangle(oo, oo.Width / 2, oo.Width / 2), brush, sw);
+            dc.DrawRoundedRectangle(new RoundedRectangle(ii, ii.Width / 2, ii.Width / 2), brush, sw);
+        }
+    }
+
+    /// <summary>
+    /// Zwischengespeicherte Geometrie einer Form: Umriss und Rand-Ringe (Rand = Umriss verbreitert ∩ Umriss).
+    /// Wird nur neu berechnet, wenn sich Form, Größe, Position oder Rahmenstil ändern.
+    /// </summary>
+    private sealed class ShapeCache : IDisposable
+    {
+        public string Key = "";
+        public ID2D1PathGeometry? Outline;
+        public readonly List<(ID2D1PathGeometry Geo, int Argb)> Rings = new();
+        /// <summary>Fertig gerechneter Schatten (jedes Bild neu zu glätten wäre teuer) und seine Lage.</summary>
+        public ID2D1Bitmap1? Shadow;
+        public Rect ShadowRect;
+        public void Dispose()
+        {
+            Shadow?.Dispose(); Shadow = null;
+            Outline?.Dispose();
+            foreach (var r in Rings) r.Geo.Dispose();
+            Rings.Clear();
+        }
+    }
+
+    private readonly Dictionary<Guid, ShapeCache> _shapes = new();
+
+    private ShapeCache GetShape(PinItem item, ItemGeometry g)
+    {
+        var content = g.Content;
+        string key = FormattableString.Invariant(
+            $"{item.Shape}|{item.ShapePoints}|{item.ShapeInner}|{item.FrameStyle}|{item.FrameColor}|{item.Shadow}|{g.Cx:0.##}|{g.Cy:0.##}|{g.W:0.##}|{g.H:0.##}");
+        if (_shapes.TryGetValue(item.Id, out var c) && c.Key == key) return c;
+        c?.Dispose();
+        c = new ShapeCache { Key = key };
+        _shapes[item.Id] = c;
+
+        var pts = PinShapes.Outline(item, g.W, g.H);
+        c.Outline = _d2dFactory!.CreatePathGeometry();
+        using (var sink = c.Outline.Open())
+        {
+            sink.BeginFigure(new Vector2(g.Cx + pts[0].X, g.Cy + pts[0].Y), FigureBegin.Filled);
+            for (int i = 1; i < pts.Length; i++) sink.AddLine(new Vector2(g.Cx + pts[i].X, g.Cy + pts[i].Y));
+            sink.EndFigure(FigureEnd.Closed);
+            sink.Close();
+        }
+
+        // Rand innen am Umriss: Linie doppelt so breit, nur der Teil innerhalb des Umrisses
+        var style = item.FrameStyle;
+        if (style == PinFrameStyle.Passepartout)
+        {
+            float o = PinFrame.PassepartoutOuter(content.Width, content.Height), m = PinShapes.MatWidth(content.Width, content.Height);
+            AddRing(c, 2 * (o + m) + 3, unchecked((int)0x2E000000));   // feine Schattenkante zum Bild
+            AddRing(c, 2 * (o + m), PinColors.Mat);
+            AddRing(c, 2 * o, item.FrameColor);
+        }
+        else
+        {
+            float b = PinShapes.BorderWidth(style, content.Width, content.Height);
+            if (b > 0) AddRing(c, 2 * b, item.FrameColor);
+        }
+        if (item.Shadow)
+        {
+            try { RenderShadow(c, content); }
+            catch (Exception ex) { Log.Write("Schatten: " + ex.Message); c.Shadow?.Dispose(); c.Shadow = null; }
+        }
+        return c;
+    }
+
+    /// <summary>
+    /// Schatten der Form einmal in ein Bild rechnen (4 weiche Stufen wie beim Rechteck).
+    /// Läuft vor BeginDraw des Bildschirms, mit eigenem Zeichenvorgang auf dem Schatten-Bild.
+    /// </summary>
+    private void RenderShadow(ShapeCache c, Rect content)
+    {
+        var dc = _dc!;
+        float s = Math.Max(3f, Math.Min(content.Width, content.Height) * 0.018f);
+        var bounds = c.Outline!.GetBounds();
+        float pad = 2 * s + 2;
+        float x0 = bounds.Left - pad, y0 = bounds.Top - pad;
+        int w = (int)Math.Ceiling(bounds.Right - bounds.Left + 2 * pad + s), h = (int)Math.Ceiling(bounds.Bottom - bounds.Top + 2 * pad + s);
+        c.Shadow = dc.CreateBitmap(new SizeI(Math.Max(1, w), Math.Max(1, h)), IntPtr.Zero, 0, new BitmapProperties1(
+            new PixelFormat(Format.B8G8R8A8_UNorm, AlphaMode.Premultiplied), 96, 96, BitmapOptions.Target));
+        c.ShadowRect = new Rect(x0, y0, w, h);
+        dc.Target = c.Shadow;
+        try
+        {
+            dc.BeginDraw();
+            dc.Transform = Matrix3x2.CreateTranslation(-x0 + s * 0.5f, -y0 + s * 0.9f);
+            dc.Clear(new Color4(0, 0, 0, 0));
+            for (int i = 1; i <= 4; i++)
+            {
+                float grow = s * i / 3f;
+                dc.FillGeometry(c.Outline, _shadow!);
+                dc.DrawGeometry(c.Outline, _shadow!, 2 * grow, _roundStroke);
+            }
+            dc.Transform = Matrix3x2.Identity;
+            dc.EndDraw().CheckError();
+        }
+        finally { dc.Target = _target; }
+    }
+
+    /// <summary>Formen vor dem Zeichnen vorbereiten (Geometrie, Rand, Schatten-Bild) – nur bei Änderungen.</summary>
+    private void PrepareShapes()
+    {
+        foreach (var item in _layout.Items)
+            if (item.Shape != PinShape.Rectangle && _slots.ContainsKey(item.Id)) GetShape(item, Geometry(item));
+    }
+
+    private void AddRing(ShapeCache c, float strokeWidth, int argb)
+    {
+        using var widened = _d2dFactory!.CreatePathGeometry();
+        using (var sink = widened.Open())
+        {
+            c.Outline!.Widen(strokeWidth, _roundStroke, null, 0.25f, sink);
+            sink.Close();
+        }
+        var ring = _d2dFactory.CreatePathGeometry();
+        using (var sink = ring.Open())
+        {
+            widened.CombineWithGeometry(c.Outline, CombineMode.Intersect, null, 0.25f, sink);
+            sink.Close();
+        }
+        c.Rings.Add((ring, argb));
+    }
+
+    /// <summary>Zwischenspeicher der Formen von Elementen, die es nicht mehr gibt, freigeben.</summary>
+    private void PruneShapes(IEnumerable<PinItem> items)
+    {
+        if (_shapes.Count == 0) return;
+        var ids = items.Select(i => i.Id).ToHashSet();
+        foreach (var id in _shapes.Keys.Where(k => !ids.Contains(k)).ToList())
+        {
+            _shapes[id].Dispose();
+            _shapes.Remove(id);
+        }
+    }
+
+    /// <summary>
+    /// Rahmen in Form (Kreis, Stern, Herz …): Schatten, Inhalt in den Umriss gefüllt (Bitmap-Pinsel statt
+    /// Masken-Ebene – deutlich sparsamer) und darüber der zwischengespeicherte Rand.
+    /// </summary>
+    private void DrawShapedBody(ID2D1DeviceContext dc, PinItem item, Slot slot, ItemGeometry g, Matrix3x2 itemTransform)
+    {
+        var brush = _brush!;
+        var content = g.Content;
+        var shape = GetShape(item, g);
+        var geo = shape.Outline!;
+
+        if (shape.Shadow != null)
+            dc.DrawBitmap(shape.Shadow, shape.ShadowRect, 1f, Vortice.Direct2D1.BitmapInterpolationMode.Linear, null);
+
+        var bmp = slot.Bitmap;
+        if (bmp == null) dc.FillGeometry(geo, _placeholder!);
+        else if (item.Fit == PinFit.Fill)
+        {
+            // Bildausschnitt (wie beim Rechteck zugeschnitten) per Pinsel-Transformation auf die Formfläche legen
+            var ps = slot.ContentSize;
+            var src = CoverSource(ps.Width, ps.Height, content.Width, content.Height);
+            var m = Matrix3x2.CreateTranslation(-src.Left, -src.Top)
+                    * Matrix3x2.CreateScale(content.Width / src.Width, content.Height / src.Height)
+                    * Matrix3x2.CreateTranslation(content.Left, content.Top);
+            using var bb = dc.CreateBitmapBrush(bmp,
+                new BitmapBrushProperties1(ExtendMode.Clamp, ExtendMode.Clamp, Vortice.Direct2D1.InterpolationMode.Linear),
+                new BrushProperties(1f, m));
+            dc.FillGeometry(geo, bb);
+        }
+        else
+        {
+            // Einpassen: Rand der Form bleibt dunkel – mit Masken-Ebene (selten genutzt)
+            dc.FillGeometry(geo, _placeholder!);
+            dc.PushLayer(new LayerParameters1
+            {
+                ContentBounds = content,
+                GeometricMask = geo,
+                MaskAntialiasMode = Vortice.Direct2D1.AntialiasMode.PerPrimitive,
+                MaskTransform = Matrix3x2.Identity,
+                Opacity = 1f,
+            }, null!);
+            var ps = slot.ContentSize;
+            dc.DrawBitmap(bmp, FitRect(ps.Width, ps.Height, content), 1f,
+                Vortice.Direct2D1.BitmapInterpolationMode.Linear, null);
+            dc.PopLayer();
+        }
+
+        foreach (var (ring, argb) in shape.Rings)
+        {
+            brush.Color = ToColor(argb);
+            dc.FillGeometry(ring, brush);
+        }
+    }
+
+    /// <summary>Rechteckiger Rahmen (bisherige Stile): Schatten, Rahmenfläche und Inhalt.</summary>
+    private void DrawRectBody(ID2D1DeviceContext dc, PinItem item, Slot slot, ItemGeometry g,
+        System.Drawing.RectangleF outer, float radius, PinFrameStyle style, ID2D1SolidColorBrush brush)
+    {
         if (item.Shadow)
         {
             float s = Math.Max(3f, Math.Min(g.W, g.H) * 0.018f);
@@ -502,51 +765,6 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         {
             dc.PopLayer();
             mask.Dispose();
-        }
-
-        if (style == PinFrameStyle.Outline)
-        {
-            float lw = PinFrame.OutlineWidth(g.W, g.H);
-            brush.Color = ToColor(item.FrameColor);
-            dc.DrawRectangle(new Rect(outer.X + lw / 2, outer.Y + lw / 2, outer.Width - lw, outer.Height - lw), brush, lw);
-        }
-
-        // Steuerung auf dem Desktop: Pause-Symbol bzw. Schild "▶ 0,5×" / "◀ 2×" oben rechts im Inhalt
-        if (slot.Frozen) DrawModeBadge(dc, brush, content, slot.Mode, slot.Speed);
-        // Marker A/B oben links: bei aktiver Schleife oder während ein Marker mit dem Mausrad eingestellt wird
-        char edit = _markerEdit.TryGetValue(item.Id, out var me) ? me : '\0';
-        if (slot.IsSingleVideo && (item.LoopA != null || item.LoopB != null) && (slot.LoopActive || edit != '\0'))
-            DrawLoopBadge(dc, brush, content, item, edit);
-
-        // Befestigung (unabhängig vom Rahmenstil)
-        var accent = Color.FromArgb(item.AccentColor);
-        var dec = item.Decoration;
-        if (PinFrame.IsTape(dec))
-        {
-            brush.Color = new Color4(accent.R / 255f, accent.G / 255f, accent.B / 255f, 0.78f);
-            foreach (var t in PinFrame.TapeStrips(dec, g.W, g.H))
-            {
-                var c = new Vector2(g.Cx + t.Cx, g.Cy + t.Cy);
-                dc.Transform = Matrix3x2.CreateRotation(t.Angle * MathF.PI / 180, c) * itemTransform;
-                dc.FillRectangle(new Rect(c.X - t.W / 2, c.Y - t.H / 2, t.W, t.H), brush);
-            }
-            dc.Transform = itemTransform;
-        }
-        else if (PinFrame.IsPin(dec))
-        {
-            foreach (var p in PinFrame.PinHeads(dec, style, g.W, g.H))
-                DrawPinHead(dc, brush, g.Cx + p.Cx, g.Cy + p.Cy, p.R, accent);
-        }
-        else if (dec == PinDecoration.Clip)
-        {
-            var (o, i, sw) = PinFrame.Clip(g.W, g.H);
-            var oo = new System.Drawing.RectangleF(g.Cx + o.X, g.Cy + o.Y, o.Width, o.Height);
-            var ii = new System.Drawing.RectangleF(g.Cx + i.X, g.Cy + i.Y, i.Width, i.Height);
-            brush.Color = new Color4(0, 0, 0, 0.25f);   // Schatten
-            dc.DrawRoundedRectangle(new RoundedRectangle(new System.Drawing.RectangleF(oo.X + sw * 0.6f, oo.Y + sw, oo.Width, oo.Height), oo.Width / 2, oo.Width / 2), brush, sw);
-            brush.Color = new Color4(accent.R / 255f, accent.G / 255f, accent.B / 255f, 1f);
-            dc.DrawRoundedRectangle(new RoundedRectangle(oo, oo.Width / 2, oo.Width / 2), brush, sw);
-            dc.DrawRoundedRectangle(new RoundedRectangle(ii, ii.Width / 2, ii.Width / 2), brush, sw);
         }
     }
 
@@ -678,6 +896,12 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         float w = (float)(Math.Clamp(item.W, 0.01, 1) * _bounds.Width);
         float h = (float)(Math.Clamp(item.H, 0.01, 1) * _bounds.Height);
         float cx = (float)(item.X * _bounds.Width), cy = (float)(item.Y * _bounds.Height);
+        if (item.Shape != PinShape.Rectangle)
+        {
+            // Form: Inhalt füllt die Form, der Rand liegt innen auf dem Umriss
+            var (bw, bh) = PinShapes.Box(item, w, h);
+            return new ItemGeometry(cx, cy, w, h, new Rect(cx - bw / 2, cy - bh / 2, Math.Max(1, bw), Math.Max(1, bh)));
+        }
         var i = PinFrame.Insets(item.FrameStyle, w, h);
         var content = new Rect(cx - w / 2 + i.L, cy - h / 2 + i.T, Math.Max(1, w - i.L - i.R), Math.Max(1, h - i.T - i.B));
         return new ItemGeometry(cx, cy, w, h, content);

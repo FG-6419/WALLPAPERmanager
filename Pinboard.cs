@@ -87,6 +87,131 @@ internal static class PathCache
 /// Klassisch + Befestigung umgewandelt; neue Stile hängen hinten an, damit gespeicherte Werte gültig bleiben.</summary>
 public enum PinFrameStyle { None = 0, Thin = 1, Classic = 2, Polaroid = 3, Rounded = 4, LegacyTape = 5, LegacyPin = 6, Wide = 7, Passepartout = 8, Film = 9, Outline = 10 }
 
+/// <summary>Umriss eines Rahmens. Rechteck = bisheriges Verhalten (Rahmenstile mit Ecken).</summary>
+public enum PinShape { Rectangle, Circle, Ellipse, Star, Heart, Polygon }
+
+/// <summary>
+/// Formen für Rahmen: Umriss als Punktliste (Element-Koordinaten, Mitte = 0/0) – gemeinsam für Desktop-Renderer
+/// und Editor. Das Video wird in den Umriss "ausgestanzt", der Rand läuft innen entlang des Umrisses.
+/// </summary>
+public static class PinShapes
+{
+    public static readonly PinShape[] All = Enum.GetValues<PinShape>();
+
+    public static string Label(PinShape s) => s switch
+    {
+        PinShape.Rectangle => "Rechteck",
+        PinShape.Circle => "Kreis",
+        PinShape.Ellipse => "Oval (füllt das Element)",
+        PinShape.Star => "Stern",
+        PinShape.Heart => "Herz",
+        PinShape.Polygon => "Vieleck",
+        _ => s.ToString(),
+    };
+
+    public static bool HasPoints(PinShape s) => s is PinShape.Star or PinShape.Polygon;
+
+    /// <summary>Größe der Form im Element: Oval füllt es, die übrigen Formen behalten ihre Proportionen.</summary>
+    public static (float W, float H) Box(PinItem item, float w, float h)
+    {
+        if (item.Shape is PinShape.Rectangle or PinShape.Ellipse) return (w, h);
+        float s = Math.Min(w, h);
+        return (s, s);
+    }
+
+    /// <summary>Breite des Randes entlang des Umrisses (0 = ohne Rand).</summary>
+    public static float BorderWidth(PinFrameStyle style, float bw, float bh) => style switch
+    {
+        PinFrameStyle.None => 0,
+        PinFrameStyle.Outline => PinFrame.OutlineWidth(bw, bh),
+        PinFrameStyle.Thin => PinFrame.Insets(PinFrameStyle.Thin, bw, bh).L,
+        PinFrameStyle.Wide => PinFrame.Insets(PinFrameStyle.Wide, bw, bh).L,
+        _ => PinFrame.Insets(PinFrameStyle.Classic, bw, bh).L,
+    };
+
+    /// <summary>Breite des Kartons beim Passepartout (zusätzlich zur Rahmenleiste).</summary>
+    public static float MatWidth(float bw, float bh) => Math.Max(6f, Math.Min(bw, bh) * 0.065f);
+
+    /// <summary>Bereich innerhalb der Form für Schilder (Pause, Tempo, Marker), relativ zur Formgröße.</summary>
+    public static float BadgeScale(PinItem item) => item.Shape switch
+    {
+        PinShape.Circle or PinShape.Ellipse => 0.68f,
+        PinShape.Heart => 0.55f,
+        PinShape.Star => (float)Math.Clamp(item.ShapeInner, 0.2, 0.85) * 0.68f,
+        PinShape.Polygon => 0.62f,
+        _ => 1f,
+    };
+
+    /// <summary>Umriss als geschlossenes Vieleck in Element-Koordinaten (Mitte = 0/0).</summary>
+    public static PointF[] Outline(PinItem item, float w, float h)
+    {
+        var (bw, bh) = Box(item, w, h);
+        switch (item.Shape)
+        {
+            case PinShape.Circle:
+            case PinShape.Ellipse:
+            {
+                int n = 160;
+                var p = new PointF[n];
+                for (int i = 0; i < n; i++)
+                {
+                    double a = i * 2 * Math.PI / n;
+                    p[i] = new PointF((float)(Math.Cos(a) * bw / 2), (float)(Math.Sin(a) * bh / 2));
+                }
+                return p;
+            }
+            case PinShape.Star:
+            {
+                int n = Math.Clamp(item.ShapePoints, 3, 24);
+                double inner = Math.Clamp(item.ShapeInner, 0.2, 0.85);
+                var p = new PointF[2 * n];
+                for (int i = 0; i < 2 * n; i++)
+                {
+                    double a = -Math.PI / 2 + i * Math.PI / n, r = i % 2 == 0 ? 1 : inner;
+                    p[i] = new PointF((float)(Math.Cos(a) * r), (float)(Math.Sin(a) * r));
+                }
+                return FitInto(p, bw, bh);
+            }
+            case PinShape.Polygon:
+            {
+                int n = Math.Clamp(item.ShapePoints, 3, 24);
+                var p = new PointF[n];
+                for (int i = 0; i < n; i++)
+                {
+                    double a = -Math.PI / 2 + i * 2 * Math.PI / n;
+                    p[i] = new PointF((float)Math.Cos(a), (float)Math.Sin(a));
+                }
+                return FitInto(p, bw, bh);
+            }
+            case PinShape.Heart:
+            {
+                int n = 180;
+                var p = new PointF[n];
+                for (int i = 0; i < n; i++)
+                {
+                    double t = i * 2 * Math.PI / n, s = Math.Sin(t);
+                    double x = 16 * s * s * s;
+                    double y = 13 * Math.Cos(t) - 5 * Math.Cos(2 * t) - 2 * Math.Cos(3 * t) - Math.Cos(4 * t);
+                    p[i] = new PointF((float)x, (float)-y);   // y nach unten
+                }
+                return FitInto(p, bw, bh);
+            }
+            default:
+                return new[] { new PointF(-w / 2, -h / 2), new PointF(w / 2, -h / 2), new PointF(w / 2, h / 2), new PointF(-w / 2, h / 2) };
+        }
+    }
+
+    /// <summary>Punkte gleichmäßig skaliert und mittig in eine Box der Größe w×h einpassen.</summary>
+    private static PointF[] FitInto(PointF[] p, float w, float h)
+    {
+        float minX = p.Min(q => q.X), maxX = p.Max(q => q.X), minY = p.Min(q => q.Y), maxY = p.Max(q => q.Y);
+        float s = Math.Min(w / Math.Max(1e-6f, maxX - minX), h / Math.Max(1e-6f, maxY - minY));
+        float cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+        for (int i = 0; i < p.Length; i++) p[i] = new PointF((p[i].X - cx) * s, (p[i].Y - cy) * s);
+        return p;
+    }
+}
+
 /// <summary>Befestigung bzw. Verzierung – unabhängig vom Rahmenstil.</summary>
 public enum PinDecoration { None, Pin, PinsTwo, PinsFour, TapeTop, TapeCorners, TapeAllCorners, TapeSides, Clip }
 
@@ -279,6 +404,13 @@ public sealed class PinItem
             else _frameStyle = value;
         }
     }
+
+    /// <summary>Umriss des Rahmens (Rechteck, Kreis, Oval, Stern, Herz, Vieleck).</summary>
+    public PinShape Shape { get; set; } = PinShape.Rectangle;
+    /// <summary>Stern: Anzahl Zacken; Vieleck: Anzahl Ecken.</summary>
+    public int ShapePoints { get; set; } = 5;
+    /// <summary>Stern: Innenradius relativ zum Außenradius (klein = spitze Zacken).</summary>
+    public double ShapeInner { get; set; } = 0.5;
 
     /// <summary>Befestigung/Verzierung, unabhängig vom Rahmen (Pinnnadeln, Klebeband, Büroklammer).</summary>
     public PinDecoration Decoration { get; set; } = PinDecoration.None;

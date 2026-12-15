@@ -2,6 +2,14 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.030 · 2026-12-15 16:16
+
+- Pinwand: Rahmenformen (Schritt 1 des Rahmeneditors). Im Editor unter „Form“: Rechteck, Kreis, Oval, Stern, Herz und Vieleck. Das Video bzw. Bild wird in die Form ausgestanzt; Rand, Passepartout und Schatten folgen dem Umriss.
+- Stern: Zackenzahl (3–24) und Zackentiefe einstellbar; Vieleck: Anzahl der Ecken. Kreis, Stern, Herz und Vieleck behalten ihre Proportionen, das Oval füllt das ganze Element.
+- Rahmenstile auf Formen: Schmal, Klassisch, Breit und Kontur bestimmen die Randbreite, Passepartout zeigt Rahmenleiste plus Karton. Befestigungen (Pinnnadel, Klebeband, Büroklammer) richten sich nach der Form; Pause- und Tempo-Schilder liegen innerhalb der Form.
+- „Rahmen für alle übernehmen“ überträgt auch die Form.
+- Sparsam: Umriss, Rand und Schatten werden nur bei Änderungen neu berechnet – Formen brauchen nicht mehr Rechenzeit als rechteckige Rahmen.
+
 ## 1.0.029 · 2026-12-15 13:29
 
 - Rahmen-Menü auf dem Desktop: Bei Rahmen mit einem Ordner als Quelle gibt es „Nächstes Video aus dem Ordner“ – lädt sofort die nächste Datei. Funktioniert auch, wenn der Rahmen angehalten ist oder in Schleife läuft; der Modus bleibt dabei erhalten.

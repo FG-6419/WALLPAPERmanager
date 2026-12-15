@@ -338,7 +338,7 @@ internal sealed class PinboardCanvas : Control
     {
         int pw = Math.Max(1, (int)Math.Round(w * scale)), ph = Math.Max(1, (int)Math.Round(h * scale));
         string thumbSource = ThumbnailSource(item);
-        string key = $"{thumbSource}|{item.FrameStyle}|{item.Decoration}|{item.FrameColor}|{item.AccentColor}|{item.Fit}|{item.Shadow}|{pw}x{ph}";
+        string key = $"{thumbSource}|{item.FrameStyle}|{item.Shape}|{item.ShapePoints}|{item.ShapeInner}|{item.Decoration}|{item.FrameColor}|{item.AccentColor}|{item.Fit}|{item.Shadow}|{pw}x{ph}";
         if (_cache.TryGetValue(item.Id, out var c) && c.Key == key) return c;
         c?.Bitmap.Dispose();
 
@@ -468,6 +468,17 @@ internal sealed class PinboardCanvas : Control
 
         var style = item.FrameStyle;
         float radius = PinFrame.Radius(style, w, h);
+        float dw = w, dh = h;   // Maße für Befestigungen
+        RectangleF content;
+        if (item.Shape != PinShape.Rectangle)
+        {
+            var box = DrawShapedBody(g, item, w, h, thumbSource);
+            dw = box.Width; dh = box.Height;
+            float k = PinShapes.BadgeScale(item);
+            content = new RectangleF(-box.Width * k / 2, -box.Height * k / 2, box.Width * k, box.Height * k);
+        }
+        else
+        {
         if (item.Shadow)
         {
             float sh = Math.Max(3f, Math.Min(w, h) * 0.018f);
@@ -503,7 +514,7 @@ internal sealed class PinboardCanvas : Control
             }
         }
         var ins = PinFrame.Insets(style, w, h);
-        var content = new RectangleF(outer.X + ins.L, outer.Y + ins.T, Math.Max(1, w - ins.L - ins.R), Math.Max(1, h - ins.T - ins.B));
+        content = new RectangleF(outer.X + ins.L, outer.Y + ins.T, Math.Max(1, w - ins.L - ins.R), Math.Max(1, h - ins.T - ins.B));
 
         float inner = PinFrame.InnerRadius(style, w, h);
         GraphicsPath? clip = null;
@@ -540,6 +551,7 @@ internal sealed class PinboardCanvas : Control
             using var pen = new Pen(Color.FromArgb(item.FrameColor), lw);
             g.DrawRectangle(pen, outer.X + lw / 2, outer.Y + lw / 2, outer.Width - lw, outer.Height - lw);
         }
+        }
 
         // Befestigung (wie auf dem Desktop)
         var accent = Color.FromArgb(item.AccentColor);
@@ -547,7 +559,7 @@ internal sealed class PinboardCanvas : Control
         if (PinFrame.IsTape(dec))
         {
             using var tb = new SolidBrush(Color.FromArgb(200, accent));
-            foreach (var t in PinFrame.TapeStrips(dec, w, h))
+            foreach (var t in PinFrame.TapeStrips(dec, dw, dh))
             {
                 var ts = g.Save();
                 g.TranslateTransform(t.Cx, t.Cy);
@@ -562,7 +574,7 @@ internal sealed class PinboardCanvas : Control
             using var head = new SolidBrush(Color.FromArgb(255, accent));
             using var dim = new SolidBrush(Color.FromArgb(46, 0, 0, 0));
             using var hi = new SolidBrush(Color.FromArgb(140, 255, 255, 255));
-            foreach (var p in PinFrame.PinHeads(dec, style, w, h))
+            foreach (var p in PinFrame.PinHeads(dec, style, dw, dh))
             {
                 float r = p.R;
                 g.FillEllipse(shadowB, p.Cx + r * 0.35f - r, p.Cy + r * 0.5f - r, 2 * r, 2 * r);
@@ -574,7 +586,7 @@ internal sealed class PinboardCanvas : Control
         }
         else if (dec == PinDecoration.Clip)
         {
-            var (o, i, sw) = PinFrame.Clip(w, h);
+            var (o, i, sw) = PinFrame.Clip(dw, dh);
             using var shadowPen = new Pen(Color.FromArgb(64, 0, 0, 0), sw);
             using (var sp = RoundedRect(new RectangleF(o.X + sw * 0.6f, o.Y + sw, o.Width, o.Height), o.Width / 2)) g.DrawPath(shadowPen, sp);
             using var pen = new Pen(Color.FromArgb(255, accent), sw);
@@ -595,6 +607,73 @@ internal sealed class PinboardCanvas : Control
             g.DrawString(badge, f, Brushes.White, r.X + 4, r.Y + 1);
         }
         g.Restore(st);
+    }
+
+    /// <summary>Rahmen in Form (wie auf dem Desktop): Schatten, Vorschaubild im Umriss, Rand innen am Umriss. Gibt die Formgröße zurück.</summary>
+    private static RectangleF DrawShapedBody(Graphics g, PinItem item, float w, float h, string thumbSource)
+    {
+        var pts = PinShapes.Outline(item, w, h);
+        var (bw, bh) = PinShapes.Box(item, w, h);
+        var box = new RectangleF(-bw / 2, -bh / 2, bw, bh);
+        using var path = new GraphicsPath();
+        path.AddPolygon(pts);
+
+        if (item.Shadow)
+        {
+            float sh = Math.Max(3f, Math.Min(bw, bh) * 0.018f);
+            using var b = new SolidBrush(Color.FromArgb(26, 0, 0, 0));
+            var st = g.Save();
+            g.TranslateTransform(sh * 0.5f, sh * 0.9f);
+            for (int i = 1; i <= 4; i++)
+            {
+                using var pen = new Pen(b, 2 * sh * i / 3f) { LineJoin = LineJoin.Round };
+                g.FillPath(b, path);
+                g.DrawPath(pen, path);
+            }
+            g.Restore(st);
+        }
+
+        var oldClip = g.Clip;
+        g.SetClip(path, CombineMode.Intersect);
+        var thumb = ShellThumbnail.Get(thumbSource);
+        if (thumb != null)
+        {
+            if (item.Fit == PinFit.Fill) DrawCover(g, thumb, box);
+            else
+            {
+                using var dark = new SolidBrush(Color.FromArgb(30, 30, 30));
+                g.FillRectangle(dark, box);
+                float sc = Math.Min(box.Width / thumb.Width, box.Height / thumb.Height);
+                float tw = thumb.Width * sc, th = thumb.Height * sc;
+                g.DrawImage(thumb, box.X + (box.Width - tw) / 2, box.Y + (box.Height - th) / 2, tw, th);
+            }
+        }
+        else
+        {
+            using var dark = new SolidBrush(Color.FromArgb(60, 60, 60));
+            g.FillRectangle(dark, box);
+        }
+
+        // Rand: doppelt breite Linie auf dem Umriss, die äußere Hälfte schneidet der Clip ab
+        var style = item.FrameStyle;
+        if (style == PinFrameStyle.Passepartout)
+        {
+            float o = PinFrame.PassepartoutOuter(bw, bh), m = PinShapes.MatWidth(bw, bh);
+            using (var edge = RoundPen(Color.FromArgb(46, 0, 0, 0), 2 * (o + m) + 3)) g.DrawPath(edge, path);
+            using (var mat = RoundPen(Color.FromArgb(PinColors.Mat), 2 * (o + m))) g.DrawPath(mat, path);
+            using (var fp = RoundPen(Color.FromArgb(item.FrameColor), 2 * o)) g.DrawPath(fp, path);
+        }
+        else
+        {
+            float bWidth = PinShapes.BorderWidth(style, bw, bh);
+            if (bWidth > 0) { using var fp = RoundPen(Color.FromArgb(item.FrameColor), 2 * bWidth); g.DrawPath(fp, path); }
+        }
+        g.Clip = oldClip;
+        oldClip.Dispose();
+        return box;
+
+        // runde Ecken, sonst sticht die Linie an Kerben (Herz) weit ins Bild
+        static Pen RoundPen(Color c, float width) => new(c, width) { LineJoin = LineJoin.Round };
     }
 
     private void DrawSelection(Graphics g, PinItem item, float scale)

@@ -31,6 +31,11 @@ internal sealed class PinboardEditor : Form
     private readonly Label _lblSource = new() { AutoSize = false, Width = 200, Height = 54 };
     private readonly Button _btnSource = new() { Text = "Quelle ändern…", Width = 196, Height = 28, Margin = new Padding(3, 2, 3, 3) };
     private readonly ComboBox _cmbFrame = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 196 };
+    private readonly ComboBox _cmbShape = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 196 };
+    private readonly Label _lblPoints = new() { Text = "Zacken", AutoSize = true, Margin = new Padding(3, 6, 3, 2) };
+    private readonly NumericUpDown _numPoints = new() { Minimum = 3, Maximum = 24, Value = 5, Width = 80 };
+    private readonly Label _lblInner = new() { Text = "Zackentiefe (Innenradius in %)", AutoSize = true, Margin = new Padding(3, 6, 3, 2) };
+    private readonly NumericUpDown _numInner = new() { Minimum = 20, Maximum = 85, Value = 50, Increment = 5, Width = 80 };
     private readonly SwatchPicker _frameColor;
     private readonly SwatchPicker _accentColor;
     private readonly Label _lblAccent = new() { Text = "Farbe der Befestigung", AutoSize = true, Margin = new Padding(3, 8, 3, 2) };
@@ -199,6 +204,16 @@ internal sealed class PinboardEditor : Form
         sourceMenu.Items.Add("Ordner wählen…", null, (_, _) => ChangeSource(folder: true));
         _btnSource.Click += (_, _) => sourceMenu.Show(_btnSource, new Point(0, _btnSource.Height));
 
+        flow.Controls.Add(Caption("Form"));
+        foreach (var s in PinShapes.All) _cmbShape.Items.Add(PinShapes.Label(s));
+        flow.Controls.Add(_cmbShape);
+        _tip.SetToolTip(_cmbShape, "Umriss des Rahmens – das Video wird in die Form ausgestanzt.\n" +
+            "Kreis, Stern, Herz und Vieleck behalten ihre Proportionen, das Oval füllt das ganze Element.");
+        flow.Controls.Add(_lblPoints);
+        flow.Controls.Add(_numPoints);
+        flow.Controls.Add(_lblInner);
+        flow.Controls.Add(_numInner);
+
         flow.Controls.Add(Caption("Rahmen"));
         flow.Controls.Add(_cmbFrame);
         flow.Controls.Add(new Label { Text = "Rahmenfarbe", AutoSize = true, Margin = new Padding(3, 8, 3, 2) });
@@ -209,7 +224,7 @@ internal sealed class PinboardEditor : Form
         flow.Controls.Add(_accentColor);
         flow.Controls.Add(_chkShadow);
         flow.Controls.Add(_btnApplyAll);
-        _tip.SetToolTip(_btnApplyAll, "Rahmenstil, Befestigung, Farben und Schatten dieses Elements auf alle Elemente der Pinwand übertragen");
+        _tip.SetToolTip(_btnApplyAll, "Form, Rahmenstil, Befestigung, Farben und Schatten dieses Elements auf alle Elemente der Pinwand übertragen");
 
         flow.Controls.Add(Caption("Inhalt"));
         flow.Controls.Add(_cmbFit);
@@ -238,6 +253,13 @@ internal sealed class PinboardEditor : Form
                    "• Dateien aus dem Explorer hierher ziehen",
         });
 
+        _cmbShape.SelectedIndexChanged += (_, _) =>
+        {
+            EditStyle(i => i.Shape = PinShapes.All[Math.Max(0, _cmbShape.SelectedIndex)]);
+            UpdateShapeControls(_canvas.Selected);
+        };
+        _numPoints.ValueChanged += (_, _) => EditStyle(i => i.ShapePoints = (int)_numPoints.Value);
+        _numInner.ValueChanged += (_, _) => EditStyle(i => i.ShapeInner = (double)_numInner.Value / 100.0);
         _cmbFrame.SelectedIndexChanged += (_, _) => EditStyle(i => i.FrameStyle = PinFrame.Styles[Math.Max(0, _cmbFrame.SelectedIndex)]);
         _cmbDeco.SelectedIndexChanged += (_, _) => EditStyle(i =>
         {
@@ -371,12 +393,25 @@ internal sealed class PinboardEditor : Form
         if (_frameColor.Enabled != frame) _frameColor.Enabled = frame;
     }
 
+    /// <summary>Zacken/Ecken und Zackentiefe nur bei Stern bzw. Vieleck zeigen.</summary>
+    private void UpdateShapeControls(PinItem? i)
+    {
+        var shape = i?.Shape ?? PinShape.Rectangle;
+        bool points = PinShapes.HasPoints(shape), inner = shape == PinShape.Star;
+        _lblPoints.Text = shape == PinShape.Polygon ? "Ecken" : "Zacken";
+        _lblPoints.Visible = _numPoints.Visible = points;
+        _lblInner.Visible = _numInner.Visible = inner;
+    }
+
     private void ApplyFrameToAll()
     {
         var s = _canvas.Selected;
         if (s == null) return;
         foreach (var i in _canvas.Board.Items)
         {
+            i.Shape = s.Shape;
+            i.ShapePoints = s.ShapePoints;
+            i.ShapeInner = s.ShapeInner;
             i.FrameStyle = s.FrameStyle;
             i.Decoration = s.Decoration;
             i.FrameColor = s.FrameColor;
@@ -390,13 +425,16 @@ internal sealed class PinboardEditor : Form
     {
         var i = _canvas.Selected;
         _updatingProps = true;
-        foreach (Control c in new Control[] { _btnSource, _cmbFrame, _cmbDeco, _frameColor, _accentColor, _chkShadow, _btnApplyAll, _chkSound, _cmbFit, _numRotation })
+        foreach (Control c in new Control[] { _btnSource, _cmbShape, _numPoints, _numInner, _cmbFrame, _cmbDeco, _frameColor, _accentColor, _chkShadow, _btnApplyAll, _chkSound, _cmbFit, _numRotation })
             c.Enabled = i != null;
         _cmbOrder.Enabled = _chkDistinct.Enabled = _numSeconds.Enabled = i?.IsFolder == true;
         foreach (var b in _needsSelection) b.Enabled = i != null;
         if (i != null)
         {
             _lblSource.Text = (i.IsFolder ? "Ordner: " : "") + Path.GetFileName(i.Source.TrimEnd('\\')) + "\n" + Path.GetDirectoryName(i.Source);
+            _cmbShape.SelectedIndex = Math.Max(0, Array.IndexOf(PinShapes.All, i.Shape));
+            _numPoints.Value = Math.Clamp(i.ShapePoints, 3, 24);
+            _numInner.Value = (decimal)Math.Clamp(Math.Round(i.ShapeInner * 100), 20, 85);
             _cmbFrame.SelectedIndex = Math.Max(0, Array.IndexOf(PinFrame.Styles, i.FrameStyle));
             _cmbDeco.SelectedIndex = Math.Max(0, Array.IndexOf(PinFrame.Decorations, i.Decoration));
             _frameColor.Selected = i.FrameColor;
@@ -411,6 +449,7 @@ internal sealed class PinboardEditor : Form
             _numSeconds.Value = Math.Clamp(i.ImageSeconds, 1, 3600);
         }
         else _lblSource.Text = "(nichts ausgewählt – auf ein Element klicken)";
+        UpdateShapeControls(i);
         _updatingProps = false;
         UpdateUndoButtons();
     }
