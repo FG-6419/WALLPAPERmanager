@@ -142,6 +142,58 @@ public static class PinShapes
         _ => 1f,
     };
 
+    /// <summary>
+    /// Fläche für Schilder (Pause/Tempo, Marker A/B, Hinweise) innerhalb einer Form: oben die erste Höhe, ab der
+    /// ein Schild der Größe needW×needH ganz hineinpasst (mit Abstand inset zum Umriss), unten entsprechend die letzte.
+    /// So sitzen die Schilder am Rand statt in der Mitte – beim Stern direkt unter den oberen Zacken.
+    /// Leer, wenn nichts passt.
+    /// </summary>
+    public static RectangleF BadgeArea(PointF[] pts, float needW, float needH, float inset)
+    {
+        float minY = pts.Min(p => p.Y), maxY = pts.Max(p => p.Y);
+        float step = Math.Max(1f, (maxY - minY) / 240f);
+        float topY = float.NaN, left = 0, right = 0;
+        for (float y = minY + inset; y + needH <= maxY - inset; y += step)
+        {
+            if (Fits(pts, y, y + needH, inset, needW) is { } f) { topY = y; left = f.L; right = f.R; break; }
+        }
+        if (float.IsNaN(topY)) return RectangleF.Empty;
+        float botY = topY + needH;
+        for (float y = maxY - inset; y - needH >= topY; y -= step)
+        {
+            if (Fits(pts, y - needH, y, inset, needW) != null) { botY = y; break; }
+        }
+        return RectangleF.FromLTRB(left, topY, right, Math.Max(botY, topY + needH));
+    }
+
+    /// <summary>Breitester waagrechter Bereich, der von y1 bis y2 ganz innerhalb der Form liegt (mindestens needW breit).</summary>
+    private static (float L, float R)? Fits(PointF[] pts, float y1, float y2, float inset, float needW)
+    {
+        var a = Widest(pts, y1);
+        var b = Widest(pts, y2);
+        var c = Widest(pts, (y1 + y2) / 2);
+        if (a == null || b == null || c == null) return null;
+        float l = Math.Max(a.Value.L, Math.Max(b.Value.L, c.Value.L)) + inset;
+        float r = Math.Min(a.Value.R, Math.Min(b.Value.R, c.Value.R)) - inset;
+        return r - l >= needW ? (l, r) : null;
+    }
+
+    private static (float L, float R)? Widest(PointF[] p, float y)
+    {
+        var xs = new List<float>(8);
+        for (int i = 0; i < p.Length; i++)
+        {
+            var a = p[i]; var b = p[(i + 1) % p.Length];
+            if ((a.Y <= y && b.Y > y) || (b.Y <= y && a.Y > y))
+                xs.Add(a.X + (y - a.Y) * (b.X - a.X) / (b.Y - a.Y));
+        }
+        xs.Sort();
+        (float L, float R)? best = null;
+        for (int i = 0; i + 1 < xs.Count; i += 2)
+            if (best == null || xs[i + 1] - xs[i] > best.Value.R - best.Value.L) best = (xs[i], xs[i + 1]);
+        return best;
+    }
+
     /// <summary>Umriss als geschlossenes Vieleck in Element-Koordinaten (Mitte = 0/0).</summary>
     public static PointF[] Outline(PinItem item, float w, float h)
     {

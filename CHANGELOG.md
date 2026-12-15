@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.034 · 2026-12-15 18:10
+
+- Rahmen in Form (Stern, Herz, Kreis …): Marker-Schild (A/B), Pause-/Tempo-Schild und der Hinweis beim Ausschnitt-Modus sitzen jetzt am Rand innerhalb der Form – oben an der ersten Stelle, an der sie ganz hineinpassen (beim Stern direkt unter der oberen Zacke), der Hinweis unten. Bisher lagen sie in der Mitte des Bildes.
+- Die Schilder haben in Formen dieselbe Größe wie bei rechteckigen Rahmen.
+
 ## 1.0.033 · 2026-12-15 17:59
 
 - Pinwand-Editor: Regler „Rahmenbreite“ (25 % bis 400 % der Standardbreite des Rahmenstils), für jedes Element einzeln. Gilt für alle Rahmenstile, Formen und Materialien – beim Passepartout wachsen Leiste und Karton gemeinsam, beim Polaroid der breitere untere Rand mit. Doppelklick auf die Beschriftung setzt auf 100 % zurück.

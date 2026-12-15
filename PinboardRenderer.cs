@@ -443,14 +443,20 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         var brush = _brush!;
         var content = g.Content;
         float dw = g.W, dh = g.H;   // Maße für Befestigungen
+        float badgeR = 0;           // Schildgröße (0 = nach dem Inhalt)
 
         if (item.Shape != PinShape.Rectangle)
         {
             DrawShapedBody(dc, item, slot, g, itemTransform);
             dw = content.Width; dh = content.Height;
-            // Schilder innerhalb der Form
-            float k = PinShapes.BadgeScale(item);
-            content = new Rect(g.Cx - content.Width * k / 2, g.Cy - content.Height * k / 2, content.Width * k, content.Height * k);
+            // Schilder innerhalb der Form, oben bzw. unten am Rand (nur rechnen, wenn eins gezeigt wird)
+            bool badges = slot.Frozen || _cropEdit.Contains(item.Id)
+                          || (slot.IsSingleVideo && (item.LoopA != null || item.LoopB != null));
+            if (badges)
+            {
+                badgeR = Math.Clamp(Math.Min(content.Width, content.Height) * 0.028f, 6, 13);   // Größe nach der ganzen Form
+                content = ShapeBadgeArea(item, g);
+            }
         }
         else
         {
@@ -466,14 +472,14 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         }
 
         // Steuerung auf dem Desktop: Pause-Symbol bzw. Schild "▶ 0,5×" / "◀ 2×" oben rechts im Inhalt
-        if (slot.Frozen) DrawModeBadge(dc, brush, content, slot.Mode, slot.Speed);
+        if (slot.Frozen) DrawModeBadge(dc, brush, content, slot.Mode, slot.Speed, badgeR);
         // Marker A/B oben links: bei aktiver Schleife oder während ein Marker mit dem Mausrad eingestellt wird
         char edit = _markerEdit.TryGetValue(item.Id, out var me) ? me : '\0';
         if (slot.IsSingleVideo && (item.LoopA != null || item.LoopB != null) && (slot.LoopActive || edit != '\0'))
-            DrawLoopBadge(dc, brush, content, item, edit);
+            DrawLoopBadge(dc, brush, content, item, edit, badgeR);
         // Ausschnitt einstellen: Hinweis unten im Inhalt
         if (_cropEdit.Contains(item.Id))
-            DrawHintBadge(dc, brush, content, "Ziehen = verschieben · Mausrad = zoomen · Mittelklick = fertig");
+            DrawHintBadge(dc, brush, content, "Ziehen = verschieben · Mausrad = zoomen · Mittelklick = fertig", badgeR);
 
         // Befestigung (unabhängig vom Rahmenstil)
         var accent = Color.FromArgb(item.AccentColor);
@@ -706,6 +712,25 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             dc.DrawBitmap(mb, new Rect(g.Cx - g.W / 2, g.Cy - g.H / 2, g.W, g.H), 1f, Vortice.Direct2D1.BitmapInterpolationMode.Linear, null);
     }
 
+    /// <summary>
+    /// Bereich für Schilder in einer Form: oben die erste Höhe, auf der Tempo- und Marker-Schild nebeneinander
+    /// ganz in die Form passen (innerhalb des Randes), unten entsprechend. Ersatz: verkleinerte Mitte.
+    /// </summary>
+    private static Rect ShapeBadgeArea(PinItem item, ItemGeometry g)
+    {
+        var box = g.Content;
+        float r = Math.Clamp(Math.Min(box.Width, box.Height) * 0.028f, 6, 13);
+        float border = item.FrameStyle == PinFrameStyle.Passepartout
+            ? PinFrame.PassepartoutOuter(box.Width, box.Height, item.WidthK) + PinShapes.MatWidth(box.Width, box.Height, item.WidthK)
+            : PinShapes.BorderWidth(item.FrameStyle, box.Width, box.Height, item.WidthK);
+        var pts = PinShapes.Outline(item, g.W, g.H);
+        var a = PinShapes.BadgeArea(pts, 19 * r, 3.2f * r, border + r * 0.4f);
+        if (!a.IsEmpty)
+            return new Rect(g.Cx + a.X - r * 0.6f, g.Cy + a.Y - r * 0.2f, a.Width + r * 1.2f, a.Height + r * 0.4f);
+        float k = PinShapes.BadgeScale(item);
+        return new Rect(g.Cx - box.Width * k / 2, g.Cy - box.Height * k / 2, box.Width * k, box.Height * k);
+    }
+
     // ---- Rahmenleisten mit Werkstoff (Gold, Holz …): einmal je Größe/Einstellung gerechnet, dann nur noch gezeichnet
 
     private readonly Dictionary<Guid, (string Key, ID2D1Bitmap1? Bitmap)> _materials = new();
@@ -847,11 +872,11 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         }
     }
 
-    private void DrawModeBadge(ID2D1DeviceContext dc, ID2D1SolidColorBrush brush, Rect content, FrameMode mode, double speed)
+    private void DrawModeBadge(ID2D1DeviceContext dc, ID2D1SolidColorBrush brush, Rect content, FrameMode mode, double speed, float rr = 0)
     {
         // klein und halbtransparent, damit es kaum auffällt
         const float backAlpha = 0.28f, foreAlpha = 0.62f;
-        float r = Math.Clamp(Math.Min(content.Width, content.Height) * 0.028f, 6, 13);   // halbe Schildhöhe
+        float r = rr > 0 ? rr : Math.Clamp(Math.Min(content.Width, content.Height) * 0.028f, 6, 13);   // halbe Schildhöhe
         float y = content.Top + r * 1.6f;
         if (mode == FrameMode.Paused)
         {
@@ -907,9 +932,9 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     /// Kleines Schild oben links mit den Markern ("A 0:05,2  B 0:09,8"). Beim Einstellen per Mausrad
     /// ist der eingestellte Wert hell und das Schild etwas kräftiger.
     /// </summary>
-    private void DrawLoopBadge(ID2D1DeviceContext dc, ID2D1SolidColorBrush brush, Rect content, PinItem item, char edit)
+    private void DrawLoopBadge(ID2D1DeviceContext dc, ID2D1SolidColorBrush brush, Rect content, PinItem item, char edit, float rr = 0)
     {
-        float r = Math.Clamp(Math.Min(content.Width, content.Height) * 0.028f, 6, 13);
+        float r = rr > 0 ? rr : Math.Clamp(Math.Min(content.Width, content.Height) * 0.028f, 6, 13);
         float y = content.Top + r * 1.6f;
         var format = TextFormat(r * 1.05f);
         var parts = new List<(string Text, char Which, float W)>();
@@ -938,9 +963,9 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     }
 
     /// <summary>Kleines Hinweis-Schild unten mittig im Inhalt (passt sich der Breite an).</summary>
-    private void DrawHintBadge(ID2D1DeviceContext dc, ID2D1SolidColorBrush brush, Rect content, string text)
+    private void DrawHintBadge(ID2D1DeviceContext dc, ID2D1SolidColorBrush brush, Rect content, string text, float rr = 0)
     {
-        float r = Math.Clamp(Math.Min(content.Width, content.Height) * 0.028f, 6, 13);
+        float r = rr > 0 ? rr : Math.Clamp(Math.Min(content.Width, content.Height) * 0.028f, 6, 13);
         var format = TextFormat(r * 1.0f);
         float textW;
         using (var layout = _dwrite!.CreateTextLayout(text, format, 4000, 1000)) textW = layout.Metrics.Width;
