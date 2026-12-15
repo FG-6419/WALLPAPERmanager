@@ -338,7 +338,7 @@ internal sealed class PinboardCanvas : Control
     {
         int pw = Math.Max(1, (int)Math.Round(w * scale)), ph = Math.Max(1, (int)Math.Round(h * scale));
         string thumbSource = ThumbnailSource(item);
-        string key = $"{thumbSource}|{item.FrameStyle}|{item.Zoom}|{item.PanX}|{item.PanY}|{item.Shape}|{item.ShapePoints}|{item.ShapeInner}|{item.Decoration}|{item.FrameColor}|{item.AccentColor}|{item.Fit}|{item.Shadow}|{pw}x{ph}";
+        string key = $"{thumbSource}|{item.FrameStyle}|{item.Material}|{item.Profile}|{item.Zoom}|{item.PanX}|{item.PanY}|{item.Shape}|{item.ShapePoints}|{item.ShapeInner}|{item.Decoration}|{item.FrameColor}|{item.AccentColor}|{item.Fit}|{item.Shadow}|{pw}x{ph}";
         if (_cache.TryGetValue(item.Id, out var c) && c.Key == key) return c;
         c?.Bitmap.Dispose();
 
@@ -351,7 +351,7 @@ internal sealed class PinboardCanvas : Control
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.TranslateTransform(bmp.Width / 2f, bmp.Height / 2f);
             g.ScaleTransform(pw / w, ph / h);
-            DrawItemBody(g, item, w, h, thumbSource);
+            DrawItemBody(g, item, w, h, thumbSource, matScale: pw / w);
         }
         c = new CachedItem(key, bmp, m / scale);
         _cache[item.Id] = c;
@@ -455,13 +455,20 @@ internal sealed class PinboardCanvas : Control
             var st = g.Save();
             g.TranslateTransform(cx, cy);
             g.RotateTransform((float)item.Rotation);
-            DrawItemBody(g, item, w, h, ThumbnailSource(layout, item), badges: false);
+            DrawItemBody(g, item, w, h, ThumbnailSource(layout, item), badges: false, matScale: s);
             g.Restore(st);
         }
         return bmp;
     }
 
-    private static void DrawItemBody(Graphics g, PinItem item, float w, float h, string thumbSource, bool badges = true)
+    /// <summary>Rahmenleiste mit Werkstoff (Gold, Holz …) über die Elementfläche zeichnen. scale = Pixel je Element-Einheit.</summary>
+    private static void DrawMaterial(Graphics g, PinItem item, float w, float h, float scale)
+    {
+        using var bmp = FrameMaterial.Render(item, w, h, scale);
+        if (bmp != null) g.DrawImage(bmp, new RectangleF(-w / 2, -h / 2, w, h));
+    }
+
+    private static void DrawItemBody(Graphics g, PinItem item, float w, float h, string thumbSource, bool badges = true, float matScale = 1)
     {
         var st = g.Save();
         var outer = new RectangleF(-w / 2, -h / 2, w, h);
@@ -472,7 +479,7 @@ internal sealed class PinboardCanvas : Control
         RectangleF content;
         if (item.Shape != PinShape.Rectangle)
         {
-            var box = DrawShapedBody(g, item, w, h, thumbSource);
+            var box = DrawShapedBody(g, item, w, h, thumbSource, matScale);
             dw = box.Width; dh = box.Height;
             float k = PinShapes.BadgeScale(item);
             content = new RectangleF(-box.Width * k / 2, -box.Height * k / 2, box.Width * k, box.Height * k);
@@ -492,10 +499,19 @@ internal sealed class PinboardCanvas : Control
             }
         }
 
+        bool material = FrameMaterial.Applies(item);
         if (style is not (PinFrameStyle.None or PinFrameStyle.Outline))
         {
             using var fb = new SolidBrush(Color.FromArgb(item.FrameColor));
-            if (radius > 0) { using var path = RoundedRect(outer, radius); g.FillPath(fb, path); }
+            if (material)
+            {
+                // Leiste kommt als Werkstoff-Bild; darunter nur die Innenfläche (für "Einpassen")
+                var ins0 = PinFrame.Insets(style, w, h);
+                if (style != PinFrameStyle.Passepartout)
+                    g.FillRectangle(fb, outer.X + ins0.L, outer.Y + ins0.T, Math.Max(1, w - ins0.L - ins0.R), Math.Max(1, h - ins0.T - ins0.B));
+                DrawMaterial(g, item, w, h, matScale);
+            }
+            else if (radius > 0) { using var path = RoundedRect(outer, radius); g.FillPath(fb, path); }
             else g.FillRectangle(fb, outer);
             if (style == PinFrameStyle.Passepartout)
             {
@@ -547,9 +563,13 @@ internal sealed class PinboardCanvas : Control
         }
         else if (style == PinFrameStyle.Outline)
         {
-            float lw = PinFrame.OutlineWidth(w, h);
-            using var pen = new Pen(Color.FromArgb(item.FrameColor), lw);
-            g.DrawRectangle(pen, outer.X + lw / 2, outer.Y + lw / 2, outer.Width - lw, outer.Height - lw);
+            if (material) DrawMaterial(g, item, w, h, matScale);
+            else
+            {
+                float lw = PinFrame.OutlineWidth(w, h);
+                using var pen = new Pen(Color.FromArgb(item.FrameColor), lw);
+                g.DrawRectangle(pen, outer.X + lw / 2, outer.Y + lw / 2, outer.Width - lw, outer.Height - lw);
+            }
         }
         }
 
@@ -610,8 +630,9 @@ internal sealed class PinboardCanvas : Control
     }
 
     /// <summary>Rahmen in Form (wie auf dem Desktop): Schatten, Vorschaubild im Umriss, Rand innen am Umriss. Gibt die Formgröße zurück.</summary>
-    private static RectangleF DrawShapedBody(Graphics g, PinItem item, float w, float h, string thumbSource)
+    private static RectangleF DrawShapedBody(Graphics g, PinItem item, float w, float h, string thumbSource, float matScale)
     {
+        bool material = FrameMaterial.Applies(item);
         var pts = PinShapes.Outline(item, w, h);
         var (bw, bh) = PinShapes.Box(item, w, h);
         var box = new RectangleF(-bw / 2, -bh / 2, bw, bh);
@@ -661,15 +682,16 @@ internal sealed class PinboardCanvas : Control
             float o = PinFrame.PassepartoutOuter(bw, bh), m = PinShapes.MatWidth(bw, bh);
             using (var edge = RoundPen(Color.FromArgb(46, 0, 0, 0), 2 * (o + m) + 3)) g.DrawPath(edge, path);
             using (var mat = RoundPen(Color.FromArgb(PinColors.Mat), 2 * (o + m))) g.DrawPath(mat, path);
-            using (var fp = RoundPen(Color.FromArgb(item.FrameColor), 2 * o)) g.DrawPath(fp, path);
+            if (!material) { using var fp = RoundPen(Color.FromArgb(item.FrameColor), 2 * o); g.DrawPath(fp, path); }
         }
-        else
+        else if (!material)
         {
             float bWidth = PinShapes.BorderWidth(style, bw, bh);
             if (bWidth > 0) { using var fp = RoundPen(Color.FromArgb(item.FrameColor), 2 * bWidth); g.DrawPath(fp, path); }
         }
         g.Clip = oldClip;
         oldClip.Dispose();
+        if (material) DrawMaterial(g, item, w, h, matScale);
         return box;
 
         // runde Ecken, sonst sticht die Linie an Kerben (Herz) weit ins Bild

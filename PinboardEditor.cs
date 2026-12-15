@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace WALLPAPERmanager;
 
@@ -36,6 +36,10 @@ internal sealed class PinboardEditor : Form
     private readonly NumericUpDown _numPoints = new() { Minimum = 3, Maximum = 24, Value = 5, Width = 80 };
     private readonly Label _lblInner = new() { Text = "Zackentiefe (Innenradius in %)", AutoSize = true, Margin = new Padding(3, 6, 3, 2) };
     private readonly NumericUpDown _numInner = new() { Minimum = 20, Maximum = 85, Value = 50, Increment = 5, Width = 80 };
+    private readonly ComboBox _cmbMaterial = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 196 };
+    private readonly ComboBox _cmbProfile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 196 };
+    private readonly Label _lblProfile = new() { Text = "Profil der Leiste", AutoSize = true, Margin = new Padding(3, 6, 3, 2) };
+    private readonly Label _lblFrameColor = new() { Text = "Rahmenfarbe", AutoSize = true, Margin = new Padding(3, 8, 3, 2) };
     private readonly SwatchPicker _frameColor;
     private readonly SwatchPicker _accentColor;
     private readonly Label _lblAccent = new() { Text = "Farbe der Befestigung", AutoSize = true, Margin = new Padding(3, 8, 3, 2) };
@@ -216,7 +220,15 @@ internal sealed class PinboardEditor : Form
 
         flow.Controls.Add(Caption("Rahmen"));
         flow.Controls.Add(_cmbFrame);
-        flow.Controls.Add(new Label { Text = "Rahmenfarbe", AutoSize = true, Margin = new Padding(3, 8, 3, 2) });
+        flow.Controls.Add(new Label { Text = "Material", AutoSize = true, Margin = new Padding(3, 8, 3, 2) });
+        foreach (var mt in FrameMaterial.All) _cmbMaterial.Items.Add(FrameMaterial.Label(mt));
+        foreach (var pr in FrameMaterial.Profiles) _cmbProfile.Items.Add(FrameMaterial.Label(pr));
+        flow.Controls.Add(_cmbMaterial);
+        _tip.SetToolTip(_cmbMaterial, "Werkstoff der Rahmenleiste – mit Licht von oben links.\nLack nutzt die Rahmenfarbe, Metalle und Hölzer haben ihre eigene Farbe.");
+        flow.Controls.Add(_lblProfile);
+        flow.Controls.Add(_cmbProfile);
+        _tip.SetToolTip(_cmbProfile, "Gewölbt: runde Leiste · Flach mit Fase: abgeschrägte Kanten · Flach: ohne Wölbung");
+        flow.Controls.Add(_lblFrameColor);
         flow.Controls.Add(_frameColor);
         flow.Controls.Add(new Label { Text = "Befestigung", AutoSize = true, Font = new Font("Segoe UI Semibold", 10f), Margin = new Padding(3, 14, 3, 4) });
         flow.Controls.Add(_cmbDeco);
@@ -261,6 +273,8 @@ internal sealed class PinboardEditor : Form
         _numPoints.ValueChanged += (_, _) => EditStyle(i => i.ShapePoints = (int)_numPoints.Value);
         _numInner.ValueChanged += (_, _) => EditStyle(i => i.ShapeInner = (double)_numInner.Value / 100.0);
         _cmbFrame.SelectedIndexChanged += (_, _) => EditStyle(i => i.FrameStyle = PinFrame.Styles[Math.Max(0, _cmbFrame.SelectedIndex)]);
+        _cmbMaterial.SelectedIndexChanged += (_, _) => EditStyle(i => i.Material = FrameMaterial.All[Math.Max(0, _cmbMaterial.SelectedIndex)]);
+        _cmbProfile.SelectedIndexChanged += (_, _) => EditStyle(i => i.Profile = FrameMaterial.Profiles[Math.Max(0, _cmbProfile.SelectedIndex)]);
         _cmbDeco.SelectedIndexChanged += (_, _) => EditStyle(i =>
         {
             i.Decoration = PinFrame.Decorations[Math.Max(0, _cmbDeco.SelectedIndex)];
@@ -389,8 +403,12 @@ internal sealed class PinboardEditor : Form
     {
         bool accent = i != null && i.Decoration != PinDecoration.None;
         bool frame = i != null && i.FrameStyle != PinFrameStyle.None;
+        bool color = frame && FrameMaterial.UsesColor(i!.Material);
+        bool profile = frame && i!.Material != PinMaterial.None;
         if (_accentColor.Enabled != accent) _accentColor.Enabled = _lblAccent.Enabled = accent;
-        if (_frameColor.Enabled != frame) _frameColor.Enabled = frame;
+        if (_frameColor.Enabled != color) _frameColor.Enabled = _lblFrameColor.Enabled = color;
+        if (_cmbMaterial.Enabled != frame) _cmbMaterial.Enabled = frame;
+        if (_cmbProfile.Enabled != profile) _cmbProfile.Enabled = _lblProfile.Enabled = profile;
     }
 
     /// <summary>Zacken/Ecken und Zackentiefe nur bei Stern bzw. Vieleck zeigen.</summary>
@@ -413,6 +431,8 @@ internal sealed class PinboardEditor : Form
             i.ShapePoints = s.ShapePoints;
             i.ShapeInner = s.ShapeInner;
             i.FrameStyle = s.FrameStyle;
+            i.Material = s.Material;
+            i.Profile = s.Profile;
             i.Decoration = s.Decoration;
             i.FrameColor = s.FrameColor;
             i.AccentColor = s.AccentColor;
@@ -425,7 +445,7 @@ internal sealed class PinboardEditor : Form
     {
         var i = _canvas.Selected;
         _updatingProps = true;
-        foreach (Control c in new Control[] { _btnSource, _cmbShape, _numPoints, _numInner, _cmbFrame, _cmbDeco, _frameColor, _accentColor, _chkShadow, _btnApplyAll, _chkSound, _cmbFit, _numRotation })
+        foreach (Control c in new Control[] { _btnSource, _cmbShape, _numPoints, _numInner, _cmbFrame, _cmbMaterial, _cmbProfile, _cmbDeco, _frameColor, _accentColor, _chkShadow, _btnApplyAll, _chkSound, _cmbFit, _numRotation })
             c.Enabled = i != null;
         _cmbOrder.Enabled = _chkDistinct.Enabled = _numSeconds.Enabled = i?.IsFolder == true;
         foreach (var b in _needsSelection) b.Enabled = i != null;
@@ -436,6 +456,8 @@ internal sealed class PinboardEditor : Form
             _numPoints.Value = Math.Clamp(i.ShapePoints, 3, 24);
             _numInner.Value = (decimal)Math.Clamp(Math.Round(i.ShapeInner * 100), 20, 85);
             _cmbFrame.SelectedIndex = Math.Max(0, Array.IndexOf(PinFrame.Styles, i.FrameStyle));
+            _cmbMaterial.SelectedIndex = Math.Max(0, Array.IndexOf(FrameMaterial.All, i.Material));
+            _cmbProfile.SelectedIndex = Math.Max(0, Array.IndexOf(FrameMaterial.Profiles, i.Profile));
             _cmbDeco.SelectedIndex = Math.Max(0, Array.IndexOf(PinFrame.Decorations, i.Decoration));
             _frameColor.Selected = i.FrameColor;
             _accentColor.Selected = i.AccentColor;

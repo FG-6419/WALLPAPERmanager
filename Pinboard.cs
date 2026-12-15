@@ -405,6 +405,10 @@ public sealed class PinItem
         }
     }
 
+    /// <summary>Werkstoff der Rahmenleiste (einfarbig, Lack, Metalle, Hölzer) und ihr Querschnitt.</summary>
+    public PinMaterial Material { get; set; } = PinMaterial.None;
+    public PinProfile Profile { get; set; } = PinProfile.Rounded;
+
     /// <summary>Umriss des Rahmens (Rechteck, Kreis, Oval, Stern, Herz, Vieleck).</summary>
     public PinShape Shape { get; set; } = PinShape.Rectangle;
     /// <summary>Stern: Anzahl Zacken; Vieleck: Anzahl Ecken.</summary>

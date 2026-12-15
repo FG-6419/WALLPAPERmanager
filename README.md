@@ -20,6 +20,7 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
 - **Pinboard:** arrange videos, pictures and folders freely – any size (up to the screen size), rotated and overlapping, with a shadow, on a background color or picture.
   - Frame styles: thin, classic, wide, Polaroid, rounded, passe-partout, film strip, outline – in any color; plus a separate fastening (pushpins, tape in several variants, paper clip).
   - Frame shapes: rectangle, circle, oval, star (adjustable number and depth of points), heart and polygon – the video is cut out in the shape, border and shadow follow the outline.
+  - Frame materials: gold, silver, chrome, copper, brass, oak, walnut, cherry or glossy lacquer in the frame color – lit from the top left, with a selectable profile (rounded, flat with bevel, flat). The wood grain runs along the moulding, with mitre joints at the corners.
   - Editor with a live preview on the desktop: move, resize, rotate, layers, undo/redo, drag & drop from Explorer.
   - A folder item shows its videos and pictures one after another, by name or shuffled. Several items with the same folder show different files.
   - The source of a frame (video, picture or folder) can be swapped without creating a new frame – in the editor and directly in the frame menu on the desktop.

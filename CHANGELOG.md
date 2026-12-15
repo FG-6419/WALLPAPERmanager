@@ -2,6 +2,14 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.032 · 2026-12-15 17:25
+
+- Pinwand: Rahmen-Materialien (Schritt 2 des Rahmeneditors). Im Editor unter „Material“: Gold, Silber, Chrom, Kupfer, Messing, Holz (Eiche, Nussbaum, Kirsche) oder glänzender Lack in der Rahmenfarbe. Licht kommt von oben links; Metalle mit feinem Schliff entlang der Leiste, Chrom mit Spiegelstreifen, Holz mit Maserung entlang der Leiste und Gehrungsfugen an den Ecken.
+- „Profil der Leiste“: gewölbt, flach mit Fase oder flach.
+- Gilt für alle Rahmenformen (Kreis, Stern, Herz …) und rechteckigen Rahmenstile, auch beim Passepartout (Leiste aus Werkstoff, Karton bleibt) und bei „Nur Kontur“.
+- Die Leiste wird nur bei Änderungen neu gerechnet und dann als fertiges Bild gezeichnet – kostet im laufenden Betrieb keine zusätzliche Rechenzeit.
+- „Rahmen für alle übernehmen“ überträgt auch Material und Profil.
+
 ## 1.0.031 · 2026-12-15 17:07
 
 - Rahmen-Menü auf dem Desktop: „Ausschnitt verschieben / zoomen“. Solange der Modus an ist, verschiebt Ziehen mit der linken Maustaste das Video bzw. Bild innerhalb des Rahmens, das Mausrad zoomt hinein (bis 8×). Fertig mit Mittelklick auf den Rahmen, einem Klick neben den Rahmen oder dem Menüpunkt; ein Schild im Rahmen zeigt den Modus an.

@@ -301,6 +301,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         _brush?.Dispose(); _shadow?.Dispose(); _placeholder?.Dispose();
         foreach (var sc in _shapes.Values) sc.Dispose();
         _shapes.Clear();
+        foreach (var mt in _materials.Values) mt.Bitmap?.Dispose();
+        _materials.Clear();
         _roundStroke?.Dispose(); _roundStroke = null;
         foreach (var f in _textFormats.Values) f.Dispose();
         _textFormats.Clear();
@@ -453,7 +455,9 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         else
         {
             DrawRectBody(dc, item, slot, g, outer, radius, style, brush);
-            if (style == PinFrameStyle.Outline)
+            if (style == PinFrameStyle.Outline && MaterialBitmap(item) is { } ob)
+                dc.DrawBitmap(ob, new Rect(outer.X, outer.Y, outer.Width, outer.Height), 1f, Vortice.Direct2D1.BitmapInterpolationMode.Linear, null);
+            else if (style == PinFrameStyle.Outline)
             {
                 float lw = PinFrame.OutlineWidth(g.W, g.H);
                 brush.Color = ToColor(item.FrameColor);
@@ -530,7 +534,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     {
         var content = g.Content;
         string key = FormattableString.Invariant(
-            $"{item.Shape}|{item.ShapePoints}|{item.ShapeInner}|{item.FrameStyle}|{item.FrameColor}|{item.Shadow}|{g.Cx:0.##}|{g.Cy:0.##}|{g.W:0.##}|{g.H:0.##}");
+            $"{item.Shape}|{item.ShapePoints}|{item.ShapeInner}|{item.FrameStyle}|{item.FrameColor}|{item.Material}|{item.Shadow}|{g.Cx:0.##}|{g.Cy:0.##}|{g.W:0.##}|{g.H:0.##}");
         if (_shapes.TryGetValue(item.Id, out var c) && c.Key == key) return c;
         c?.Dispose();
         c = new ShapeCache { Key = key };
@@ -553,9 +557,9 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             float o = PinFrame.PassepartoutOuter(content.Width, content.Height), m = PinShapes.MatWidth(content.Width, content.Height);
             AddRing(c, 2 * (o + m) + 3, unchecked((int)0x2E000000));   // feine Schattenkante zum Bild
             AddRing(c, 2 * (o + m), PinColors.Mat);
-            AddRing(c, 2 * o, item.FrameColor);
+            if (!FrameMaterial.Applies(item)) AddRing(c, 2 * o, item.FrameColor);   // sonst: Werkstoff-Bild
         }
-        else
+        else if (!FrameMaterial.Applies(item))
         {
             float b = PinShapes.BorderWidth(style, content.Width, content.Height);
             if (b > 0) AddRing(c, 2 * b, item.FrameColor);
@@ -605,7 +609,12 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     private void PrepareShapes()
     {
         foreach (var item in _layout.Items)
-            if (item.Shape != PinShape.Rectangle && _slots.ContainsKey(item.Id)) GetShape(item, Geometry(item));
+        {
+            if (!_slots.ContainsKey(item.Id)) continue;
+            var g = Geometry(item);
+            if (item.Shape != PinShape.Rectangle) GetShape(item, g);
+            PrepareMaterial(item, g);
+        }
     }
 
     private void AddRing(ShapeCache c, float strokeWidth, int argb)
@@ -628,8 +637,12 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     /// <summary>Zwischenspeicher der Formen von Elementen, die es nicht mehr gibt, freigeben.</summary>
     private void PruneShapes(IEnumerable<PinItem> items)
     {
-        if (_shapes.Count == 0) return;
         var ids = items.Select(i => i.Id).ToHashSet();
+        foreach (var id in _materials.Keys.Where(k => !ids.Contains(k)).ToList())
+        {
+            _materials[id].Bitmap?.Dispose();
+            _materials.Remove(id);
+        }
         foreach (var id in _shapes.Keys.Where(k => !ids.Contains(k)).ToList())
         {
             _shapes[id].Dispose();
@@ -689,6 +702,46 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             brush.Color = ToColor(argb);
             dc.FillGeometry(ring, brush);
         }
+        if (MaterialBitmap(item) is { } mb)
+            dc.DrawBitmap(mb, new Rect(g.Cx - g.W / 2, g.Cy - g.H / 2, g.W, g.H), 1f, Vortice.Direct2D1.BitmapInterpolationMode.Linear, null);
+    }
+
+    // ---- Rahmenleisten mit Werkstoff (Gold, Holz …): einmal je Größe/Einstellung gerechnet, dann nur noch gezeichnet
+
+    private readonly Dictionary<Guid, (string Key, ID2D1Bitmap1? Bitmap)> _materials = new();
+
+    private ID2D1Bitmap1? MaterialBitmap(PinItem item) =>
+        _materials.TryGetValue(item.Id, out var m) ? m.Bitmap : null;
+
+    /// <summary>Werkstoff-Bild eines Elements bei Bedarf (neu) rechnen – vor BeginDraw.</summary>
+    private void PrepareMaterial(PinItem item, ItemGeometry g)
+    {
+        if (!FrameMaterial.Applies(item))
+        {
+            if (_materials.Remove(item.Id, out var old)) old.Bitmap?.Dispose();
+            return;
+        }
+        string key = FrameMaterial.Key(item, (int)MathF.Round(g.W), (int)MathF.Round(g.H));
+        if (_materials.TryGetValue(item.Id, out var cur) && cur.Key == key) return;
+        cur.Bitmap?.Dispose();
+        ID2D1Bitmap1? bmp = null;
+        try
+        {
+            using var src = FrameMaterial.Render(item, g.W, g.H, 1f);
+            if (src != null)
+            {
+                var data = src.LockBits(new System.Drawing.Rectangle(0, 0, src.Width, src.Height),
+                    System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                try
+                {
+                    bmp = _dc!.CreateBitmap(new SizeI(src.Width, src.Height), data.Scan0, (uint)data.Stride, new BitmapProperties1(
+                        new PixelFormat(Format.B8G8R8A8_UNorm, AlphaMode.Premultiplied), 96, 96, BitmapOptions.None));
+                }
+                finally { src.UnlockBits(data); }
+            }
+        }
+        catch (Exception ex) { Log.Write("Rahmen-Werkstoff: " + ex.Message); }
+        _materials[item.Id] = (key, bmp);
     }
 
     /// <summary>Rechteckiger Rahmen (bisherige Stile): Schatten, Rahmenfläche und Inhalt.</summary>
@@ -708,10 +761,18 @@ internal sealed class PinboardRenderer : IWallpaperSurface
             }
         }
 
+        var matBmp = MaterialBitmap(item);
         if (style is not (PinFrameStyle.None or PinFrameStyle.Outline))
         {
             brush.Color = ToColor(item.FrameColor);
-            if (radius > 0) dc.FillRoundedRectangle(new RoundedRectangle(outer, radius, radius), brush);
+            if (matBmp != null)
+            {
+                // Leiste als Werkstoff-Bild; darunter nur die Innenfläche (sichtbar bei "Einpassen")
+                if (style != PinFrameStyle.Passepartout) dc.FillRectangle(g.Content, brush);
+                dc.DrawBitmap(matBmp, new Rect(outer.X, outer.Y, outer.Width, outer.Height), 1f,
+                    Vortice.Direct2D1.BitmapInterpolationMode.Linear, null);
+            }
+            else if (radius > 0) dc.FillRoundedRectangle(new RoundedRectangle(outer, radius, radius), brush);
             else dc.FillRectangle(new Rect(outer.X, outer.Y, outer.Width, outer.Height), brush);
 
             if (style == PinFrameStyle.Passepartout)
