@@ -9,7 +9,8 @@ namespace WALLPAPERmanager;
 /// deshalb werden Mittelklick und Mausrad hier abgefangen – aber nur, wenn der Zeiger
 /// wirklich auf dem Desktop steht (nicht über einem Programmfenster).
 /// Linksklick, Doppelklick und Rechtsklick werden nie verschluckt (Doppelklicks nur beobachtet, für Notizen) –
-/// einzige Ausnahme: Alt + Linksklick auf einen Rahmen an einer Stelle ohne Desktop-Symbol (Rahmen-Menü).
+/// Ausnahmen: Alt + Linksklick auf einen Rahmen an einer Stelle ohne Desktop-Symbol (Rahmen-Menü) und
+/// Ziehen auf dem Rahmen, dessen Bildausschnitt gerade eingestellt wird (Ausschnitt-Modus).
 ///
 /// Der Hook läuft in einem eigenen Thread mit eigener Nachrichtenschleife: Windows entfernt einen
 /// Low-Level-Hook stillschweigend, wenn er einmal zu langsam antwortet. Im Haupt-Thread hätte schon
@@ -19,7 +20,15 @@ namespace WALLPAPERmanager;
 internal sealed class DesktopMouseHook : IDisposable
 {
     /// <summary>AltLeft = Alt + Linksklick (Rahmen-Menü); wird nur verschluckt, wenn der Handler es übernimmt.</summary>
-    public enum Kind { MiddleDown, MiddleUp, Wheel, LeftDouble, AltLeft }
+    public enum Kind { MiddleDown, MiddleUp, Wheel, LeftDouble, AltLeft, PanDown, PanMove, PanUp }
+
+    /// <summary>
+    /// Ausschnitt-Modus (ein Rahmen wird per Ziehen verschoben): Linksklick auf dem Desktop wird als PanDown gemeldet;
+    /// übernimmt der Handler ihn, werden Drücken und Loslassen verschluckt und die Bewegungen dazwischen gemeldet.
+    /// </summary>
+    public volatile bool PanMode;
+    private bool _panDragging;
+    private const int WM_MOUSEMOVE = 0x0200;
 
     /// <summary>
     /// Doppelklicks auf dem Desktop melden (für Notizen). Nur beobachten: der Desktop bekommt den Klick
@@ -137,6 +146,37 @@ internal sealed class DesktopMouseHook : IDisposable
             {
                 _swallowLeftUp = false;
                 return (IntPtr)1;
+            }
+            // Ausschnitt verschieben: Ziehen auf dem Rahmen (Bewegungen nur melden, nie verschlucken)
+            if (_panDragging && msg is WM_MOUSEMOVE or WM_LBUTTONUP)
+            {
+                try
+                {
+                    var data = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
+                    var pt = new Point(data.X, data.Y);
+                    if (msg == WM_MOUSEMOVE) _handler(pt, Kind.PanMove, 0, false, false);
+                    else
+                    {
+                        _panDragging = false;
+                        _handler(pt, Kind.PanUp, 0, false, false);
+                        return (IntPtr)1;
+                    }
+                }
+                catch (Exception ex) { Log.Write("Maus-Hook: " + ex.Message); }
+            }
+            else if (PanMode && msg == WM_LBUTTONDOWN)
+            {
+                try
+                {
+                    var data = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
+                    var pt = new Point(data.X, data.Y);
+                    if (IsDesktopAt(pt) && _handler(pt, Kind.PanDown, 0, false, false))
+                    {
+                        _panDragging = true;
+                        return (IntPtr)1;
+                    }
+                }
+                catch (Exception ex) { Log.Write("Maus-Hook: " + ex.Message); }
             }
             if (msg == WM_LBUTTONDOWN && ObserveDoubleClick)
             {

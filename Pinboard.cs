@@ -428,6 +428,29 @@ public sealed class PinItem
     }
 
     public bool Shadow { get; set; } = true;
+
+    // Bildausschnitt bei "Füllen": Zoom (1 = ganz zugeschnitten wie bisher) und Lage (-1..1, 0 = Mitte)
+    public double Zoom { get; set; } = 1;
+    public double PanX { get; set; }
+    public double PanY { get; set; }
+
+    [JsonIgnore] public bool HasCrop => Math.Abs(Zoom - 1) > 0.001 || Math.Abs(PanX) > 0.001 || Math.Abs(PanY) > 0.001;
+
+    /// <summary>
+    /// Quellausschnitt (Pixel des Videos/Bildes) für "Füllen": wie zugeschnitten, dazu Zoom und Verschiebung.
+    /// sw/sh = Größe der Quelle, dw/dh = Größe der Fläche im Rahmen.
+    /// </summary>
+    public (float X, float Y, float W, float H) CoverCrop(float sw, float sh, float dw, float dh)
+    {
+        if (sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return (0, 0, Math.Max(1, sw), Math.Max(1, sh));
+        float sa = sw / sh, da = dw / dh;
+        float cw = sa > da ? sh * da : sw, ch = sa > da ? sh : sw / da;   // zugeschnitten, ohne Zoom
+        float z = (float)Math.Clamp(Zoom, 1, 8);
+        float w = cw / z, h = ch / z;
+        float x = (sw - w) / 2 * (1 + (float)Math.Clamp(PanX, -1, 1));
+        float y = (sh - h) / 2 * (1 + (float)Math.Clamp(PanY, -1, 1));
+        return (x, y, w, h);
+    }
     public bool Sound { get; set; }
     public PinFit Fit { get; set; } = PinFit.Fill;
     /// <summary>Ordner: zufällige Reihenfolge statt nach Name.</summary>

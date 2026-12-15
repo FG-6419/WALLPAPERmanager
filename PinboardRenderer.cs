@@ -467,6 +467,9 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         char edit = _markerEdit.TryGetValue(item.Id, out var me) ? me : '\0';
         if (slot.IsSingleVideo && (item.LoopA != null || item.LoopB != null) && (slot.LoopActive || edit != '\0'))
             DrawLoopBadge(dc, brush, content, item, edit);
+        // Ausschnitt einstellen: Hinweis unten im Inhalt
+        if (_cropEdit.Contains(item.Id))
+            DrawHintBadge(dc, brush, content, "Ziehen = verschieben · Mausrad = zoomen · Mittelklick = fertig");
 
         // Befestigung (unabhängig vom Rahmenstil)
         var accent = Color.FromArgb(item.AccentColor);
@@ -654,7 +657,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         {
             // Bildausschnitt (wie beim Rechteck zugeschnitten) per Pinsel-Transformation auf die Formfläche legen
             var ps = slot.ContentSize;
-            var src = CoverSource(ps.Width, ps.Height, content.Width, content.Height);
+            var src = Crop(item, ps, content);
             var m = Matrix3x2.CreateTranslation(-src.Left, -src.Top)
                     * Matrix3x2.CreateScale(content.Width / src.Width, content.Height / src.Height)
                     * Matrix3x2.CreateTranslation(content.Left, content.Top);
@@ -754,8 +757,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         {
             var ps = slot.ContentSize;
             if (item.Fit == PinFit.Fill)
-                dc.DrawBitmap(bmp, content, 1f, Vortice.Direct2D1.BitmapInterpolationMode.Linear,
-                    CoverSource(ps.Width, ps.Height, content.Width, content.Height));
+                dc.DrawBitmap(bmp, content, 1f, Vortice.Direct2D1.BitmapInterpolationMode.Linear, Crop(item, ps, content));
             else
                 dc.DrawBitmap(bmp, FitRect(ps.Width, ps.Height, content), 1f,
                     Vortice.Direct2D1.BitmapInterpolationMode.Linear, null);
@@ -874,6 +876,28 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         }
     }
 
+    /// <summary>Kleines Hinweis-Schild unten mittig im Inhalt (passt sich der Breite an).</summary>
+    private void DrawHintBadge(ID2D1DeviceContext dc, ID2D1SolidColorBrush brush, Rect content, string text)
+    {
+        float r = Math.Clamp(Math.Min(content.Width, content.Height) * 0.028f, 6, 13);
+        var format = TextFormat(r * 1.0f);
+        float textW;
+        using (var layout = _dwrite!.CreateTextLayout(text, format, 4000, 1000)) textW = layout.Metrics.Width;
+        float pad = r * 0.7f, w = textW + 2 * pad;
+        if (w > content.Width - 2 * r)
+        {
+            // zu schmal: kürzer
+            text = "Ziehen · Rad · Mittelklick";
+            using var layout = _dwrite!.CreateTextLayout(text, format, 4000, 1000);
+            textW = layout.Metrics.Width; w = textW + 2 * pad;
+        }
+        float x = content.Left + (content.Width - w) / 2, y = content.Bottom - r * 1.6f;
+        brush.Color = new Color4(0, 0, 0, 0.5f);
+        dc.FillRoundedRectangle(new RoundedRectangle(new System.Drawing.RectangleF(x, y - r, w, 2 * r), r, r), brush);
+        brush.Color = new Color4(1f, 0.85f, 0.3f, 1f);
+        dc.DrawText(text, format, new Rect(x + pad, y - r, textW + 4, 2 * r), brush);
+    }
+
     private readonly Dictionary<int, Vortice.DirectWrite.IDWriteTextFormat> _textFormats = new();
 
     private Vortice.DirectWrite.IDWriteTextFormat TextFormat(float size)
@@ -908,6 +932,44 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     }
 
     /// <summary>Quellausschnitt, damit ein Bild die Zielfläche ohne Balken füllt (zentriert zuschneiden).</summary>
+    /// <summary>
+    /// Quellausschnitt eines Elements bei "Füllen" (Zoom und Verschiebung) und für die Steuerung per Maus merken,
+    /// wie viele Bildschirmpixel der Ausschnitt in jede Richtung überstehen kann.
+    /// </summary>
+    private Rect Crop(PinItem item, Size ps, Rect content)
+    {
+        var c = item.CoverCrop(ps.Width, ps.Height, content.Width, content.Height);
+        float rx = (ps.Width - c.W) * content.Width / Math.Max(1e-3f, c.W);
+        float ry = (ps.Height - c.H) * content.Height / Math.Max(1e-3f, c.H);
+        _panRange[item.Id] = (rx, ry);
+        return new Rect(c.X, c.Y, c.W, c.H);
+    }
+
+    // Überstand des Bildausschnitts je Element in Bildschirmpixeln – vom Render-Thread geschrieben, vom UI-Thread gelesen
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, (float X, float Y)> _panRange = new();
+
+    /// <summary>Wie weit sich der Bildausschnitt verschieben lässt (Bildschirmpixel, ganzer Weg von Rand zu Rand).</summary>
+    public (float X, float Y)? PanRange(Guid id) => _panRange.TryGetValue(id, out var r) ? r : null;
+
+    /// <summary>Zoom und Lage des Bildausschnitts sofort setzen (beim Ziehen – ohne das ganze Layout neu abzugleichen).</summary>
+    public void SetCrop(Guid id, double zoom, double panX, double panY) => Post(() =>
+    {
+        var it = _layout.Items.FirstOrDefault(i => i.Id == id);
+        if (it == null) return;
+        it.Zoom = zoom; it.PanX = panX; it.PanY = panY;
+        if (_slots.TryGetValue(id, out var s)) { s.Item.Zoom = zoom; s.Item.PanX = panX; s.Item.PanY = panY; }
+        _dirty = true;
+    });
+
+    // Rahmen, deren Ausschnitt gerade per Maus eingestellt wird (Hinweis-Schild) – nur Render-Thread
+    private readonly HashSet<Guid> _cropEdit = new();
+
+    public void SetCropEdit(Guid id, bool on) => Post(() =>
+    {
+        if (on) _cropEdit.Add(id); else _cropEdit.Remove(id);
+        _dirty = true;
+    });
+
     private static Rect CoverSource(float sw, float sh, float dw, float dh)
     {
         if (sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return new Rect(0, 0, Math.Max(1, sw), Math.Max(1, sh));

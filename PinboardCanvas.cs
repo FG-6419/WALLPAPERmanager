@@ -1,4 +1,4 @@
-using System.Drawing.Drawing2D;
+﻿using System.Drawing.Drawing2D;
 
 namespace WALLPAPERmanager;
 
@@ -338,7 +338,7 @@ internal sealed class PinboardCanvas : Control
     {
         int pw = Math.Max(1, (int)Math.Round(w * scale)), ph = Math.Max(1, (int)Math.Round(h * scale));
         string thumbSource = ThumbnailSource(item);
-        string key = $"{thumbSource}|{item.FrameStyle}|{item.Shape}|{item.ShapePoints}|{item.ShapeInner}|{item.Decoration}|{item.FrameColor}|{item.AccentColor}|{item.Fit}|{item.Shadow}|{pw}x{ph}";
+        string key = $"{thumbSource}|{item.FrameStyle}|{item.Zoom}|{item.PanX}|{item.PanY}|{item.Shape}|{item.ShapePoints}|{item.ShapeInner}|{item.Decoration}|{item.FrameColor}|{item.AccentColor}|{item.Fit}|{item.Shadow}|{pw}x{ph}";
         if (_cache.TryGetValue(item.Id, out var c) && c.Key == key) return c;
         c?.Bitmap.Dispose();
 
@@ -524,7 +524,7 @@ internal sealed class PinboardCanvas : Control
         var thumb = ShellThumbnail.Get(thumbSource);
         if (thumb != null)
         {
-            if (item.Fit == PinFit.Fill) DrawCover(g, thumb, content);
+            if (item.Fit == PinFit.Fill) DrawCrop(g, thumb, content, item);
             else
             {
                 if (style == PinFrameStyle.None) { using var dark = new SolidBrush(Color.FromArgb(30, 30, 30)); g.FillRectangle(dark, content); }
@@ -638,7 +638,7 @@ internal sealed class PinboardCanvas : Control
         var thumb = ShellThumbnail.Get(thumbSource);
         if (thumb != null)
         {
-            if (item.Fit == PinFit.Fill) DrawCover(g, thumb, box);
+            if (item.Fit == PinFit.Fill) DrawCrop(g, thumb, box, item);
             else
             {
                 using var dark = new SolidBrush(Color.FromArgb(30, 30, 30));
@@ -714,6 +714,13 @@ internal sealed class PinboardCanvas : Control
         p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
         p.CloseFigure();
         return p;
+    }
+
+    /// <summary>Wie DrawCover, aber mit dem Bildausschnitt des Elements (Zoom und Verschiebung).</summary>
+    private static void DrawCrop(Graphics g, Image img, RectangleF dst, PinItem item)
+    {
+        var c = item.CoverCrop(img.Width, img.Height, dst.Width, dst.Height);
+        g.DrawImage(img, dst, new RectangleF(c.X, c.Y, c.W, c.H), GraphicsUnit.Pixel);
     }
 
     private static void DrawCover(Graphics g, Image img, RectangleF dst)

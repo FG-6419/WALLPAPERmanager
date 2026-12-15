@@ -2,6 +2,12 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.031 · 2026-12-15 17:07
+
+- Rahmen-Menü auf dem Desktop: „Ausschnitt verschieben / zoomen“. Solange der Modus an ist, verschiebt Ziehen mit der linken Maustaste das Video bzw. Bild innerhalb des Rahmens, das Mausrad zoomt hinein (bis 8×). Fertig mit Mittelklick auf den Rahmen, einem Klick neben den Rahmen oder dem Menüpunkt; ein Schild im Rahmen zeigt den Modus an.
+- „Ausschnitt zurücksetzen“ stellt wieder die Mitte ohne Zoom her.
+- Der Ausschnitt wird mit der Pinwand gespeichert und auch im Pinwand-Editor und in der Sammlung angezeigt. Gilt bei „Füllen (zuschneiden)“; auf Desktop-Symbolen wird nicht gezogen.
+
 ## 1.0.030 · 2026-12-15 16:16
 
 - Pinwand: Rahmenformen (Schritt 1 des Rahmeneditors). Im Editor unter „Form“: Rechteck, Kreis, Oval, Stern, Herz und Vieleck. Das Video bzw. Bild wird in die Form ausgestanzt; Rand, Passepartout und Schatten folgen dem Umriss.

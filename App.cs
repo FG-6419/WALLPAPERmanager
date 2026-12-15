@@ -72,10 +72,13 @@ internal sealed class App : ApplicationContext, IProfileHost
         foreach (var id in _controls.Keys.Where(k => !ids.Contains(k)).ToList()) { _controls.Remove(id); _modeSnapshot.TryRemove(id, out _); }
         if (_s.Mode == WallpaperMode.Classic) { _controls.Clear(); _modeSnapshot.Clear(); }
         foreach (var id in _markerEdit.Keys.Where(k => !ids.Contains(k) || !_controls.ContainsKey(k)).ToList()) _markerEdit.Remove(id);
+        if (_pan != null && (!ids.Contains(_pan.Id) || _s.Mode != WallpaperMode.Pinboard)) _pan = null;
+        if (_mouseHook != null) _mouseHook.PanMode = _pan != null;
         foreach (var r in _windows.OfType<PinboardRenderer>())
         {
             foreach (var (id, c) in _controls) r.SetControl(id, c);
             foreach (var (id, w) in _markerEdit) r.SetMarkerEdit(id, w);
+            if (_pan != null) r.SetCropEdit(_pan.Id, true);
         }
         UpdateHitSnapshot();
     }
@@ -90,6 +93,8 @@ internal sealed class App : ApplicationContext, IProfileHost
             return false;
         }
         if (kind == DesktopMouseHook.Kind.MiddleUp) return true;
+        if (kind is DesktopMouseHook.Kind.PanDown or DesktopMouseHook.Kind.PanMove or DesktopMouseHook.Kind.PanUp)
+            return OnPanMouse(pt, kind);
         // Alt + Linksklick bei offenem Rahmen-Menü: Menü schließen (umschalten), egal wo auf dem Desktop
         if (kind == DesktopMouseHook.Kind.AltLeft && _frameMenuOpen)
         {
@@ -110,6 +115,13 @@ internal sealed class App : ApplicationContext, IProfileHost
             return true;
         }
 
+        // Ausschnitt-Modus dieses Rahmens: Mausrad zoomt, Mittelklick beendet
+        if (_pan?.Id == id)
+        {
+            if (kind == DesktopMouseHook.Kind.Wheel) { _ui.Post(_ => ZoomCrop(id, delta), null); return true; }
+            if (kind == DesktopMouseHook.Kind.MiddleDown) { _ui.Post(_ => EndPan(), null); return true; }
+        }
+
         if (kind == DesktopMouseHook.Kind.MiddleDown)
         {
             if (shift) _ui.Post(_ => ShowFrameMenu(id, pt), null);
@@ -126,6 +138,95 @@ internal sealed class App : ApplicationContext, IProfileHost
         if (mode == FrameMode.Normal) return false;
         _ui.Post(_ => OnFrameWheel(id, delta, shift), null);
         return true;
+    }
+
+    // ---- Bildausschnitt eines Rahmens per Maus verschieben und zoomen (Rahmen-Menü → „Ausschnitt verschieben / zoomen“)
+
+    private sealed record PanTarget(Guid Id);
+    private volatile PanTarget? _pan;              // Rahmen im Ausschnitt-Modus (null = aus)
+    private Point _panLast;                        // nur Hook-Thread
+    private int _panAccX, _panAccY, _panPending;   // gesammelte Bewegung, per Interlocked an den UI-Thread
+
+    /// <summary>Läuft im Hook-Thread: Ziehen auf dem Rahmen im Ausschnitt-Modus.</summary>
+    private bool OnPanMouse(Point pt, DesktopMouseHook.Kind kind)
+    {
+        var t = _pan;
+        if (t == null) return false;
+        switch (kind)
+        {
+            case DesktopMouseHook.Kind.PanDown:
+                // nur auf dem Rahmen und nicht auf einem Desktop-Symbol; Klick daneben beendet den Modus
+                if (HitPinItem(pt)?.Id == t.Id && NotesManager.IsFreeDesktopSpot(pt)) { _panLast = pt; return true; }
+                if (HitPinItem(pt)?.Id != t.Id) _ui.Post(_ => EndPan(), null);
+                return false;
+            case DesktopMouseHook.Kind.PanMove:
+                Interlocked.Add(ref _panAccX, pt.X - _panLast.X);
+                Interlocked.Add(ref _panAccY, pt.Y - _panLast.Y);
+                _panLast = pt;
+                if (Interlocked.Exchange(ref _panPending, 1) == 0) _ui.Post(_ => ApplyPanMove(t.Id), null);
+                return false;
+            case DesktopMouseHook.Kind.PanUp:
+                _ui.Post(_ => ScheduleMarkerSave(), null);
+                return true;
+        }
+        return false;
+    }
+
+    private void EnterPan(Guid id)
+    {
+        if (_pan != null) EndPan();
+        _pan = new PanTarget(id);
+        if (_mouseHook != null) _mouseHook.PanMode = true;
+        foreach (var r in _windows.OfType<PinboardRenderer>()) r.SetCropEdit(id, true);
+        Log.Write($"Rahmen {id.ToString()[..8]}: Ausschnitt einstellen");
+    }
+
+    private void EndPan()
+    {
+        var t = _pan;
+        if (t == null) return;
+        _pan = null;
+        if (_mouseHook != null) _mouseHook.PanMode = false;
+        foreach (var r in _windows.OfType<PinboardRenderer>()) r.SetCropEdit(t.Id, false);
+        var it = _s.Pinboard.Items.FirstOrDefault(i => i.Id == t.Id);
+        Log.Write($"Rahmen {t.Id.ToString()[..8]}: Ausschnitt Zoom={it?.Zoom:0.##} X={it?.PanX:0.##} Y={it?.PanY:0.##}");
+        _markerSaveTimer?.Stop();
+        SaveMarkers();
+    }
+
+    /// <summary>Gesammelte Mausbewegung auf den Ausschnitt anwenden (Bild folgt der Maus).</summary>
+    private void ApplyPanMove(Guid id)
+    {
+        Interlocked.Exchange(ref _panPending, 0);
+        int dx = Interlocked.Exchange(ref _panAccX, 0), dy = Interlocked.Exchange(ref _panAccY, 0);
+        var it = _s.Pinboard.Items.FirstOrDefault(i => i.Id == id);
+        if (it == null || (dx == 0 && dy == 0)) return;
+        // in Rahmen-Koordinaten (Drehung herausrechnen)
+        double a = -it.Rotation * Math.PI / 180;
+        double lx = dx * Math.Cos(a) - dy * Math.Sin(a), ly = dx * Math.Sin(a) + dy * Math.Cos(a);
+        var range = _windows.OfType<PinboardRenderer>().Select(r => r.PanRange(id)).FirstOrDefault(p => p != null);
+        if (range is not { } rg) return;
+        if (rg.X > 0.5f) it.PanX = Math.Clamp(it.PanX - 2 * lx / rg.X, -1, 1);
+        if (rg.Y > 0.5f) it.PanY = Math.Clamp(it.PanY - 2 * ly / rg.Y, -1, 1);
+        foreach (var r in _windows.OfType<PinboardRenderer>()) r.SetCrop(id, it.Zoom, it.PanX, it.PanY);
+    }
+
+    private void ZoomCrop(Guid id, int delta)
+    {
+        var it = _s.Pinboard.Items.FirstOrDefault(i => i.Id == id);
+        if (it == null) return;
+        it.Zoom = Math.Round(Math.Clamp(it.Zoom * Math.Pow(1.1, delta / 120.0), 1, 8), 3);
+        foreach (var r in _windows.OfType<PinboardRenderer>()) r.SetCrop(id, it.Zoom, it.PanX, it.PanY);
+        ScheduleMarkerSave();
+    }
+
+    private void ResetCrop(Guid id)
+    {
+        var it = _s.Pinboard.Items.FirstOrDefault(i => i.Id == id);
+        if (it == null) return;
+        it.Zoom = 1; it.PanX = it.PanY = 0;
+        foreach (var r in _windows.OfType<PinboardRenderer>()) r.SetCrop(id, 1, 0, 0);
+        SaveMarkers();
     }
 
     private void OnFrameWheel(Guid id, int delta, bool shift)
@@ -173,6 +274,16 @@ internal sealed class App : ApplicationContext, IProfileHost
             src.DropDownItems.Add("Video oder Bild wählen…", null, (_, _) => ChangeFrameSource(item.Id, folder: false));
             src.DropDownItems.Add("Ordner wählen…", null, (_, _) => ChangeFrameSource(item.Id, folder: true));
             m.Items.Add(src);
+        }
+        if (_s.Mode == WallpaperMode.Pinboard && item.Fit == PinFit.Fill)
+        {
+            // Bildausschnitt: Ziehen verschiebt, Mausrad zoomt – wird mit der Pinwand gespeichert
+            bool panning = _pan?.Id == item.Id;
+            m.Items.Add(new ToolStripMenuItem("Ausschnitt verschieben / zoomen", null, (_, _) =>
+            {
+                if (_pan?.Id == item.Id) EndPan(); else EnterPan(item.Id);
+            }) { Checked = panning });
+            m.Items.Add(new ToolStripMenuItem("Ausschnitt zurücksetzen", null, (_, _) => ResetCrop(item.Id)) { Enabled = item.HasCrop });
         }
         if (item.IsFolder)
         {
