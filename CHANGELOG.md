@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.029 · 2026-12-15 13:29
+
+- Rahmen-Menü auf dem Desktop: Bei Rahmen mit einem Ordner als Quelle gibt es „Nächstes Video aus dem Ordner“ – lädt sofort die nächste Datei. Funktioniert auch, wenn der Rahmen angehalten ist oder in Schleife läuft; der Modus bleibt dabei erhalten.
+
 ## 1.0.028 · 2026-12-14 13:49
 
 - Rahmen-Menü auf dem Desktop: Alt + Linksklick schaltet jetzt um – ist das Menü offen, schließt ein weiterer Alt + Linksklick irgendwo auf dem Desktop es wieder.

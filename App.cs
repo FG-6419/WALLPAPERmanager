@@ -174,6 +174,14 @@ internal sealed class App : ApplicationContext, IProfileHost
             src.DropDownItems.Add("Ordner wählen…", null, (_, _) => ChangeFrameSource(item.Id, folder: true));
             m.Items.Add(src);
         }
+        if (item.IsFolder)
+        {
+            // sofort die nächste Datei aus dem Ordner (auch angehalten oder in Schleife; der Modus bleibt)
+            m.Items.Add(new ToolStripMenuItem("Nächstes Video aus dem Ordner", null, (_, _) =>
+            {
+                foreach (var r in _windows.OfType<PinboardRenderer>()) r.NextFile(item.Id);
+            }));
+        }
         m.Items.Add(new ToolStripSeparator());
 
         m.Items.Add(new ToolStripMenuItem("Normal abspielen", null, (_, _) => SetControl(item.Id, FrameControl.Normal))

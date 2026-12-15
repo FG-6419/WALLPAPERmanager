@@ -142,6 +142,12 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         if (_slots.TryGetValue(id, out var s)) s.Scrub(seconds);
     });
 
+    /// <summary>Ordner-Rahmen: sofort die nächste Datei aus dem Ordner laden (Modus/Tempo bleiben).</summary>
+    public void NextFile(Guid id) => Post(() =>
+    {
+        if (_slots.TryGetValue(id, out var s)) s.Next();
+    });
+
     // Aktuelle Position je Video (Sekunden, Länge) – vom Render-Thread geschrieben, vom UI-Thread gelesen
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, (double Pos, double Dur)> _positions = new();
 
@@ -859,6 +865,14 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         {
             var g = _r.Geometry(Item);
             return new Size(Math.Max(16, (int)g.Content.Width), Math.Max(16, (int)g.Content.Height));
+        }
+
+        /// <summary>Von Hand weiterschalten (Rahmen-Menü) – nur bei Ordnern.</summary>
+        public void Next()
+        {
+            if (_playlist == null) return;
+            _failCount = 0;
+            Advance();
         }
 
         public void Advance()
