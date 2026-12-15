@@ -929,8 +929,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     }
 
     /// <summary>
-    /// Kleines Schild oben links mit den Markern ("A 0:05,2  B 0:09,8"). Beim Einstellen per Mausrad
-    /// ist der eingestellte Wert hell und das Schild etwas kräftiger.
+    /// Kleines Schild oben links mit den Markern: sonst nur "A  B", beim Einstellen mit Zeiten ("A 0:05,2  B 0:09,8");
+    /// per Mausrad ist der eingestellte Wert hell und das Schild etwas kräftiger.
     /// </summary>
     private void DrawLoopBadge(ID2D1DeviceContext dc, ID2D1SolidColorBrush brush, Rect content, PinItem item, char edit, float rr = 0)
     {
@@ -941,7 +941,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         foreach (var (which, v) in new[] { ('A', item.LoopA), ('B', item.LoopB) })
         {
             if (v is not double t) continue;
-            string text = which + " " + PinItem.TimeLabel(t);
+            // im Normalbetrieb nur "A B"; die Zeiten erst beim Einstellen (Mausrad oder Schieberegler)
+            string text = edit == '\0' ? which.ToString() : which + " " + PinItem.TimeLabel(t);
             using var layout = _dwrite!.CreateTextLayout(text, format, 1000, 1000);
             parts.Add((text, which, layout.Metrics.Width));
         }

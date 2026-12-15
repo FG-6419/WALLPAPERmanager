@@ -35,6 +35,7 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
   - Im Vollbild oder als bewegter Hintergrund einer Pinwand. Höchstens 30 Bilder/s, bei verdecktem Desktop steht die Szene still.
 - **Desktop-Notizen:** Doppelklick auf eine freie Stelle des Desktops erzeugt eine Notiz – als Ersatz für Klebezettel am Bildschirmrand. Notizen liegen über den Desktop-Symbolen, gelten unabhängig vom gewählten Hintergrund und lassen sich im Tray-Menü abschalten.
   - Text, angehängte Dateien oder Ordner (per Büroklammer oder Drag & Drop), die sich per Klick öffnen; fehlende Dateien werden grau angezeigt.
+  - Schriftgröße und Schriftfarbe je Notiz (Knopf „Aa“ beim Bearbeiten, Strg + Plus/Minus, oder Rechtsklick → Schrift).
   - Sechs Farben, verschieben an der Kopfzeile, Größe über die Ecke unten rechts, + legt eine neue Notiz daneben an, × löscht.
   - Gespeichert in einer eigenen Datei `notes.json`.
 - **Autostart:** Der Autostart-Eintrag zeigt immer auf die zuletzt gestartete Programmversion.
@@ -46,7 +47,7 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
 - Einstellungen: Allgemein, Darstellung (Skalierung, Kacheln), Pinwand (Bildrate), Ton (Lautstärke), Energie sparen, Info
 - Pinwand auf dem Desktop: Mittelklick auf einen Rahmen hält ihn an (lädt dann nichts nach), Mausrad spult den angehaltenen Rahmen vor/zurück (Umschalt = größere Schritte).
 - Alt + Linksklick (auf eine Stelle ohne Desktop-Symbol; nochmal Alt + Linksklick schließt es) oder Umschalt + Mittelklick: Rahmen-Menü – Quelle ändern, Bildausschnitt verschieben und zoomen (ziehen bzw. Mausrad, Mittelklick = fertig), nächstes Video (bei Ordnern), Schleife vor/zurück mit 0,1× bis 4× (unter 0,5× in 0,1er-Schritten; das Mausrad ändert dann das Tempo und kehrt unterhalb von 0,1× die Richtung um), Marker A/B mit Schieberegler oder Mausrad einstellen, nur zwischen A und B abspielen, Marker löschen.
-- Doppelklick auf eine freie Desktop-Stelle: neue Notiz. Klick auf eine Notiz bearbeitet sie, Rechtsklick öffnet ihr Menü (Farbe, neue Notiz, löschen, alle ausblenden).
+- Doppelklick auf eine freie Desktop-Stelle: neue Notiz. Klick auf eine Notiz bearbeitet sie, Rechtsklick öffnet ihr Menü (Farbe, Schrift, neue Notiz, löschen, alle ausblenden).
 - `WALLPAPERmanager.exe --editor` öffnet direkt den Pinwand-Editor, `--settings` die Einstellungen, `--gallery` die Wallpaper-Sammlung.
 
 ## Bauen

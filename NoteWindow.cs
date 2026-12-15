@@ -141,7 +141,8 @@ internal sealed class NoteWindow : NativeWindow, IDisposable
 
             // Links unten
             _linkRects.Clear();
-            var font = new Font("Segoe UI", 14f * _s, GraphicsUnit.Pixel);
+            var font = new Font("Segoe UI", 14f * _s, GraphicsUnit.Pixel);                          // Links
+            using var textFont = new Font("Segoe UI", NoteFont.Clamp(Note.FontSize) * _s, GraphicsUnit.Pixel);   // Text
             int pad = (int)(8 * _s);
             int lineH = (int)Math.Ceiling(font.GetHeight(g)) + (int)(2 * _s);
             int maxLinks = Math.Max(0, Math.Min(Note.Links.Count, (Note.H - hh - 2 * pad - lineH) / lineH));
@@ -180,11 +181,11 @@ internal sealed class NoteWindow : NativeWindow, IDisposable
                                          (maxLinks > 0 ? linkTop - (int)(4 * _s) : paper.Bottom - pad) - (paper.Y + hh + (int)(5 * _s)));
             if (textRect.Height > 4)
             {
-                using var br = new SolidBrush(Color.FromArgb(235, 30, 30, 30));
+                using var br = new SolidBrush(Color.FromArgb(Note.TextColor));
                 using var sf = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit };
                 string text = Note.Text.Length > 0 ? Note.Text : (Note.Links.Count == 0 ? "Klicken zum Schreiben …" : "");
                 if (Note.Text.Length == 0) br.Color = Color.FromArgb(110, 0, 0, 0);
-                g.DrawString(text, font, br, textRect, sf);
+                g.DrawString(text, Note.Text.Length > 0 ? textFont : font, br, textRect, sf);
             }
 
             // Griff zum Vergrößern

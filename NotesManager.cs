@@ -102,7 +102,7 @@ internal sealed class NotesManager : IDisposable
         var r = new Rectangle(screenPt.X - (int)(20 * s), screenPt.Y - (int)(12 * s), size.Width, size.Height);
         r.X = Math.Clamp(r.X, wa.Left + 4, Math.Max(wa.Left + 4, wa.Right - r.Width - 4));
         r.Y = Math.Clamp(r.Y, wa.Top + 4, Math.Max(wa.Top + 4, wa.Bottom - r.Height - 4));
-        var n = new StickyNote { Bounds = r, Color = _lastColor };
+        var n = new StickyNote { Bounds = r, Color = _lastColor, FontSize = _lastFontSize, TextColor = _lastTextColor };
         _notes.Add(n);
         Save();
         Ensure();
@@ -127,6 +127,7 @@ internal sealed class NotesManager : IDisposable
     }
 
     private int _lastColor = NoteColors.Yellow;
+    private int _lastFontSize = NoteFont.DefaultSize, _lastTextColor = NoteFont.DefaultColor;   // für neue Notizen
 
     public void Changed(StickyNote n) => Save();
 
@@ -167,12 +168,60 @@ internal sealed class NotesManager : IDisposable
         {
             if (_editor == f) _editor = null;
             _lastColor = n.Color;
+            _lastFontSize = n.FontSize; _lastTextColor = n.TextColor;
             if (n.IsEmpty) { Delete(n, ask: false); return; }   // leer gelassen: wieder weg
             Save();
             if (_windows.TryGetValue(n.Id, out var win)) { win.Render(); win.Show(true); }
         };
         _editor = f;
         f.Show();
+    }
+
+    /// <summary>
+    /// Menü "Schrift" einer Notiz: Größe (Stufen, größer/kleiner) und Farbe (Auswahl, eigene Farbe).
+    /// <paramref name="changed"/> wird nach jeder Änderung aufgerufen. Für Rechtsklick-Menü und Bearbeiten-Fenster.
+    /// </summary>
+    public static ToolStripMenuItem FontMenu(StickyNote n, Action changed, Func<Color, Color?>? pickColor = null)
+    {
+        var font = new ToolStripMenuItem("Schrift");
+        var size = new ToolStripMenuItem("Größe");
+        size.DropDownItems.Add(new ToolStripMenuItem("Größer   (Strg + Plus)", null, (_, _) => { n.FontSize = NoteFont.Step(n.FontSize, +1); changed(); }));
+        size.DropDownItems.Add(new ToolStripMenuItem("Kleiner   (Strg + Minus)", null, (_, _) => { n.FontSize = NoteFont.Step(n.FontSize, -1); changed(); }));
+        size.DropDownItems.Add(new ToolStripSeparator());
+        foreach (var (name, px) in NoteFont.Sizes)
+        {
+            int p = px;
+            size.DropDownItems.Add(new ToolStripMenuItem($"{name} ({p})", null, (_, _) => { n.FontSize = p; changed(); })
+                { Checked = n.FontSize == p });
+        }
+        var color = new ToolStripMenuItem("Farbe");
+        foreach (var (name, argb) in NoteFont.Colors)
+        {
+            int c = argb;
+            var sw = new Bitmap(14, 14);
+            using (var g = Graphics.FromImage(sw)) { g.Clear(Color.FromArgb(c)); g.DrawRectangle(Pens.Gray, 0, 0, 13, 13); }
+            color.DropDownItems.Add(new ToolStripMenuItem(name, sw, (_, _) => { n.TextColor = c; changed(); })
+                { Checked = n.TextColor == c });
+        }
+        color.DropDownItems.Add(new ToolStripSeparator());
+        color.DropDownItems.Add(new ToolStripMenuItem("Eigene Farbe…", null, (_, _) =>
+        {
+            var picked = pickColor != null ? pickColor(Color.FromArgb(n.TextColor)) : PickColor(Color.FromArgb(n.TextColor));
+            if (picked is not { } pc) return;
+            // reines Magenta ist der Farbschlüssel der Notiz-Fenster (wäre durchsichtig)
+            if (pc.R == 255 && pc.G == 0 && pc.B == 255) pc = Color.FromArgb(254, 0, 254);
+            n.TextColor = Color.FromArgb(255, pc).ToArgb();
+            changed();
+        }) { Checked = NoteFont.Colors.All(x => x.Argb != n.TextColor) });
+        font.DropDownItems.Add(size);
+        font.DropDownItems.Add(color);
+        return font;
+    }
+
+    public static Color? PickColor(Color current)
+    {
+        using var d = new ColorDialog { Color = current, FullOpen = true, AnyColor = true };
+        return d.ShowDialog() == DialogResult.OK ? d.Color : null;
     }
 
     public void ShowNoteMenu(NoteWindow w, Point pt)
@@ -194,6 +243,12 @@ internal sealed class NotesManager : IDisposable
             }) { Checked = w.Note.Color == c });
         }
         m.Items.Add(colors);
+        m.Items.Add(FontMenu(w.Note, () =>
+        {
+            _lastFontSize = w.Note.FontSize; _lastTextColor = w.Note.TextColor;
+            w.Render();
+            Save();
+        }));
         m.Items.Add("Neue Notiz daneben", null, (_, _) => AddNear(w.Note));
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add("Löschen", null, (_, _) => Delete(w.Note, ask: true));

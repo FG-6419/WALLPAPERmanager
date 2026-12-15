@@ -40,6 +40,19 @@ internal sealed class NoteEditForm : Form
         linkMenu.Items.Add("Datei verknüpfen…", null, (_, _) => PickFile());
         linkMenu.Items.Add("Ordner verknüpfen…", null, (_, _) => PickFolder());
         btnLink.Click += (_, _) => linkMenu.Show(btnLink, new Point(0, btnLink.Height));
+        // Schrift: Größe und Farbe (Menü wird bei jedem Öffnen neu gebaut, damit die Häkchen stimmen)
+        var btnFont = IconButton("Aa", "Schrift: Größe und Farbe (Strg + Plus / Minus)",
+            new Font("Segoe UI Semibold", 11f * scale, GraphicsUnit.Pixel), hh);
+        btnFont.Dock = DockStyle.Right;
+        btnFont.Width = (int)(hh * 1.35f);   // zwei Buchstaben
+        btnFont.Click += (_, _) =>
+        {
+            _fontMenu?.Dispose();
+            _fontMenu = new ContextMenuStrip();
+            var fm = NotesManager.FontMenu(_note, ApplyFont, PickColorHere);
+            foreach (ToolStripItem it in fm.DropDownItems.Cast<ToolStripItem>().ToList()) _fontMenu.Items.Add(it);
+            _fontMenu.Show(btnFont, new Point(0, btnFont.Height));
+        };
         var colors = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding((int)(4 * scale), (int)(5 * scale), 0, 0), BackColor = Color.Transparent };
         var tip = new ToolTip();
         for (int i = 0; i < NoteColors.All.Length; i++)
@@ -61,6 +74,7 @@ internal sealed class NoteEditForm : Form
             colors.Controls.Add(sw);
         }
         _header.Controls.Add(colors);
+        _header.Controls.Add(btnFont);
         _header.Controls.Add(btnLink);
         _header.Controls.Add(btnDone);
 
@@ -70,7 +84,8 @@ internal sealed class NoteEditForm : Form
         _text = new TextBox
         {
             Multiline = true, BorderStyle = BorderStyle.None, Dock = DockStyle.Fill, AcceptsReturn = true, AcceptsTab = false,
-            BackColor = BackColor, Font = new Font("Segoe UI", 14f * scale, GraphicsUnit.Pixel), Text = note.Text,
+            BackColor = BackColor, Font = new Font("Segoe UI", NoteFont.Clamp(note.FontSize) * scale, GraphicsUnit.Pixel), Text = note.Text,
+            ForeColor = Color.FromArgb(note.TextColor),
             ScrollBars = ScrollBars.None, AllowDrop = true,
         };
         var textHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding((int)(8 * scale), (int)(5 * scale), (int)(6 * scale), (int)(4 * scale)) };
@@ -88,8 +103,47 @@ internal sealed class NoteEditForm : Form
 
         RebuildLinks();
         Shown += (_, _) => { Activate(); _text.Focus(); _text.SelectionStart = _text.TextLength; };
-        Deactivate += (_, _) => { if (!_dialogOpen && !linkMenu.Visible) BeginInvoke(new Action(Close)); };
-        KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) { e.Handled = true; Close(); } };
+        Deactivate += (_, _) => { if (!_dialogOpen && !linkMenu.Visible && _fontMenu?.Visible != true) BeginInvoke(new Action(Close)); };
+        KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Escape) { e.Handled = true; Close(); }
+            else if (e.Control && e.KeyCode is Keys.Oemplus or Keys.Add)
+            {
+                _note.FontSize = NoteFont.Step(_note.FontSize, +1); ApplyFont();
+                e.Handled = e.SuppressKeyPress = true;
+            }
+            else if (e.Control && e.KeyCode is Keys.OemMinus or Keys.Subtract)
+            {
+                _note.FontSize = NoteFont.Step(_note.FontSize, -1); ApplyFont();
+                e.Handled = e.SuppressKeyPress = true;
+            }
+        };
+        _scale = scale;
+    }
+
+    private readonly float _scale;
+    private ContextMenuStrip? _fontMenu;
+
+    /// <summary>Schriftgröße/-farbe der Notiz auf das Textfeld übertragen.</summary>
+    private void ApplyFont()
+    {
+        var old = _text.Font;
+        _text.Font = new Font("Segoe UI", NoteFont.Clamp(_note.FontSize) * _scale, GraphicsUnit.Pixel);
+        old.Dispose();
+        _text.ForeColor = Color.FromArgb(_note.TextColor);
+        _text.Focus();
+    }
+
+    /// <summary>Farbauswahl, ohne dass sich das Bearbeiten-Fenster dabei schließt.</summary>
+    private Color? PickColorHere(Color current)
+    {
+        _dialogOpen = true;
+        try
+        {
+            using var d = new ColorDialog { Color = current, FullOpen = true, AnyColor = true };
+            return d.ShowDialog(this) == DialogResult.OK ? d.Color : null;
+        }
+        finally { _dialogOpen = false; Activate(); }
     }
 
     private static Button IconButton(string glyph, string tip, Font font, int size)

@@ -35,6 +35,7 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
   - Full screen or as the moving background of a pinboard. At most 30 frames per second; the scene stands still while the desktop is covered.
 - **Desktop notes:** double-click a free spot on the desktop to create a note – a replacement for sticky notes on the edge of the monitor. Notes sit above the desktop icons, apply whatever background is chosen and can be turned off in the tray menu.
   - Text plus attached files or folders (paper clip button or drag & drop) that open with a click; missing files are shown in grey.
+  - Font size and text color per note ("Aa" button while editing, Ctrl + plus/minus, or right-click → Schrift).
   - Six colors, move by the header, resize with the bottom-right corner, + adds a new note next to it, × deletes.
   - Stored in a separate file, `notes.json`.
 - **Autostart:** the autostart entry always points to the program version started last.
@@ -46,7 +47,7 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
 - Settings: general, display (scaling, tiles), pinboard (frame rate), sound (volume), energy saving, info
 - Pinboard on the desktop: middle-click a frame to pause it (it then loads nothing new), use the mouse wheel to step the paused frame forward/back (Shift = bigger steps).
 - Alt + left-click (on a spot without a desktop icon; Alt + left-click again closes it) or Shift + middle-click: frame menu – change source, move and zoom the visible part of the picture (drag or mouse wheel, middle-click = done), next video (for folders), loop forward/backward at 0.1× to 4× (in 0.1 steps below 0.5×; the mouse wheel then changes the speed and flips the direction below 0.1×), set A/B markers with the slider or the mouse wheel, play only between A and B, clear markers.
-- Double-click a free spot on the desktop: new note. Click a note to edit it, right-click for its menu (color, new note, delete, hide all).
+- Double-click a free spot on the desktop: new note. Click a note to edit it, right-click for its menu (color, font, new note, delete, hide all).
 - `WALLPAPERmanager.exe --editor` opens the pinboard editor directly, `--settings` the settings window, `--gallery` the wallpaper collection.
 
 The user interface is in German.

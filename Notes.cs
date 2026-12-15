@@ -18,6 +18,10 @@ public sealed class StickyNote
     public int W { get; set; }
     public int H { get; set; }
     public int Color { get; set; } = NoteColors.Yellow;
+    /// <summary>Schriftgröße des Textes in Pixeln bei 100 % Skalierung.</summary>
+    public int FontSize { get; set; } = NoteFont.DefaultSize;
+    /// <summary>Schriftfarbe des Textes (ARGB).</summary>
+    public int TextColor { get; set; } = NoteFont.DefaultColor;
     public DateTime Created { get; set; } = DateTime.Now;
 
     [System.Text.Json.Serialization.JsonIgnore]
@@ -48,6 +52,35 @@ public static class NoteColors
         var c = System.Drawing.Color.FromArgb(argb);
         return System.Drawing.Color.FromArgb(255, (int)(c.R * 0.9), (int)(c.G * 0.9), (int)(c.B * 0.88));
     }
+}
+
+/// <summary>Schriftgrößen und -farben für Notizen.</summary>
+public static class NoteFont
+{
+    public const int DefaultSize = 14;
+    public const int DefaultColor = unchecked((int)0xFF1E1E1E);
+    public const int MinSize = 8, MaxSize = 72;
+
+    public static readonly (string Name, int Size)[] Sizes =
+    {
+        ("Sehr klein", 10), ("Klein", 12), ("Normal", 14), ("Mittel", 18), ("Groß", 24), ("Sehr groß", 32), ("Riesig", 44),
+    };
+
+    public static readonly (string Name, int Argb)[] Colors =
+    {
+        ("Schwarz", DefaultColor), ("Dunkelgrau", unchecked((int)0xFF555555)), ("Rot", unchecked((int)0xFFC62828)),
+        ("Orange", unchecked((int)0xFFE65100)), ("Grün", unchecked((int)0xFF2E7D32)), ("Blau", unchecked((int)0xFF1565C0)),
+        ("Lila", unchecked((int)0xFF6A1B9A)), ("Braun", unchecked((int)0xFF6D4C41)), ("Weiß", unchecked((int)0xFFFFFFFF)),
+    };
+
+    /// <summary>Nächste Stufe größer/kleiner (dir = +1/-1); zwischen den Stufen geht es zur nächsten.</summary>
+    public static int Step(int size, int dir)
+    {
+        var all = Sizes.Select(s => s.Size).Append(MaxSize).Prepend(MinSize).Distinct().OrderBy(s => s).ToArray();
+        return dir > 0 ? all.FirstOrDefault(s => s > size, MaxSize) : all.LastOrDefault(s => s < size, MinSize);
+    }
+
+    public static int Clamp(int size) => Math.Clamp(size, MinSize, MaxSize);
 }
 
 /// <summary>Lädt und speichert die Notizen in %APPDATA%\WALLPAPERmanager\notes.json.</summary>
