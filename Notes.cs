@@ -22,6 +22,11 @@ public sealed class StickyNote
     public int FontSize { get; set; } = NoteFont.DefaultSize;
     /// <summary>Schriftfarbe des Textes (ARGB).</summary>
     public int TextColor { get; set; } = NoteFont.DefaultColor;
+    /// <summary>
+    /// Absatzformat: ein Zeichen je Zeile des Textes – l/c/r = links/zentriert/rechts, groß geschrieben = mit
+    /// Aufzählungspunkt. Fehlende Zeichen (auch bei älteren Notizen) bedeuten "l".
+    /// </summary>
+    public string Format { get; set; } = "";
     public DateTime Created { get; set; } = DateTime.Now;
 
     [System.Text.Json.Serialization.JsonIgnore]
@@ -52,6 +57,43 @@ public static class NoteColors
         var c = System.Drawing.Color.FromArgb(argb);
         return System.Drawing.Color.FromArgb(255, (int)(c.R * 0.9), (int)(c.G * 0.9), (int)(c.B * 0.88));
     }
+}
+
+/// <summary>Absätze einer Notiz mit Ausrichtung und Aufzählungspunkt.</summary>
+public static class NoteFormat
+{
+    public readonly record struct Para(string Text, HorizontalAlignment Align, bool Bullet);
+
+    public static string[] Lines(string text) => text.Replace("\r\n", "\n").Split('\n');
+
+    public static Para[] Paragraphs(StickyNote n)
+    {
+        var lines = Lines(n.Text);
+        var p = new Para[lines.Length];
+        for (int i = 0; i < lines.Length; i++)
+        {
+            var (align, bullet) = Decode(n.Format != null && i < n.Format.Length ? n.Format[i] : 'l');
+            p[i] = new Para(lines[i], align, bullet);
+        }
+        return p;
+    }
+
+    public static (HorizontalAlignment Align, bool Bullet) Decode(char c) => (char.ToLowerInvariant(c) switch
+    {
+        'c' => HorizontalAlignment.Center,
+        'r' => HorizontalAlignment.Right,
+        _ => HorizontalAlignment.Left,
+    }, char.IsUpper(c));
+
+    public static char Encode(HorizontalAlignment align, bool bullet)
+    {
+        char c = align switch { HorizontalAlignment.Center => 'c', HorizontalAlignment.Right => 'r', _ => 'l' };
+        return bullet ? char.ToUpperInvariant(c) : c;
+    }
+
+    /// <summary>Alle Absätze ändern (Rechtsklick-Menü); null = diese Eigenschaft beibehalten.</summary>
+    public static void SetAll(StickyNote n, HorizontalAlignment? align, bool? bullet) =>
+        n.Format = string.Concat(Paragraphs(n).Select(p => Encode(align ?? p.Align, bullet ?? p.Bullet)));
 }
 
 /// <summary>Schriftgrößen und -farben für Notizen.</summary>

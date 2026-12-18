@@ -2,7 +2,9 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
-## 1.0.035 · 2026-12-15 18:25
+## 1.0.036 · 2026-12-18 17:57
+
+- Notizen: Absätze linksbündig, zentriert oder rechtsbündig sowie Aufzählungen – für jeden Absatz einzeln. Beim Bearbeiten über die neue Leiste unter dem Zettel oder mit Strg + L / E / R und Strg + Umschalt + L; für die ganze Notiz per Rechtsklick → · 2026-12-15 18:25
 
 - Marker-Schild im Rahmen: zeigt im Normalbetrieb nur noch „A B“. Die Zeiten erscheinen, solange ein Marker eingestellt wird (Rahmen-Menü → „Marker A/B mit dem Mausrad einstellen“ oder Schieberegler).
 - Notizen: Schriftgröße und Schriftfarbe je Notiz. Beim Bearbeiten über den neuen Knopf „Aa“ in der Kopfleiste oder mit Strg + Plus / Strg + Minus, auf dem Desktop per Rechtsklick → „Schrift“. Größen von „Sehr klein“ bis „Riesig“, neun Farben oder eine eigene Farbe. Neue Notizen übernehmen die zuletzt benutzte Schrift.

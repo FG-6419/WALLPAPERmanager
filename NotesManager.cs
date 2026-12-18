@@ -249,6 +249,17 @@ internal sealed class NotesManager : IDisposable
             w.Render();
             Save();
         }));
+        // Absatz: gilt hier für den ganzen Text; einzelne Absätze im Bearbeiten-Fenster
+        var para = new ToolStripMenuItem("Absatz") { Enabled = w.Note.Text.Length > 0 };
+        var ps = NoteFormat.Paragraphs(w.Note);
+        foreach (var (name, al) in new[] { ("Linksbündig", HorizontalAlignment.Left), ("Zentriert", HorizontalAlignment.Center), ("Rechtsbündig", HorizontalAlignment.Right) })
+            para.DropDownItems.Add(new ToolStripMenuItem(name, null, (_, _) => { NoteFormat.SetAll(w.Note, al, null); w.Render(); Save(); })
+                { Checked = ps.All(p => p.Align == al) });
+        bool bullets = ps.All(p => p.Bullet);
+        para.DropDownItems.Add(new ToolStripSeparator());
+        para.DropDownItems.Add(new ToolStripMenuItem("Aufzählung", null, (_, _) => { NoteFormat.SetAll(w.Note, null, !bullets); w.Render(); Save(); })
+            { Checked = bullets });
+        m.Items.Add(para);
         m.Items.Add("Neue Notiz daneben", null, (_, _) => AddNear(w.Note));
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add("Löschen", null, (_, _) => Delete(w.Note, ask: true));

@@ -8,7 +8,7 @@ namespace WALLPAPERmanager;
 /// <summary>
 /// Eine Notiz auf dem Desktop: kleines Fenster mit eigener Transparenz (Schatten), eingebettet in den Desktop
 /// über den Symbolen – wie ein Klebezettel. Bekommt Mausklicks direkt (kein Hook nötig):
-/// Kopfleiste ziehen = verschieben, Ecke unten rechts = Größe, Link = Datei öffnen, sonst = bearbeiten.
+/// Kopfleiste ziehen = verschieben, Kanten und Ecken = Größe, Link = Datei öffnen, sonst = bearbeiten.
 /// </summary>
 internal sealed class NoteWindow : NativeWindow, IDisposable
 {
@@ -182,10 +182,12 @@ internal sealed class NoteWindow : NativeWindow, IDisposable
             if (textRect.Height > 4)
             {
                 using var br = new SolidBrush(Color.FromArgb(Note.TextColor));
-                using var sf = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit };
-                string text = Note.Text.Length > 0 ? Note.Text : (Note.Links.Count == 0 ? "Klicken zum Schreiben …" : "");
-                if (Note.Text.Length == 0) br.Color = Color.FromArgb(110, 0, 0, 0);
-                g.DrawString(text, Note.Text.Length > 0 ? textFont : font, br, textRect, sf);
+                if (Note.Text.Length > 0) DrawParagraphs(g, textFont, br, textRect);
+                else if (Note.Links.Count == 0)
+                {
+                    br.Color = Color.FromArgb(110, 0, 0, 0);
+                    g.DrawString("Klicken zum Schreiben …", font, br, textRect);
+                }
             }
 
             // Griff zum Vergrößern
@@ -206,6 +208,45 @@ internal sealed class NoteWindow : NativeWindow, IDisposable
         Native.SetWindowPos(Handle, IntPtr.Zero, pos.X, pos.Y, outer.Width, outer.Height,
             Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
         Native.InvalidateRect(Handle, IntPtr.Zero, false);
+    }
+
+    /// <summary>Text absatzweise mit Ausrichtung und Aufzählungspunkten; links mit hängendem Einzug.</summary>
+    private void DrawParagraphs(Graphics g, Font font, Brush br, Rectangle area)
+    {
+        float lineH = font.GetHeight(g), y = area.Y, indent = font.Size * 1.1f;
+        var paras = NoteFormat.Paragraphs(Note);
+        for (int i = 0; i < paras.Length; i++)
+        {
+            var p = paras[i];
+            float left = area.Bottom - y;
+            if (left < lineH)
+            {
+                // passt nicht mehr: zeigen, dass noch Text folgt
+                if (paras.Skip(i).Any(q => q.Text.Length > 0))
+                {
+                    using var more = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Far };
+                    using var small = new Font(font.FontFamily, 14f * _s, GraphicsUnit.Pixel);
+                    g.DrawString("…", small, br, new RectangleF(area.X, area.Y, area.Width, area.Height + (int)(7 * _s)), more);
+                }
+                return;
+            }
+            bool hanging = p.Bullet && p.Align == HorizontalAlignment.Left;
+            string text = p.Bullet && !hanging ? "• " + p.Text : p.Text;
+            var r = new RectangleF(area.X + (hanging ? indent : 0), y, Math.Max(1, area.Width - (hanging ? indent : 0)), left);
+            using var sf = new StringFormat
+            {
+                Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit,
+                Alignment = p.Align switch { HorizontalAlignment.Center => StringAlignment.Center, HorizontalAlignment.Right => StringAlignment.Far, _ => StringAlignment.Near },
+            };
+            if (hanging) g.DrawString("•", font, br, area.X, y);
+            int lines = 1;
+            if (text.Length > 0)
+            {
+                g.MeasureString(text, font, r.Size, sf, out _, out lines);
+                g.DrawString(text, font, br, r, sf);
+            }
+            y += Math.Max(1, lines) * lineH;
+        }
     }
 
     private void Paint()
@@ -303,10 +344,31 @@ internal sealed class NoteWindow : NativeWindow, IDisposable
     private void SetCursorFor(Point p)
     {
         Cursor c = Cursors.IBeam;
-        if (_btnAdd.Contains(p) || _btnClose.Contains(p) || _linkRects.Any(l => l.Rect.Contains(p))) c = Cursors.Hand;
-        else if (_grip.Contains(p)) c = Cursors.SizeNWSE;
+        var (ex, ey) = EdgeAt(p);
+        if (ex != 0 && ey != 0) c = ex == ey ? Cursors.SizeNWSE : Cursors.SizeNESW;
+        else if (ex != 0) c = Cursors.SizeWE;
+        else if (ey != 0) c = Cursors.SizeNS;
+        else if (_btnAdd.Contains(p) || _btnClose.Contains(p) || _linkRects.Any(l => l.Rect.Contains(p))) c = Cursors.Hand;
         else if (_header.Contains(p)) c = Cursors.SizeAll;
         Cursor.Current = c;
+    }
+
+    /// <summary>Kleinste Notizgröße (Pixel bei 100 %).</summary>
+    public const int MinW = 100, MinH = 60;
+
+    private (int X, int Y) _edge;   // gezogene Kante: -1 links/oben, +1 rechts/unten, 0 = keine
+
+    /// <summary>Kante oder Ecke unter dem Zeiger (schmaler Streifen am Rand; unten rechts der größere Griff).</summary>
+    private (int X, int Y) EdgeAt(Point p)
+    {
+        if (_grip.Contains(p)) return (1, 1);
+        int t = (int)(5 * _s), corner = (int)(12 * _s);
+        bool l = p.X < t, r = p.X >= Note.W - t, o = p.Y < Math.Max(3, (int)(3 * _s)), u = p.Y >= Note.H - t;
+        if (!l && !r && !o && !u) return (0, 0);
+        // nahe einer Ecke beide Richtungen
+        int x = l || ((o || u) && p.X < corner) ? -1 : r || ((o || u) && p.X >= Note.W - corner) ? 1 : 0;
+        int y = o || ((l || r) && p.Y < corner) ? -1 : u || ((l || r) && p.Y >= Note.H - corner) ? 1 : 0;
+        return (x, y);
     }
 
     private void OnDown(Point p)
@@ -314,7 +376,8 @@ internal sealed class NoteWindow : NativeWindow, IDisposable
         _downAt = p;
         _dragStart = Cursor.Position;
         _startBounds = Note.Bounds;
-        _drag = _grip.Contains(p) ? DragMode.Resize
+        _edge = EdgeAt(p);
+        _drag = _edge != (0, 0) ? DragMode.Resize
               : _header.Contains(p) && !_btnAdd.Contains(p) && !_btnClose.Contains(p) ? DragMode.Move
               : DragMode.Click;
         SetCapture(Handle);
@@ -327,8 +390,10 @@ internal sealed class NoteWindow : NativeWindow, IDisposable
         if (_drag == DragMode.Move) MoveTo(new Point(_startBounds.X + dx, _startBounds.Y + dy));
         else if (_drag == DragMode.Resize)
         {
-            Note.W = Math.Max((int)(150 * _s), _startBounds.Width + dx);
-            Note.H = Math.Max((int)(100 * _s), _startBounds.Height + dy);
+            // die gegenüberliegende Kante bleibt stehen
+            var b = _startBounds;
+            int w = Math.Max((int)(MinW * _s), b.Width + _edge.X * dx), h = Math.Max((int)(MinH * _s), b.Height + _edge.Y * dy);
+            Note.Bounds = new Rectangle(_edge.X < 0 ? b.Right - w : b.X, _edge.Y < 0 ? b.Bottom - h : b.Y, w, h);
             Render();
         }
     }
