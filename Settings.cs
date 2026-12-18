@@ -32,6 +32,16 @@ public sealed class Settings
     /// <summary>Notizen auf dem Desktop anzeigen (Doppelklick auf freie Fläche legt eine an).</summary>
     public bool NotesEnabled { get; set; } = true;
 
+    // ---- Weihnachtsmänner auf dem Desktop ----
+    public const int MaxSantas = 6;
+    public bool SantaEnabled { get; set; }
+    /// <summary>Wie viele zu Fuß unterwegs sind (1 bis <see cref="MaxSantas"/>).</summary>
+    public int SantaCount { get; set; } = 3;
+    /// <summary>Zusätzlich fliegt ab und zu ein Schlitten mit Rentieren vorbei.</summary>
+    public bool SantaSleigh { get; set; } = true;
+    /// <summary>0 = klein, 1 = mittel, 2 = groß.</summary>
+    public int SantaSize { get; set; } = 1;
+
     // ---- Bild oder Ordner im Vollbild ----
     public PinFit SingleFit { get; set; } = PinFit.Fill;
     /// <summary>Anzeigedauer von Bildern in einem Ordner (Sekunden).</summary>

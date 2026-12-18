@@ -39,13 +39,14 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
   - Paragraphs left-aligned, centered or right-aligned, plus bullet lists (bar at the bottom while editing, Ctrl + L/E/R, Ctrl + Shift + L; for the whole note: right-click → Absatz).
   - Six colors, move by the header, resize at any edge or corner (also while editing, with the grip at the bottom right), + adds a new note next to it, × deletes.
   - Stored in a separate file, `notes.json`.
+- **Santas** (optional, off by default): small animated figures wander randomly across the desktop, stop and wave; now and then a sleigh with reindeer flies past. Number and size are adjustable. They walk over any background, behind all windows, and clicks pass through them.
 - **Autostart:** the autostart entry always points to the program version started last.
 
 ## Usage
 
 - Left-click the tray icon: pause / resume
-- Right-click: menu with what is showing (pinboard name or file) in the first line, wallpaper collection, configuration, choose video, choose folder, show/edit pinboard, scenes (with time of day), notes, settings, show Windows wallpaper, about, exit. "Next video" appears only for a folder without a pinboard, "show current file in Explorer" only without a pinboard.
-- Settings: general, display (scaling, tiles), pinboard (frame rate), sound (volume), energy saving, info
+- Right-click: menu with what is showing (pinboard name or file) in the first line, wallpaper collection, configuration, choose video, choose folder, show/edit pinboard, scenes (with time of day), notes, Santas, settings, show Windows wallpaper, about, exit. "Next video" appears only for a folder without a pinboard, "show current file in Explorer" only without a pinboard.
+- Settings: general, display (scaling, tiles), pinboard (frame rate), scenes, Christmas, sound (volume), energy saving, info
 - Pinboard on the desktop: middle-click a frame to pause it (it then loads nothing new), use the mouse wheel to step the paused frame forward/back (Shift = bigger steps).
 - Alt + left-click (on a spot without a desktop icon; Alt + left-click again closes it) or Shift + middle-click: frame menu – change source, move and zoom the visible part of the picture (drag or mouse wheel, middle-click = done), next video (for folders), loop forward/backward at 0.1× to 4× (in 0.1 steps below 0.5×; the mouse wheel then changes the speed and flips the direction below 0.1×), set A/B markers with the slider or the mouse wheel, play only between A and B, clear markers.
 - Double-click a free spot on the desktop: new note. Click a note to edit it, right-click for its menu (color, font, paragraph, new note, delete, hide all).

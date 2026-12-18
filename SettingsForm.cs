@@ -59,6 +59,10 @@ internal sealed class SettingsForm : Form
     private readonly Label _lblFps = new() { AutoSize = true, Margin = new Padding(8, 14, 0, 0) };
     private readonly Label _lblPinInfo = new() { AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(3, 6, 3, 3) };
     private readonly CheckBox _chkMouse = Check("Rahmen auf dem Desktop mit der Maus steuern");
+    private readonly CheckBox _chkSanta = Check("Weihnachtsmänner über den Desktop wandern lassen");
+    private readonly CheckBox _chkSleigh = Check("Ab und zu fliegt ein Schlitten mit Rentieren vorbei");
+    private readonly NumericUpDown _numSantas = new() { Minimum = 1, Maximum = Settings.MaxSantas, Width = 70 };
+    private readonly ComboBox _cmbSantaSize = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
     private readonly CheckBox _chkSound = Check("Ton abspielen");
     private readonly TrackBar _trkVolume = new() { Minimum = 0, Maximum = 100, TickFrequency = 10, SmallChange = 5, LargeChange = 10, Width = 320 };
     private readonly Label _lblVolume = new() { AutoSize = true, Margin = new Padding(8, 14, 0, 0) };
@@ -87,6 +91,7 @@ internal sealed class SettingsForm : Form
         AddPage("", "Darstellung", PageDisplay());
         AddPage("", "Pinwand", PagePinboard());
         AddPage("", "Szenen", PageScenes());
+        AddPage("\uE734", "Weihnachten", PageChristmas());
         AddPage("", "Ton", PageSound());
         AddPage("", "Energie sparen", PageEnergy());
         AddPage("", "Info", PageInfo());
@@ -256,6 +261,20 @@ internal sealed class SettingsForm : Form
         return p;
     }
 
+    private Control PageChristmas()
+    {
+        var p = Page("Weihnachten");
+        p.Controls.Add(_chkSanta);
+        p.Controls.Add(Hint("Kleine Weihnachtsmänner kommen vom Bildschirmrand, spazieren kreuz und quer über den Desktop, bleiben stehen und winken. " +
+                            "Sie laufen über jedem Hintergrund, hinter deinen Fenstern und lassen sich durchklicken. Schnell ein- und ausschalten geht auch im Tray-Menü."));
+        p.Controls.Add(Row(new Label { Text = "Anzahl:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _numSantas));
+        _cmbSantaSize.Items.AddRange(new object[] { "Klein", "Mittel", "Groß" });
+        p.Controls.Add(Row(new Label { Text = "Größe:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _cmbSantaSize));
+        p.Controls.Add(_chkSleigh);
+        p.Controls.Add(Hint("Ist der Desktop verdeckt, der PC gesperrt oder „Pause“ gewählt, bleiben die Figuren stehen. Mit „Auf allen Monitoren anzeigen“ (Allgemein) sind sie auf allen Bildschirmen unterwegs."));
+        return p;
+    }
+
     private Control PageSound()
     {
         var p = Page("Ton");
@@ -323,6 +342,10 @@ internal sealed class SettingsForm : Form
         _chkTileDifferent.Checked = _s.TileDifferent;
         _trkFps.Value = Math.Clamp(_s.PinboardFps, _trkFps.Minimum, _trkFps.Maximum);
         _chkMouse.Checked = _s.PinboardMouseControl;
+        _chkSanta.Checked = _s.SantaEnabled;
+        _chkSleigh.Checked = _s.SantaSleigh;
+        _numSantas.Value = Math.Clamp(_s.SantaCount, 1, Settings.MaxSantas);
+        _cmbSantaSize.SelectedIndex = Math.Clamp(_s.SantaSize, 0, 2);
         _chkSound.Checked = !_s.Mute;
         _trkVolume.Value = (int)Math.Round(Math.Clamp(_s.Volume, 0, 1) * 100);
         _chkPauseCovered.Checked = _s.PauseWhenCovered;
@@ -347,6 +370,10 @@ internal sealed class SettingsForm : Form
         _s.TileDifferent = _chkTileDifferent.Checked;
         _s.PinboardFps = _trkFps.Value;
         _s.PinboardMouseControl = _chkMouse.Checked;
+        _s.SantaEnabled = _chkSanta.Checked;
+        _s.SantaSleigh = _chkSleigh.Checked;
+        _s.SantaCount = (int)_numSantas.Value;
+        _s.SantaSize = Math.Max(0, _cmbSantaSize.SelectedIndex);
         _s.Mute = !_chkSound.Checked;
         _s.Volume = _trkVolume.Value / 100.0;
         _s.PauseWhenCovered = _chkPauseCovered.Checked;
@@ -357,12 +384,14 @@ internal sealed class SettingsForm : Form
     {
         _cmbScene.SelectedIndexChanged += (_, _) => Changed();
         _cmbSceneTime.SelectedIndexChanged += (_, _) => Changed();
-        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _rbSingle, _rbScene, _chkShuffle, _chkMouse, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
+        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _rbSingle, _rbScene, _chkShuffle, _chkMouse, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSanta, _chkSleigh, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
         {
             if (c is RadioButton rb) rb.CheckedChanged += (_, _) => Changed();
             else if (c is CheckBox cb) cb.CheckedChanged += (_, _) => Changed();
         }
         _cmbTiles.SelectedIndexChanged += (_, _) => Changed();
+        _numSantas.ValueChanged += (_, _) => Changed();
+        _cmbSantaSize.SelectedIndexChanged += (_, _) => Changed();
         _trkFps.ValueChanged += (_, _) => Changed();
         _trkVolume.ValueChanged += (_, _) => Changed();
         _txtSource.TextChanged += (_, _) => Changed();
@@ -390,6 +419,7 @@ internal sealed class SettingsForm : Form
         _lblDisplayHint.Visible = !classic;
         _lblGeneralHint.Visible = !classic;
         _trkVolume.Enabled = _chkSound.Checked;
+        _numSantas.Enabled = _cmbSantaSize.Enabled = _chkSleigh.Enabled = _chkSanta.Checked;
         _lblFps.Text = $"{_trkFps.Value} Bilder/s";
         _lblVolume.Text = $"{_trkVolume.Value} %";
     }

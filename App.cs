@@ -18,6 +18,7 @@ internal sealed class App : ApplicationContext, IProfileHost
     private readonly ShellWatcher _shellWatcher;
     private readonly uint _ownPid = (uint)Environment.ProcessId;
     private bool _locked;
+    private readonly SantaManager _santas = new();
     private readonly NotesManager _notes;   // Notizen auf dem Desktop (eigene Datei, unabhängig vom Hintergrund)
 
     // ------------------------------------------------------------ Pinwand per Maus auf dem Desktop steuern
@@ -571,11 +572,11 @@ internal sealed class App : ApplicationContext, IProfileHost
         if (openSettings) Application.Idle += OpenSettingsOnce;
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         _notes = new NotesManager(() => SetNotesEnabled(false));
-        _tray =new NotifyIcon { Icon = CreateIcon(), Visible = true, Text = "WALLPAPERmanager" };
+        _tray = new NotifyIcon { Icon = CreateIcon(), Visible = true, Text = "WALLPAPERmanager" };
         _tray.ContextMenuStrip = BuildMenu();
         _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) TogglePause(); };
 
-        _watchTimer.Tick += (_, _) => { CheckVisibility(); _notes.KeepAbove(); };
+        _watchTimer.Tick += (_, _) => { CheckVisibility(); _notes.KeepAbove(); _santas.KeepBelow(); };
         _rebuildTimer.Tick += (_, _) => { _rebuildTimer.Stop(); RebuildWindows(); };
 
         _shellWatcher = new ShellWatcher(() => ScheduleRebuild());   // Explorer neu gestartet
@@ -743,6 +744,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         }
         if (_windows.Count == 0) RefreshWallpaper();
         _notes.SetEnabled(_s.NotesEnabled);   // nach Explorer-Neustart/Bildschirmwechsel neu einbetten
+        _santas.Apply(_s);
         UpdateMouseHook();
         CheckVisibility();
         UpdateCurrentInfo();
@@ -773,7 +775,7 @@ internal sealed class App : ApplicationContext, IProfileHost
     /// bei gesperrtem PC oder im Akkubetrieb. Pausiert = keine Dekodierung, kaum Last.</summary>
     private void CheckVisibility()
     {
-        if (_windows.Count == 0) return;
+        if (_windows.Count == 0 && !_santas.Active) return;
 
         bool globalPause = _locked ||
             (_s.PauseOnBattery && SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline);
@@ -783,17 +785,18 @@ internal sealed class App : ApplicationContext, IProfileHost
         if (!globalPause && _s.PauseWhenCovered)
             CollectCoveringWindows(coveredMonitors, rects);
 
-        foreach (var w in _windows)
+        bool Covered(Rectangle b)
         {
-            bool covered = false;
-            if (!globalPause && _s.PauseWhenCovered)
-            {
-                var b = w.Bounds;
-                var hMon = MonitorFromPoint(new POINT { X = b.X + b.Width / 2, Y = b.Y + b.Height / 2 },
-                    MONITOR_DEFAULTTONEAREST);
-                covered = coveredMonitors.Contains(hMon) || rects.Any(r => r.Contains(b));
-            }
-            w.SetAutoPaused(globalPause || covered);
+            if (globalPause || !_s.PauseWhenCovered) return false;
+            var hMon = MonitorFromPoint(new POINT { X = b.X + b.Width / 2, Y = b.Y + b.Height / 2 }, MONITOR_DEFAULTTONEAREST);
+            return coveredMonitors.Contains(hMon) || rects.Any(r => r.Contains(b));
+        }
+
+        foreach (var w in _windows) w.SetAutoPaused(globalPause || Covered(w.Bounds));
+        if (_santas.Active)
+        {
+            var screens = _s.AllMonitors ? Screen.AllScreens : new[] { Screen.PrimaryScreen! };
+            _santas.SetPaused(globalPause || _s.Paused || screens.All(x => Covered(x.Bounds)));
         }
     }
 
@@ -899,6 +902,10 @@ internal sealed class App : ApplicationContext, IProfileHost
         };
         menu.Items.Add(new ToolStripSeparator());
 
+        // Weihnachtsmänner: unabhängig vom Hintergrund
+        var miSanta = new ToolStripMenuItem("Weihnachtsmänner auf dem Desktop", null, (_, _) => SetSantaEnabled(!_s.SantaEnabled));
+        menu.Opening += (_, _) => miSanta.Checked = _s.SantaEnabled;
+
         // Notizen: unabhängig vom Hintergrund, eigene Datei
         var notes = new ToolStripMenuItem("Notizen");
         var miNew = new ToolStripMenuItem("Neue Notiz", null, (_, _) => { if (!_s.NotesEnabled) SetNotesEnabled(true); _notes.AddDefault(); });
@@ -911,6 +918,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         notes.DropDownItems.Add(new ToolStripSeparator());
         notes.DropDownItems.Add(new ToolStripMenuItem("Doppelklick auf freie Desktopfläche = neue Notiz") { Enabled = false });
         menu.Items.Add(notes);
+        menu.Items.Add(miSanta);
         menu.Opening += (_, _) =>
         {
             miShow.Checked = _s.NotesEnabled;
@@ -979,6 +987,14 @@ internal sealed class App : ApplicationContext, IProfileHost
         UpdateMouseHook();
     }
 
+    private void SetSantaEnabled(bool on)
+    {
+        _s.SantaEnabled = on;
+        _s.Save();
+        _santas.Apply(_s);
+        CheckVisibility();
+    }
+
     // ------------------------------------------------------------ Einstellungen
 
     private SettingsForm? _settingsForm;
@@ -1011,6 +1027,10 @@ internal sealed class App : ApplicationContext, IProfileHost
         _s.ImageSeconds = n.ImageSeconds;
         _s.Scene = n.Scene;
         _s.SceneTime = n.SceneTime;
+        _s.SantaEnabled = n.SantaEnabled;
+        _s.SantaCount = n.SantaCount;
+        _s.SantaSleigh = n.SantaSleigh;
+        _s.SantaSize = n.SantaSize;
         _s.Save();
         RebuildWindows();
         SyncActiveProfile();
@@ -1032,6 +1052,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         _miPause.Checked = _s.Paused;
         _s.Save();
         foreach (var w in _windows) w.SetUserPaused(_s.Paused);
+        CheckVisibility();   // hält auch die Weihnachtsmänner an
         UpdateCurrentInfo();
     }
 
@@ -1214,6 +1235,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         _windows.Clear();
         _shellWatcher.DestroyHandle();
         _notes.Dispose();
+        _santas.Dispose();
         _mouseHook?.Dispose();
         _mouseHook = null;
         _tray.Visible = false;

@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.037 · 2026-12-18 19:50
+
+- Neu: kleine animierte Weihnachtsmänner wandern zufällig über den Desktop – mit Sack oder Geschenk, sie bleiben stehen, winken und gehen nach einer Weile wieder. Ab und zu fliegt ein Schlitten mit zwei Rentieren vorbei. Standardmäßig aus; einschalten unter Einstellungen → „Weihnachten“ oder im Tray-Menü → „Weihnachtsmänner auf dem Desktop“.
+- Einstellbar: Anzahl (1 bis 6), Größe (klein, mittel, groß) und Schlitten ja/nein. Die Figuren laufen über jedem Hintergrund, hinter allen Fenstern und lassen sich durchklicken. Bei verdecktem Desktop, gesperrtem PC oder „Pause“ stehen sie still.
+
 ## 1.0.036 · 2026-12-18 17:57
 
 - Notizen: Absätze linksbündig, zentriert oder rechtsbündig sowie Aufzählungen – für jeden Absatz einzeln. Beim Bearbeiten über die neue Leiste unter dem Zettel oder mit Strg + L / E / R und Strg + Umschalt + L; für die ganze Notiz per Rechtsklick → „Absatz“.
