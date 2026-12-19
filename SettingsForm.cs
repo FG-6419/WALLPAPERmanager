@@ -14,7 +14,7 @@ internal sealed class SettingsForm : Form
     private static readonly Color Accent = Color.FromArgb(0, 103, 192);
     private static readonly Color NavBack = Color.FromArgb(243, 243, 243);
 
-    private readonly Settings _s;                    // Kopie, die hier bearbeitet wird
+    private Settings _s;                    // Kopie, die hier bearbeitet wird
     private readonly Action<Settings> _apply;
     private readonly Action _openEditor;
     private readonly Panel _content = new() { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(28, 18, 20, 10) };
@@ -59,6 +59,9 @@ internal sealed class SettingsForm : Form
     private readonly Label _lblFps = new() { AutoSize = true, Margin = new Padding(8, 14, 0, 0) };
     private readonly Label _lblPinInfo = new() { AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(3, 6, 3, 3) };
     private readonly CheckBox _chkMouse = Check("Rahmen auf dem Desktop mit der Maus steuern");
+    private readonly CheckBox _chkPerDesktop = Check("Für jeden Windows-Desktop eigene Auswahl merken");
+    private readonly TableLayoutPanel _tblDesktops = new() { AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 4, 0, 4) };
+    private readonly List<(Guid Desktop, ComboBox Combo, int Initial, List<DesktopChoice> Choices)> _desktopRows = new();
     private readonly CheckBox _chkSanta = Check("Weihnachtsfiguren über den Desktop wandern lassen");
     private readonly CheckBox _chkSleigh = Check("Ab und zu fliegt ein Schlitten mit Rentieren vorbei");
     private readonly NumericUpDown _numSantas = new() { Minimum = 1, Maximum = Settings.MaxSantas, Width = 70 };
@@ -90,6 +93,7 @@ internal sealed class SettingsForm : Form
         Controls.Add(BuildBottom());
 
         AddPage("", "Allgemein", PageGeneral());
+        AddPage("\uE7C4", "Desktops", PageDesktops());
         AddPage("", "Darstellung", PageDisplay());
         AddPage("", "Pinwand", PagePinboard());
         AddPage("", "Szenen", PageScenes());
@@ -204,6 +208,68 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(_chkAllMonitors);
         p.Controls.Add(Hint("Jeder Monitor dekodiert sein Video selbst – mit mehreren Monitoren steigt die Last entsprechend."));
         return p;
+    }
+
+    private Control PageDesktops()
+    {
+        var p = Page("Desktops");
+        p.Controls.Add(_chkPerDesktop);
+        p.Controls.Add(Hint("Gemeint sind die virtuellen Desktops von Windows (Win + Tab). Wechselst du den Desktop, zeigt die App, was du dort zuletzt gewählt hast. " +
+                            "Alles, was du über Tray-Menü, Wallpaper-Sammlung oder Einstellungen wählst, gilt dann nur für den gerade aktiven Desktop. Aus: überall dasselbe."));
+        p.Controls.Add(Section("Was läuft wo?"));
+        p.Controls.Add(_tblDesktops);
+        p.Controls.Add(Hint("Zur Wahl stehen die Konfigurationen aus der Wallpaper-Sammlung, der normale Windows-Hintergrund oder „App hier nicht aktiv“ – dann gibt es auf diesem Desktop auch keine Notizen und keine Weihnachtsfiguren.\n" +
+                            "Ein neuer Desktop übernimmt beim ersten Besuch den gerade laufenden Hintergrund."));
+        return p;
+    }
+
+    /// <summary>Eine Zeile je Windows-Desktop mit der dort geltenden Auswahl.</summary>
+    private void BuildDesktopRows()
+    {
+        _tblDesktops.SuspendLayout();
+        foreach (Control c in _tblDesktops.Controls.Cast<Control>().ToList()) c.Dispose();
+        _tblDesktops.Controls.Clear();
+        _desktopRows.Clear();
+        var current = VirtualDesktops.Current();
+        var all = VirtualDesktops.All();
+        if (all.Count < 2)
+            _tblDesktops.Controls.Add(new Label { AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(3, 4, 3, 4),
+                Text = "Zurzeit gibt es nur einen Windows-Desktop. Weitere legst du mit Win + Strg + D an." });
+        else foreach (var (id, name) in all)
+        {
+            var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 330, Margin = new Padding(3, 3, 3, 5) };
+            var choices = new List<DesktopChoice>();
+            void Add(string text, DesktopChoiceKind kind, Guid? profile = null) { combo.Items.Add(text); choices.Add(new DesktopChoice(id, kind, profile)); }
+
+            var st = id == current ? DesktopState.Take(_s) : _s.DesktopStates.GetValueOrDefault(id);
+            bool hasProfile = st != null && _s.Profiles.Any(x => x.Id == st.ProfileId);
+            if (st == null) Add("Noch nicht festgelegt", DesktopChoiceKind.Keep);
+            else if (!hasProfile && st.Describe() is { } own) Add("Ohne Konfiguration: " + own, DesktopChoiceKind.Own);
+            foreach (var pr in _s.Profiles) Add(pr.DisplayName, DesktopChoiceKind.Profile, pr.Id);
+            Add("Windows-Hintergrund", DesktopChoiceKind.Windows);
+            Add("App hier nicht aktiv", DesktopChoiceKind.Inactive);
+
+            int sel = st == null ? 0
+                : st.Inactive ? choices.FindIndex(c => c.Kind == DesktopChoiceKind.Inactive)
+                : st.WindowsWallpaper ? choices.FindIndex(c => c.Kind == DesktopChoiceKind.Windows)
+                : hasProfile ? choices.FindIndex(c => c.ProfileId == st.ProfileId)
+                : choices.FindIndex(c => c.Kind == DesktopChoiceKind.Own);
+            combo.SelectedIndex = sel;   // -1, wenn dort noch gar nichts eingestellt ist
+            combo.Enabled = _chkPerDesktop.Checked;
+            combo.SelectedIndexChanged += (_, _) => Changed();
+            _tblDesktops.Controls.Add(new Label { Text = id == current ? name + " (aktiv)" : name, AutoSize = true, MinimumSize = new Size(120, 0),
+                MaximumSize = new Size(200, 0), Margin = new Padding(3, 7, 10, 3) });
+            _tblDesktops.Controls.Add(combo);
+            _desktopRows.Add((id, combo, sel, choices));
+        }
+        _tblDesktops.ResumeLayout();
+    }
+
+    /// <summary>Nach dem Übernehmen: Stand der App neu einlesen.</summary>
+    public void Reload(Settings current)
+    {
+        _s = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(current)) ?? new Settings();
+        LoadValues();
     }
 
     private Control PageDisplay()
@@ -341,6 +407,8 @@ internal sealed class SettingsForm : Form
         _cmbSceneTime.SelectedIndex = Math.Max(0, Array.IndexOf(Scenes.Times, _s.SceneTime));
         _txtSource.Text = _s.Source ?? "";
         _chkShuffle.Checked = _s.Shuffle;
+        _chkPerDesktop.Checked = _s.PerDesktop;
+        BuildDesktopRows();
         _chkAllMonitors.Checked = _s.AllMonitors;
         try { _chkAutostart.Checked = Settings.Autostart; } catch { }
         _rbScale[(int)_s.Scale].Checked = true;
@@ -372,6 +440,9 @@ internal sealed class SettingsForm : Form
         _s.SceneTime = Scenes.Times[Math.Max(0, _cmbSceneTime.SelectedIndex)];
         _s.Source = string.IsNullOrWhiteSpace(_txtSource.Text) ? null : _txtSource.Text;
         _s.Shuffle = _chkShuffle.Checked;
+        _s.PerDesktop = _chkPerDesktop.Checked;
+        _s.DesktopChoices = _desktopRows.Where(r => r.Combo.SelectedIndex != r.Initial && r.Combo.SelectedIndex >= 0)
+                                        .Select(r => r.Choices[r.Combo.SelectedIndex]).ToList();
         _s.AllMonitors = _chkAllMonitors.Checked;
         _s.Scale = (ScaleMode)Array.FindIndex(_rbScale, r => r.Checked);
         _s.TileCount = _cmbTiles.SelectedIndex <= 0 ? 0 : _cmbTiles.SelectedIndex + 1;
@@ -394,7 +465,7 @@ internal sealed class SettingsForm : Form
     {
         _cmbScene.SelectedIndexChanged += (_, _) => Changed();
         _cmbSceneTime.SelectedIndexChanged += (_, _) => Changed();
-        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _rbSingle, _rbScene, _chkShuffle, _chkMouse, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSanta, _chkSleigh, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
+        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _rbSingle, _rbScene, _chkShuffle, _chkMouse, _chkPerDesktop, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSanta, _chkSleigh, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
         {
             if (c is RadioButton rb) rb.CheckedChanged += (_, _) => Changed();
             else if (c is CheckBox cb) cb.CheckedChanged += (_, _) => Changed();
@@ -423,6 +494,7 @@ internal sealed class SettingsForm : Form
         // Als Ordner gilt alles, was keine Videodatei ist – auch wenn das Laufwerk gerade nicht erreichbar ist
         string src = _txtSource.Text;
         bool folder = !string.IsNullOrWhiteSpace(src) && !Playlist.IsVideo(src);
+        foreach (var r in _desktopRows) r.Combo.Enabled = _chkPerDesktop.Checked;
         bool classic = _rbClassic.Checked;
         foreach (var rb in _rbScale) rb.Enabled = classic;
         _cmbTiles.Enabled = classic && tiles;

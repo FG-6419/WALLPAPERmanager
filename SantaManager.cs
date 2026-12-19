@@ -26,7 +26,7 @@ internal sealed class SantaManager : IDisposable
     /// <summary>Figuren passend zu den Einstellungen und Bildschirmen anlegen; ohne Änderung passiert nichts.</summary>
     public void Apply(Settings s)
     {
-        if (!s.SantaEnabled) { Clear(); return; }
+        if (!s.SantaEnabled || s.DesktopInactive) { Clear(); return; }
         var owner = DesktopOwner();
         if (owner == IntPtr.Zero) { Clear(); Log.Write("Weihnachtsmänner: Desktop nicht gefunden"); return; }
         var areas = (s.AllMonitors ? Screen.AllScreens : new[] { Screen.PrimaryScreen! }).Select(x => x.WorkingArea).ToArray();

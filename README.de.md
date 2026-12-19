@@ -29,6 +29,7 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
   - Gezeichnet wird mit Direct3D/Direct2D in einem einzigen Fenster, Videos werden in Hardware dekodiert (Media Engine). Höchstens 30 Bilder pro Sekunde, ohne bewegte Inhalte kein Neuzeichnen.
 
 - **Wallpaper-Sammlung:** Konfigurationen (Pinwand, Bild, Video, Ordner) mit Namen und Vorschaubild speichern. Linksklick aktiviert, Rechtsklick öffnet die Einstellungen.
+- **Mehrere Windows-Desktops** (Win + Tab): Die App erkennt den aktiven virtuellen Desktop und zeigt dort, was du für ihn gewählt hast – eine Konfiguration, den Windows-Hintergrund oder gar nichts („App hier nicht aktiv“). Übersicht unter Einstellungen → Desktops, abschaltbar.
 - **Bild oder Ordner im Vollbild:** ein Bild oder Videos und Bilder eines Ordners nacheinander über den ganzen Bildschirm.
 - **Szenen:** bewegte Hintergründe, live auf der Grafikkarte gerechnet – Polarlicht über dem See, Berge im Nebel, Meer, Wolkenhimmel, Farbfluss. Keine Dateien, kein Download.
   - Tagesverlauf: Licht und Farben folgen dem Sonnenstand – Morgenrot, Tag, Abendrot, Nacht mit Mond und Sternen. Oder fest Morgen, Tag, Abend oder Nacht.
@@ -46,7 +47,7 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
 
 - Linksklick auf das Tray-Symbol: Pause / weiter
 - Rechtsklick: Menü mit dem aktuellen Inhalt (Pinwand-Name oder Datei) in der ersten Zeile, Wallpaper-Sammlung, Konfiguration, Video wählen, Ordner wählen, Pinwand anzeigen/bearbeiten, Szenen (mit Tageszeit), Notizen, Weihnachtsfiguren, Einstellungen, Windows-Hintergrund anzeigen, Über, Beenden. „Nächstes Video“ erscheint nur bei einem Ordner ohne Pinwand, „Aktuelle Datei im Explorer zeigen“ nur ohne Pinwand.
-- Einstellungen: Allgemein, Darstellung (Skalierung, Kacheln), Pinwand (Bildrate), Szenen, Weihnachten, Ton (Lautstärke), Energie sparen, Info
+- Einstellungen: Allgemein, Desktops, Darstellung (Skalierung, Kacheln), Pinwand (Bildrate), Szenen, Weihnachten, Ton (Lautstärke), Energie sparen, Info
 - Pinwand auf dem Desktop: Mittelklick auf einen Rahmen hält ihn an (lädt dann nichts nach), Mausrad spult den angehaltenen Rahmen vor/zurück (Umschalt = größere Schritte).
 - Alt + Linksklick (auf eine Stelle ohne Desktop-Symbol; nochmal Alt + Linksklick schließt es) oder Umschalt + Mittelklick: Rahmen-Menü – Quelle ändern, Bildausschnitt verschieben und zoomen (ziehen bzw. Mausrad, Mittelklick = fertig), nächstes Video (bei Ordnern), Schleife vor/zurück mit 0,1× bis 4× (unter 0,5× in 0,1er-Schritten; das Mausrad ändert dann das Tempo und kehrt unterhalb von 0,1× die Richtung um), Marker A/B mit Schieberegler oder Mausrad einstellen, nur zwischen A und B abspielen, Marker löschen.
 - Doppelklick auf eine freie Desktop-Stelle: neue Notiz. Klick auf eine Notiz bearbeitet sie, Rechtsklick öffnet ihr Menü (Farbe, Schrift, Absatz, neue Notiz, löschen, alle ausblenden).

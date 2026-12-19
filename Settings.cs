@@ -23,6 +23,19 @@ public sealed class Settings
     /// <summary>Eigene Anzeige aus, normaler Windows-Hintergrund sichtbar (App läuft weiter).</summary>
     public bool UseWindowsWallpaper { get; set; }
 
+    // ---- Windows-Desktops (Win + Tab) ----
+    /// <summary>Je Windows-Desktop merken, was dort läuft. Aus: überall dasselbe.</summary>
+    public bool PerDesktop { get; set; } = true;
+    /// <summary>Desktop, zu dem der Stand hier gehört (der zuletzt aktive).</summary>
+    public Guid? Desktop { get; set; }
+    /// <summary>App auf diesem Desktop aus (kein Hintergrund, keine Notizen, keine Figuren).</summary>
+    public bool DesktopInactive { get; set; }
+    /// <summary>Stand der übrigen Desktops.</summary>
+    public Dictionary<Guid, DesktopState> DesktopStates { get; set; } = new();
+    /// <summary>Nur zur Übergabe aus dem Einstellungsfenster.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public List<DesktopChoice> DesktopChoices { get; set; } = new();
+
     // ---- Pinwand ----
     public WallpaperMode Mode { get; set; } = WallpaperMode.Classic;
     public PinboardLayout Pinboard { get; set; } = new();

@@ -16,6 +16,8 @@ internal interface IProfileHost
     Action<PinboardLayout>? LivePinboardPreview(Guid profileId);
     /// <summary>Desktop wieder auf den gespeicherten Stand der aktiven Konfiguration setzen (nach abgebrochener Live-Vorschau).</summary>
     void RestoreActiveProfile();
+    /// <summary>Windows-Desktops, auf denen die Konfiguration läuft ("Desktop 1, Desktop 2"); leer bei nur einem Desktop.</summary>
+    string DesktopsUsing(Guid profileId);
     event Action? ProfilesChanged;
 }
 
@@ -46,7 +48,7 @@ internal sealed class ProfilesForm : Form
         var title = new Label { Text = "Wallpaper-Sammlung", AutoSize = true, Font = new Font("Segoe UI Semibold", 16f), Location = new Point(16, 8) };
         var hint = new Label
         {
-            Text = "Linksklick: aktivieren   ·   Rechtsklick: Einstellungen der Konfiguration",
+            Text = "Linksklick: auf dem aktuellen Desktop aktivieren   ·   Rechtsklick: Einstellungen der Konfiguration",
             AutoSize = true, ForeColor = Color.DimGray, Location = new Point(19, 40),
         };
         var saveCurrent = new Button { Text = "Aktuellen Hintergrund speichern", AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right, Height = 32 };
@@ -89,7 +91,7 @@ internal sealed class ProfilesForm : Form
         {
             var bmp = ProfilePreview.Load(p);
             _previews[p.Id] = bmp;
-            var tile = new ProfileTile(p, bmp, p.Id == s.ActiveProfileId);
+            var tile = new ProfileTile(p, bmp, p.Id == s.ActiveProfileId, _host.DesktopsUsing(p.Id));
             tile.MouseClick += (_, e) =>
             {
                 if (e.Button == MouseButtons.Left) _host.ActivateProfile(p.Id);
@@ -130,10 +132,12 @@ internal sealed class ProfilesForm : Form
         private readonly WallpaperProfile? _p;   // null = "Neue Konfiguration"
         private readonly Bitmap? _preview;
         private readonly bool _active;
+        private readonly string _desktops;
         private bool _hover;
 
-        public ProfileTile(WallpaperProfile? p, Bitmap? preview, bool active)
+        public ProfileTile(WallpaperProfile? p, Bitmap? preview, bool active, string desktops = "")
         {
+            _desktops = desktops;
             _p = p; _preview = preview; _active = active;
             Size = new Size(240, 186);
             Margin = new Padding(6);
@@ -196,8 +200,8 @@ internal sealed class ProfilesForm : Form
             TextRenderer.DrawText(g, _p.DisplayName, nameFont, new Rectangle(10, img.Bottom + 6, Width - 20, 22), Color.FromArgb(30, 30, 30),
                 TextFormatFlags.EndEllipsis | TextFormatFlags.Left);
             using var kindFont = new Font("Segoe UI", 8.5f);
-            string kind = WallpaperProfile.KindLabel(_p.Kind) + (_p.Kind == ProfileKind.Folder ? (_p.FolderTiles ? " · Kacheln" : " · Vollbild") : "");
-            TextRenderer.DrawText(g, kind, kindFont, new Rectangle(10, img.Bottom + 27, Width - 20, 18), Color.Gray, TextFormatFlags.Left);
+            string kind = WallpaperProfile.KindLabel(_p.Kind) + (_p.Kind == ProfileKind.Folder ? (_p.FolderTiles ? " · Kacheln" : " · Vollbild") : "") + (_desktops.Length > 0 ? " · " + _desktops : "");
+            TextRenderer.DrawText(g, kind, kindFont, new Rectangle(10, img.Bottom + 27, Width - 20, 18), Color.Gray, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
         }
 
         private static GraphicsPath Rounded(Rectangle r, int radius)

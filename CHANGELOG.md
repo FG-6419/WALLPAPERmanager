@@ -2,6 +2,13 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.041 · 2026-12-19 12:02
+
+- Windows-Desktops (Win + Tab): Die App erkennt, welcher virtuelle Desktop aktiv ist, und merkt sich je Desktop, was dort läuft. Beim Wechsel erscheint sofort die dort gewählte Konfiguration. Ein neuer Desktop übernimmt zunächst den laufenden Hintergrund.
+- Neue Seite Einstellungen → „Desktops“: je Desktop eine Konfiguration, den Windows-Hintergrund oder „App hier nicht aktiv“ wählen (dann auch keine Notizen und Weihnachtsfiguren). Dort lässt sich die Unterscheidung auch ganz abschalten.
+- Tray-Menü: „Auf … nicht aktiv“ für den aktuellen Desktop, dessen Name steht in der ersten Zeile. Die Wallpaper-Sammlung zeigt, auf welchen Desktops eine Konfiguration läuft.
+- Haben die Windows-Desktops verschiedene Hintergrundbilder, setzt die App beim Ausblenden kein Bild mehr neu, sondern lässt nur neu zeichnen.
+
 ## 1.0.040 · 2026-12-19 11:38
 
 - Notizen: Schriftart und Stil (fett, kursiv, unterstrichen, durchgestrichen) je Notiz wählbar. Beim Bearbeiten über „Aa“, auf dem Desktop per Rechtsklick → „Schrift“. Beim Bearbeiten auch mit Strg + B / I / U.

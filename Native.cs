@@ -151,9 +151,18 @@ internal static class Native
 
     public static int GetExStyle(IntPtr hWnd) => (int)(long)GetWindowLongPtr(hWnd, GWL_EXSTYLE);
 
+    [DllImport("user32.dll")]
+    private static extern bool RedrawWindow(IntPtr hWnd, IntPtr rect, IntPtr rgn, uint flags);
+
     /// <summary>Zeichnet das normale Windows-Hintergrundbild neu (nach dem Beenden).</summary>
     public static void RefreshWallpaper()
     {
+        if (VirtualDesktops.WallpapersDiffer())
+        {
+            // je Windows-Desktop ein eigenes Bild: nur neu zeichnen, denn Setzen könnte das Bild eines anderen Desktops eintragen
+            RedrawWindow(FindWindow("Progman", null), IntPtr.Zero, IntPtr.Zero, 0x1 | 0x4 | 0x80 /*INVALIDATE | ERASE | ALLCHILDREN*/);
+            return;
+        }
         const uint SPI_GETDESKWALLPAPER = 0x0073, SPI_SETDESKWALLPAPER = 0x0014;
         var sb = new StringBuilder(1024);
         if (SystemParametersInfo(SPI_GETDESKWALLPAPER, (uint)sb.Capacity, sb, 0))
