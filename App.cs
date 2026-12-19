@@ -1030,6 +1030,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         _s.SantaEnabled = n.SantaEnabled;
         _s.SantaCount = n.SantaCount;
         _s.SantaFigures = n.SantaFigures;
+        _s.SantaNames = n.SantaNames;
         _s.SantaSleigh = n.SantaSleigh;
         _s.SantaSize = n.SantaSize;
         _s.Save();

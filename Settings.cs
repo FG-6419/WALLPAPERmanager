@@ -39,6 +39,8 @@ public sealed class Settings
     /// <summary>Wie viele zu Fuß unterwegs sind (1 bis <see cref="MaxSantas"/>).</summary>
     public int SantaCount { get; set; } = 3;
     public SantaFigures SantaFigures { get; set; } = SantaFigures.Mixed;
+    /// <summary>Namen auf den Mützen der Weihnachtsfrauen, durch Komma getrennt; leer = keine.</summary>
+    public string SantaNames { get; set; } = "Ava, Chloe, Mia";
     /// <summary>Zusätzlich fliegt ab und zu ein Schlitten mit Rentieren vorbei.</summary>
     public bool SantaSleigh { get; set; } = true;
     /// <summary>0 = klein, 1 = mittel, 2 = groß.</summary>

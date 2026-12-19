@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -30,17 +30,20 @@ internal sealed class SantaManager : IDisposable
         var owner = DesktopOwner();
         if (owner == IntPtr.Zero) { Clear(); Log.Write("Weihnachtsmänner: Desktop nicht gefunden"); return; }
         var areas = (s.AllMonitors ? Screen.AllScreens : new[] { Screen.PrimaryScreen! }).Select(x => x.WorkingArea).ToArray();
-        string key = $"{owner}|{s.SantaCount}|{s.SantaSleigh}|{s.SantaSize}|{s.SantaFigures}|{string.Join(";", areas)}";
+        string key = $"{owner}|{s.SantaCount}|{s.SantaSleigh}|{s.SantaSize}|{s.SantaFigures}|{s.SantaNames}|{string.Join(";", areas)}";
         if (key == _key && _figures.All(f => f.Alive)) return;
         Clear();
         _key = key;
         int count = Math.Clamp(s.SantaCount, 1, Settings.MaxSantas);
+        var names = (s.SantaNames ?? "").Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        int women = 0;
         for (int i = 0; i < count; i++)
         {
             // gemischt: abwechselnd; von jeder Art abwechselnd mit und ohne Geschenk
             bool woman = s.SantaFigures == SantaFigures.Women || s.SantaFigures == SantaFigures.Mixed && i % 2 == 1;
             bool gift = (s.SantaFigures == SantaFigures.Mixed ? i / 2 : i) % 2 == 1;
-            Add(new Walker(areas, s.SantaSize, woman, gift, delay: 0.5f + i * 3f));
+            string? name = woman && names.Length > 0 ? names[women % names.Length] : null;
+            Add(new Walker(areas, s.SantaSize, woman ? women++ : -1, gift, name, delay: 0.5f + i * 3f));
         }
         if (s.SantaSleigh) Add(new Sleigh(areas, s.SantaSize, delay: 4));
         UpdateTimer();
@@ -128,7 +131,9 @@ internal sealed class SantaManager : IDisposable
         private IntPtr _dc, _dib, _oldDib;
         private Bitmap? _bmp;
         private Graphics? _g;
-        private bool _shown;
+        private bool _shown, _skip = Random.Shared.Next(2) == 0;   // versetzt, damit nicht alle im selben Takt zeichnen
+        private Point _drawnAt;
+        private float _drawnX, _drawnY;
 
         protected Figure(Rectangle[] areas, int size, SizeF units)
         {
@@ -207,10 +212,19 @@ internal sealed class SantaManager : IDisposable
         /// Figur mit der linken oberen Ecke an x/y zeigen. <paramref name="facing"/> 1 = rechts, -1 = links, dazwischen beim
         /// Umdrehen schmal. Am Bildschirmrand wird ausgeblendet, damit sie nicht auf dem Nachbarbildschirm abreißt.
         /// </summary>
-        protected void Present(float x, float y, float facing, float angle, Action<Graphics> draw)
+        /// <param name="everyFrame">false: Pose nur jedes zweite Mal neu zeichnen, dazwischen nur das Fenster verschieben (halbe Last).</param>
+        protected void Present(float x, float y, float facing, float angle, bool everyFrame, Action<Graphics> draw)
         {
             if (_g == null || !Alive) return;
+            _skip = !_skip;
+            if (!everyFrame && _skip && _shown)
+            {
+                Native.SetWindowPos(Handle, IntPtr.Zero, _drawnAt.X + (int)MathF.Round(x - _drawnX), _drawnAt.Y + (int)MathF.Round(y - _drawnY), 0, 0,
+                    Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+                return;
+            }
             int ix = (int)MathF.Floor(x), iy = (int)MathF.Floor(y);
+            _drawnAt = new Point(ix, iy); _drawnX = x; _drawnY = y;
             float w = _units.Width * K;
             float outside = MathF.Max(0, MathF.Max(Area.Left - x, x + w - Area.Right)) / w;
             byte alpha = (byte)(255 * Math.Clamp(1.15f - outside * 1.15f, 0, 1));
@@ -257,15 +271,21 @@ internal sealed class SantaManager : IDisposable
         private enum Mode { Away, Walk, Rest }
         private Mode _mode = Mode.Away;
         private readonly bool _woman, _gift;
+        private readonly int _style;       // welche Weihnachtsfrau
+        private readonly string? _name;
+        private enum Show { None, Wave, Spin, Hop }
+        private Show _show;                // was beim Stehenbleiben passiert
         private float _wait, _rest, _restLen;
-        private bool _waves, _leaving;
+        private bool _leaving;
         private int _stops;
         private PointF _pos, _target;   // Füße
         private float _facing = 1, _phase, _walk, _wave, _speed = 45;
 
-        public Walker(Rectangle[] areas, int size, bool woman, bool gift, float delay) : base(areas, size, SantaArt.WalkerSize)
+        public Walker(Rectangle[] areas, int size, int womanStyle, bool gift, string? name, float delay) : base(areas, size, SantaArt.WalkerSize)
         {
-            _woman = woman;
+            _woman = womanStyle >= 0;
+            _style = Math.Max(0, womanStyle);
+            _name = name;
             _gift = gift;
             _wait = delay;
         }
@@ -316,7 +336,8 @@ internal sealed class SantaManager : IDisposable
                         _mode = Mode.Rest;
                         _rest = 0;
                         _restLen = 1.5f + Rnd.NextSingle() * 3.5f;
-                        _waves = Rnd.Next(3) > 0;
+                        _show = _woman ? (Show)Rnd.Next(4) : Rnd.Next(3) > 0 ? Show.Wave : Show.None;
+                        if (_show is Show.Spin or Show.Hop) _restLen = MathF.Max(_restLen, 2.4f);
                         break;
                     }
                     _pos.X += dx / dist * step;
@@ -338,12 +359,26 @@ internal sealed class SantaManager : IDisposable
                     break;
             }
             _walk = Toward(_walk, _mode == Mode.Walk ? 1 : 0, dt * 5);
-            bool waving = _mode == Mode.Rest && _waves && _rest > 0.3f && _rest < _restLen - 0.4f;
+            bool waving = _mode == Mode.Rest && _show == Show.Wave && _rest > 0.3f && _rest < _restLen - 0.4f;
             _wave = Toward(_wave, waving ? 1 : 0, dt * 4);
 
-            var pose = new SantaArt.Pose { Phase = _phase, Walk = _walk, Wave = _wave, Time = Time, Gift = _gift };
+            float facing = _facing, hop = 0, flare = 0, t = _rest - 0.5f;
+            if (_mode == Mode.Rest && _show == Show.Spin && t is > 0 and < 1.5f)
+            {
+                // zwei Drehungen, weich an- und auslaufend
+                float e = t / 1.5f;
+                e = e * e * (3 - 2 * e);
+                facing *= MathF.Cos(e * 2 * MathF.Tau);
+                flare = MathF.Sin(t / 1.5f * MathF.PI);
+            }
+            if (_mode == Mode.Rest && _show == Show.Hop && t is > 0 and < 1.2f) hop = MathF.Abs(MathF.Sin(t / 0.6f * MathF.PI)) * 9;
+            var pose = new SantaArt.Pose
+            {
+                Phase = _phase, Walk = _walk, Wave = _wave, Time = Time, Gift = _gift,
+                Style = _style, Name = _name, Hop = hop, Flare = flare, Mirror = facing < 0,
+            };
             // Zeichenfläche wird um die Mitte gespiegelt; die Füße stehen genau dort
-            Present(_pos.X - HalfW, _pos.Y - SantaArt.WalkerFeet.Y * K, _facing, 0, g => { if (_woman) SantaArt.DrawWoman(g, pose); else SantaArt.DrawWalker(g, pose); });
+            Present(_pos.X - HalfW, _pos.Y - SantaArt.WalkerFeet.Y * K, facing, 0, everyFrame: hop > 0 || flare > 0 || MathF.Abs(_facing) < 1, g => { if (_woman) SantaArt.DrawWoman(g, pose); else SantaArt.DrawWalker(g, pose); });
         }
     }
 
@@ -393,7 +428,7 @@ internal sealed class SantaManager : IDisposable
             float slope = MathF.Cos(_t * _freq * 2) * _amp * _freq * 2 / _speed;
             float angle = Math.Clamp(MathF.Atan(slope) * 180 / MathF.PI * 0.6f, -7, 7);
             var pose = new SantaArt.Pose { Phase = _phase, Walk = 1, Wave = _wave, Time = Time };
-            Present(_x, y, _dir, angle, g => SantaArt.DrawSleigh(g, pose));
+            Present(_x, y, _dir, angle, everyFrame: true, g => SantaArt.DrawSleigh(g, pose));
         }
     }
 

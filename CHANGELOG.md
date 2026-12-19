@@ -2,6 +2,12 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.039 · 2026-12-19 09:59
+
+- Weihnachtsfrauen neu gezeichnet, jetzt drei verschiedene: Brünette im roten Samtkleid mit Geschenk, blonde Elfe in Grün mit Zopf, Ringelstrümpfen, Schnabelschuhen und Lolli, Rothaarige im gestreiften Kleid mit weißen Stiefeln und Türkranz. Natürlichere Proportionen, Kniegelenke, Fellbesatz, Falten und Glanz.
+- Beim Stehenbleiben winken sie, drehen sich mit schwingendem Rock oder hüpfen.
+- Namen auf dem Mützenrand: Einstellungen → „Weihnachten“ → „Namen“, durch Komma getrennt; leer = keine Namen.
+
 ## 1.0.038 · 2026-12-19 09:45
 
 - Neu: Weihnachtsfrauen wandern mit über den Desktop – rotes Kleid mit Fellsaum, geringelte Strümpfe, Stiefel, lange Locken, mit Zuckerstange oder Geschenk.

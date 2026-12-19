@@ -63,6 +63,7 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _chkSleigh = Check("Ab und zu fliegt ein Schlitten mit Rentieren vorbei");
     private readonly NumericUpDown _numSantas = new() { Minimum = 1, Maximum = Settings.MaxSantas, Width = 70 };
     private readonly ComboBox _cmbSantaFigures = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 240 };
+    private readonly TextBox _txtSantaNames = new() { Width = 240, MaxLength = 200 };
     private readonly ComboBox _cmbSantaSize = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
     private readonly CheckBox _chkSound = Check("Ton abspielen");
     private readonly TrackBar _trkVolume = new() { Minimum = 0, Maximum = 100, TickFrequency = 10, SmallChange = 5, LargeChange = 10, Width = 320 };
@@ -273,6 +274,8 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(Row(new Label { Text = "Anzahl:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _numSantas));
         _cmbSantaSize.Items.AddRange(new object[] { "Klein", "Mittel", "Groß" });
         p.Controls.Add(Row(new Label { Text = "Größe:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _cmbSantaSize));
+        p.Controls.Add(Row(new Label { Text = "Namen:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _txtSantaNames));
+        p.Controls.Add(Hint("Stehen bei den Weihnachtsfrauen auf dem Mützenrand, durch Komma getrennt. Leer lassen = keine Namen. Kurze Namen sind am besten lesbar."));
         p.Controls.Add(_chkSleigh);
         p.Controls.Add(Hint("Ist der Desktop verdeckt, der PC gesperrt oder „Pause“ gewählt, bleiben die Figuren stehen. Mit „Auf allen Monitoren anzeigen“ (Allgemein) sind sie auf allen Bildschirmen unterwegs."));
         return p;
@@ -348,6 +351,7 @@ internal sealed class SettingsForm : Form
         _chkSanta.Checked = _s.SantaEnabled;
         _chkSleigh.Checked = _s.SantaSleigh;
         _cmbSantaFigures.SelectedIndex = Math.Clamp((int)_s.SantaFigures, 0, 2);
+        _txtSantaNames.Text = _s.SantaNames;
         _numSantas.Value = Math.Clamp(_s.SantaCount, 1, Settings.MaxSantas);
         _cmbSantaSize.SelectedIndex = Math.Clamp(_s.SantaSize, 0, 2);
         _chkSound.Checked = !_s.Mute;
@@ -377,6 +381,7 @@ internal sealed class SettingsForm : Form
         _s.SantaEnabled = _chkSanta.Checked;
         _s.SantaSleigh = _chkSleigh.Checked;
         _s.SantaFigures = (SantaFigures)Math.Max(0, _cmbSantaFigures.SelectedIndex);
+        _s.SantaNames = _txtSantaNames.Text.Trim();
         _s.SantaCount = (int)_numSantas.Value;
         _s.SantaSize = Math.Max(0, _cmbSantaSize.SelectedIndex);
         _s.Mute = !_chkSound.Checked;
@@ -397,6 +402,7 @@ internal sealed class SettingsForm : Form
         _cmbTiles.SelectedIndexChanged += (_, _) => Changed();
         _numSantas.ValueChanged += (_, _) => Changed();
         _cmbSantaFigures.SelectedIndexChanged += (_, _) => Changed();
+        _txtSantaNames.TextChanged += (_, _) => Changed();
         _cmbSantaSize.SelectedIndexChanged += (_, _) => Changed();
         _trkFps.ValueChanged += (_, _) => Changed();
         _trkVolume.ValueChanged += (_, _) => Changed();
@@ -425,6 +431,7 @@ internal sealed class SettingsForm : Form
         _lblDisplayHint.Visible = !classic;
         _lblGeneralHint.Visible = !classic;
         _trkVolume.Enabled = _chkSound.Checked;
+        _txtSantaNames.Enabled = _chkSanta.Checked && _cmbSantaFigures.SelectedIndex != (int)SantaFigures.Men;
         _cmbSantaFigures.Enabled = _numSantas.Enabled = _cmbSantaSize.Enabled = _chkSleigh.Enabled = _chkSanta.Checked;
         _lblFps.Text = $"{_trkFps.Value} Bilder/s";
         _lblVolume.Text = $"{_trkVolume.Value} %";

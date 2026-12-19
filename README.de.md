@@ -39,7 +39,7 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
   - Absätze linksbündig, zentriert oder rechtsbündig, dazu Aufzählungen (Leiste unten beim Bearbeiten, Strg + L/E/R, Strg + Umschalt + L; für die ganze Notiz: Rechtsklick → Absatz).
   - Sechs Farben, verschieben an der Kopfzeile, Größe an allen Kanten und Ecken (auch beim Bearbeiten über den Griff unten rechts), + legt eine neue Notiz daneben an, × löscht.
   - Gespeichert in einer eigenen Datei `notes.json`.
-- **Weihnachtsfiguren** (abschaltbar, standardmäßig aus): kleine animierte Weihnachtsmänner und Weihnachtsfrauen wandern zufällig über den Desktop, bleiben stehen und winken; ab und zu fliegt ein Schlitten mit Rentieren vorbei. Figuren, Anzahl und Größe einstellbar. Sie laufen über jedem Hintergrund, hinter allen Fenstern, und lassen sich durchklicken.
+- **Weihnachtsfiguren** (abschaltbar, standardmäßig aus): kleine animierte Weihnachtsmänner und Weihnachtsfrauen wandern zufällig über den Desktop, bleiben stehen und winken; ab und zu fliegt ein Schlitten mit Rentieren vorbei. Drei verschiedene Weihnachtsfrauen drehen sich und hüpfen auch, auf Wunsch mit Namen auf der Mütze. Figuren, Anzahl, Größe und Namen einstellbar. Sie laufen über jedem Hintergrund, hinter allen Fenstern, und lassen sich durchklicken.
 - **Autostart:** Der Autostart-Eintrag zeigt immer auf die zuletzt gestartete Programmversion.
 
 ## Bedienung

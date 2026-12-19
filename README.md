@@ -39,7 +39,7 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
   - Paragraphs left-aligned, centered or right-aligned, plus bullet lists (bar at the bottom while editing, Ctrl + L/E/R, Ctrl + Shift + L; for the whole note: right-click → Absatz).
   - Six colors, move by the header, resize at any edge or corner (also while editing, with the grip at the bottom right), + adds a new note next to it, × deletes.
   - Stored in a separate file, `notes.json`.
-- **Christmas figures** (optional, off by default): small animated Santas and Christmas women wander randomly across the desktop, stop and wave; now and then a sleigh with reindeer flies past. Figures, number and size are adjustable. They walk over any background, behind all windows, and clicks pass through them.
+- **Christmas figures** (optional, off by default): small animated Santas and Christmas women wander randomly across the desktop, stop and wave; now and then a sleigh with reindeer flies past. The three different Christmas women also twirl and hop, optionally with names on their hats. Figures, number, size and names are adjustable. They walk over any background, behind all windows, and clicks pass through them.
 - **Autostart:** the autostart entry always points to the program version started last.
 
 ## Usage
