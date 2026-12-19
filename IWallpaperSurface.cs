@@ -19,4 +19,6 @@ internal interface IWallpaperSurface : IDisposable
     void SetAutoPaused(bool paused);
     void ApplySettings(Settings s);
     void Next();
+    /// <summary>Vor dem Windows-Hintergrundbild bleiben; false, wenn das Fenster nicht mehr existiert.</summary>
+    bool KeepInFront();
 }

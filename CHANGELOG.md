@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.043 · 2026-12-19 13:09
+
+- Behoben: Nach dem Wechsel des Windows-Desktops war auf allen Desktops nur noch der Standard-Hintergrund zu sehen. Windows holt beim Wechsel sein eigenes Hintergrundbild nach vorn und verdeckte damit die App, die dahinter weiterlief. Sie erkennt das jetzt sofort und setzt sich wieder davor – auch wenn das Windows-Hintergrundbild geändert wird.
+
 ## 1.0.042 · 2026-12-19 12:54
 
 - Behoben: „Notizen anzeigen“ und alle Weihnachtseinstellungen galten für alle Windows-Desktops gemeinsam und wirkten beim Wechsel wie vergessen. Sie werden jetzt je Desktop gemerkt.

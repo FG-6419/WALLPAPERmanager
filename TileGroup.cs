@@ -46,6 +46,13 @@ internal sealed class TileGroup : IWallpaperSurface
 
     public void Next() => LoadAll();
 
+    public bool KeepInFront()
+    {
+        bool ok = true;
+        foreach (var t in _tiles) ok &= DesktopHost.KeepInFront(t.Handle);
+        return ok;
+    }
+
     public void SetUserPaused(bool paused) { _userPaused = paused; ApplyPause(); }
 
     public void SetAutoPaused(bool paused)

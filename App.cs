@@ -15,11 +15,14 @@ internal sealed class App : ApplicationContext, IProfileHost
     private readonly SynchronizationContext _ui;
     private readonly Timer _watchTimer = new() { Interval = 1000 };
     private readonly Timer _rebuildTimer = new() { Interval = 1500 };
+    private readonly Timer _frontTimer = new() { Interval = 15 };   // nur kurz nach einem Desktopwechsel
+    private long _frontUntil;
     private readonly ShellWatcher _shellWatcher;
     private readonly uint _ownPid = (uint)Environment.ProcessId;
     private bool _locked;
     private readonly SantaManager _santas = new();
     private readonly VirtualDesktops.Watcher _desktopWatcher;
+    private readonly DesktopHost.OrderWatcher _orderWatcher;
     private readonly NotesManager _notes;   // Notizen auf dem Desktop (eigene Datei, unabhängig vom Hintergrund)
 
     // ------------------------------------------------------------ Pinwand per Maus auf dem Desktop steuern
@@ -577,13 +580,15 @@ internal sealed class App : ApplicationContext, IProfileHost
         _tray.ContextMenuStrip = BuildMenu();
         _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) TogglePause(); };
 
-        _watchTimer.Tick += (_, _) => { CheckDesktop(); CheckVisibility(); _notes.KeepAbove(); _santas.KeepBelow(); };
+        _watchTimer.Tick += (_, _) => { CheckDesktop(); KeepInFront(); CheckVisibility(); _notes.KeepAbove(); _santas.KeepBelow(); };
+        _frontTimer.Tick += (_, _) => { KeepInFront(); if (Environment.TickCount64 > _frontUntil) _frontTimer.Stop(); };
         _rebuildTimer.Tick += (_, _) => { _rebuildTimer.Stop(); RebuildWindows(); };
 
         _shellWatcher = new ShellWatcher(() => ScheduleRebuild());   // Explorer neu gestartet
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
         SystemEvents.SessionSwitch += OnSessionSwitch;
 
+        _orderWatcher = new DesktopHost.OrderWatcher(KeepInFront);
         MigrateProfiles();
         CheckDesktop(starting: true);
         RebuildWindows();
@@ -745,9 +750,19 @@ internal sealed class App : ApplicationContext, IProfileHost
     /// Hat der aktive Windows-Desktop gewechselt? Dann den bisherigen Stand für den alten Desktop merken und den des
     /// neuen laden. Ein Desktop, für den es noch keinen gibt, übernimmt zunächst den laufenden Hintergrund.
     /// </summary>
+    private Guid? _shownDesktop;
+
     private void CheckDesktop(bool starting = false)
     {
-        if (!_s.PerDesktop || VirtualDesktops.Current() is not { } cur || cur == _s.Desktop) return;
+        if (VirtualDesktops.Current() is not { } cur) return;
+        if (cur != _shownDesktop)
+        {
+            // Der Explorer holt sein Hintergrundbild erst im Lauf des Wechsels nach vorn: kurz in dichter Folge prüfen
+            _shownDesktop = cur;
+            _frontUntil = Environment.TickCount64 + 2000;
+            if (!starting) _frontTimer.Start();
+        }
+        if (!_s.PerDesktop || cur == _s.Desktop) return;
         bool show = false, known = false, same = false;
         if (_s.Desktop is { } old)
         {
@@ -885,12 +900,21 @@ internal sealed class App : ApplicationContext, IProfileHost
             }
         }
         _resume = null;
+        _orderWatcher.Attach();
         if (_windows.Count == 0) RefreshWallpaper();
         _notes.SetEnabled(NotesOn);   // nach Explorer-Neustart/Bildschirmwechsel neu einbetten
         _santas.Apply(_s);
         UpdateMouseHook();
         CheckVisibility();
         UpdateCurrentInfo();
+    }
+
+    /// <summary>Eigene Fenster vor dem Windows-Hintergrundbild halten; hat der Explorer sie entfernt, neu aufbauen.</summary>
+    private void KeepInFront()
+    {
+        bool ok = true;
+        foreach (var w in _windows.ToArray()) ok &= w.KeepInFront();
+        if (!ok && !_rebuildTimer.Enabled) ScheduleRebuild();
     }
 
     private void ScheduleRebuild()
@@ -1415,7 +1439,9 @@ internal sealed class App : ApplicationContext, IProfileHost
     {
         _watchTimer.Stop();
         _rebuildTimer.Stop();
+        _frontTimer.Stop();
         _desktopWatcher.Dispose();
+        _orderWatcher.Dispose();
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         foreach (var w in _windows) w.Dispose();

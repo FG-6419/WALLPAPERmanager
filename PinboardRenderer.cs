@@ -94,6 +94,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
 
     // ------------------------------------------------------------ Steuerung (UI-Thread)
 
+    public bool KeepInFront() => DesktopHost.KeepInFront(_host.Handle);
+
     public void Update(PinboardLayout layout)
     {
         var copy = layout.Clone();
