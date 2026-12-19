@@ -142,7 +142,7 @@ internal sealed class NoteWindow : NativeWindow, IDisposable
             // Links unten
             _linkRects.Clear();
             var font = new Font("Segoe UI", 14f * _s, GraphicsUnit.Pixel);                          // Links
-            using var textFont = new Font("Segoe UI", NoteFont.Clamp(Note.FontSize) * _s, GraphicsUnit.Pixel);   // Text
+            using var textFont = NoteFont.Create(Note, _s);   // Text
             int pad = (int)(8 * _s);
             int lineH = (int)Math.Ceiling(font.GetHeight(g)) + (int)(2 * _s);
             int maxLinks = Math.Max(0, Math.Min(Note.Links.Count, (Note.H - hh - 2 * pad - lineH) / lineH));
@@ -214,6 +214,7 @@ internal sealed class NoteWindow : NativeWindow, IDisposable
     private void DrawParagraphs(Graphics g, Font font, Brush br, Rectangle area)
     {
         float lineH = font.GetHeight(g), y = area.Y, indent = font.Size * 1.1f;
+        using var bulletFont = new Font(font, font.Style & ~(FontStyle.Underline | FontStyle.Strikeout));
         var paras = NoteFormat.Paragraphs(Note);
         for (int i = 0; i < paras.Length; i++)
         {
@@ -225,7 +226,7 @@ internal sealed class NoteWindow : NativeWindow, IDisposable
                 if (paras.Skip(i).Any(q => q.Text.Length > 0))
                 {
                     using var more = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Far };
-                    using var small = new Font(font.FontFamily, 14f * _s, GraphicsUnit.Pixel);
+                    using var small = new Font("Segoe UI", 14f * _s, GraphicsUnit.Pixel);
                     g.DrawString("…", small, br, new RectangleF(area.X, area.Y, area.Width, area.Height + (int)(7 * _s)), more);
                 }
                 return;
@@ -238,7 +239,7 @@ internal sealed class NoteWindow : NativeWindow, IDisposable
                 Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit,
                 Alignment = p.Align switch { HorizontalAlignment.Center => StringAlignment.Center, HorizontalAlignment.Right => StringAlignment.Far, _ => StringAlignment.Near },
             };
-            if (hanging) g.DrawString("•", font, br, area.X, y);
+            if (hanging) g.DrawString("•", bulletFont, br, area.X, y);
             int lines = 1;
             if (text.Length > 0)
             {

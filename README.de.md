@@ -35,7 +35,7 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
   - Im Vollbild oder als bewegter Hintergrund einer Pinwand. Höchstens 30 Bilder/s, bei verdecktem Desktop steht die Szene still.
 - **Desktop-Notizen:** Doppelklick auf eine freie Stelle des Desktops erzeugt eine Notiz – als Ersatz für Klebezettel am Bildschirmrand. Notizen liegen über den Desktop-Symbolen, gelten unabhängig vom gewählten Hintergrund und lassen sich im Tray-Menü abschalten.
   - Text, angehängte Dateien oder Ordner (per Büroklammer oder Drag & Drop), die sich per Klick öffnen; fehlende Dateien werden grau angezeigt.
-  - Schriftgröße und Schriftfarbe je Notiz (Knopf „Aa“ beim Bearbeiten, Strg + Plus/Minus, oder Rechtsklick → Schrift).
+  - Schriftart, Stil (fett, kursiv, unterstrichen, durchgestrichen), Schriftgröße und Schriftfarbe je Notiz (Knopf „Aa“ beim Bearbeiten, Strg + B/I/U, Strg + Plus/Minus, oder Rechtsklick → Schrift).
   - Absätze linksbündig, zentriert oder rechtsbündig, dazu Aufzählungen (Leiste unten beim Bearbeiten, Strg + L/E/R, Strg + Umschalt + L; für die ganze Notiz: Rechtsklick → Absatz).
   - Sechs Farben, verschieben an der Kopfzeile, Größe an allen Kanten und Ecken (auch beim Bearbeiten über den Griff unten rechts), + legt eine neue Notiz daneben an, × löscht.
   - Gespeichert in einer eigenen Datei `notes.json`.

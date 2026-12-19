@@ -35,7 +35,7 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
   - Full screen or as the moving background of a pinboard. At most 30 frames per second; the scene stands still while the desktop is covered.
 - **Desktop notes:** double-click a free spot on the desktop to create a note – a replacement for sticky notes on the edge of the monitor. Notes sit above the desktop icons, apply whatever background is chosen and can be turned off in the tray menu.
   - Text plus attached files or folders (paper clip button or drag & drop) that open with a click; missing files are shown in grey.
-  - Font size and text color per note ("Aa" button while editing, Ctrl + plus/minus, or right-click → Schrift).
+  - Font, style (bold, italic, underline, strikethrough), size and text color per note ("Aa" button while editing, Ctrl + B/I/U, Ctrl + plus/minus, or right-click → Schrift).
   - Paragraphs left-aligned, centered or right-aligned, plus bullet lists (bar at the bottom while editing, Ctrl + L/E/R, Ctrl + Shift + L; for the whole note: right-click → Absatz).
   - Six colors, move by the header, resize at any edge or corner (also while editing, with the grip at the bottom right), + adds a new note next to it, × deletes.
   - Stored in a separate file, `notes.json`.

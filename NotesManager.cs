@@ -102,7 +102,8 @@ internal sealed class NotesManager : IDisposable
         var r = new Rectangle(screenPt.X - (int)(20 * s), screenPt.Y - (int)(12 * s), size.Width, size.Height);
         r.X = Math.Clamp(r.X, wa.Left + 4, Math.Max(wa.Left + 4, wa.Right - r.Width - 4));
         r.Y = Math.Clamp(r.Y, wa.Top + 4, Math.Max(wa.Top + 4, wa.Bottom - r.Height - 4));
-        var n = new StickyNote { Bounds = r, Color = _lastColor, FontSize = _lastFontSize, TextColor = _lastTextColor };
+        var n = new StickyNote { Bounds = r, Color = _lastColor };
+        NoteFont.Copy(_lastFont, n);
         _notes.Add(n);
         Save();
         Ensure();
@@ -127,7 +128,7 @@ internal sealed class NotesManager : IDisposable
     }
 
     private int _lastColor = NoteColors.Yellow;
-    private int _lastFontSize = NoteFont.DefaultSize, _lastTextColor = NoteFont.DefaultColor;   // für neue Notizen
+    private readonly StickyNote _lastFont = new();   // zuletzt benutzte Schrift, für neue Notizen
 
     public void Changed(StickyNote n) => Save();
 
@@ -168,7 +169,7 @@ internal sealed class NotesManager : IDisposable
         {
             if (_editor == f) _editor = null;
             _lastColor = n.Color;
-            _lastFontSize = n.FontSize; _lastTextColor = n.TextColor;
+            NoteFont.Copy(n, _lastFont);
             if (n.IsEmpty) { Delete(n, ask: false); return; }   // leer gelassen: wieder weg
             Save();
             if (_windows.TryGetValue(n.Id, out var win)) { win.Render(); win.Show(true); }
@@ -178,12 +179,25 @@ internal sealed class NotesManager : IDisposable
     }
 
     /// <summary>
-    /// Menü "Schrift" einer Notiz: Größe (Stufen, größer/kleiner) und Farbe (Auswahl, eigene Farbe).
+    /// Menü "Schrift" einer Notiz: Schriftart, Stil, Größe (Stufen, größer/kleiner) und Farbe (Auswahl, eigene Farbe).
     /// <paramref name="changed"/> wird nach jeder Änderung aufgerufen. Für Rechtsklick-Menü und Bearbeiten-Fenster.
     /// </summary>
-    public static ToolStripMenuItem FontMenu(StickyNote n, Action changed, Func<Color, Color?>? pickColor = null)
+    public static ToolStripMenuItem FontMenu(StickyNote n, Action changed, Func<Color, Color?>? pickColor = null,
+        Func<StickyNote, bool>? pickFont = null)
     {
         var font = new ToolStripMenuItem("Schrift");
+        void Dialog() { if (pickFont != null ? pickFont(n) : NoteFont.Pick(n, null)) changed(); }
+        var family = new ToolStripMenuItem("Schriftart");
+        foreach (var name in NoteFont.Names)
+            family.DropDownItems.Add(new ToolStripMenuItem(name, null, (_, _) => { n.FontName = name; changed(); })
+                { Checked = n.FontName == name, Font = new Font(name, 10f) });
+        family.DropDownItems.Add(new ToolStripSeparator());
+        bool other = !NoteFont.Names.Contains(n.FontName);
+        family.DropDownItems.Add(new ToolStripMenuItem(other ? $"Andere ({n.FontName})…" : "Andere…", null, (_, _) => Dialog()) { Checked = other });
+        var styles = new ToolStripMenuItem("Stil");
+        foreach (var (name, style, keys) in NoteFont.Styles)
+            styles.DropDownItems.Add(new ToolStripMenuItem(name, null, (_, _) => { NoteFont.Toggle(n, style); changed(); })
+                { Checked = n.FontStyle.HasFlag(style), ShortcutKeyDisplayString = keys, Font = new Font("Segoe UI", 9f, style) });
         var size = new ToolStripMenuItem("Größe");
         size.DropDownItems.Add(new ToolStripMenuItem("Größer   (Strg + Plus)", null, (_, _) => { n.FontSize = NoteFont.Step(n.FontSize, +1); changed(); }));
         size.DropDownItems.Add(new ToolStripMenuItem("Kleiner   (Strg + Minus)", null, (_, _) => { n.FontSize = NoteFont.Step(n.FontSize, -1); changed(); }));
@@ -213,6 +227,11 @@ internal sealed class NotesManager : IDisposable
             n.TextColor = Color.FromArgb(255, pc).ToArgb();
             changed();
         }) { Checked = NoteFont.Colors.All(x => x.Argb != n.TextColor) });
+        size.DropDownItems.Add(new ToolStripSeparator());
+        size.DropDownItems.Add(new ToolStripMenuItem(NoteFont.Sizes.Any(x => x.Size == n.FontSize) ? "Andere…" : $"Andere ({n.FontSize})…", null, (_, _) => Dialog())
+            { Checked = NoteFont.Sizes.All(x => x.Size != n.FontSize) });
+        font.DropDownItems.Add(family);
+        font.DropDownItems.Add(styles);
         font.DropDownItems.Add(size);
         font.DropDownItems.Add(color);
         return font;
@@ -245,7 +264,7 @@ internal sealed class NotesManager : IDisposable
         m.Items.Add(colors);
         m.Items.Add(FontMenu(w.Note, () =>
         {
-            _lastFontSize = w.Note.FontSize; _lastTextColor = w.Note.TextColor;
+            NoteFont.Copy(w.Note, _lastFont);
             w.Render();
             Save();
         }));

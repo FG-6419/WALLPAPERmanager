@@ -20,6 +20,9 @@ public sealed class StickyNote
     public int Color { get; set; } = NoteColors.Yellow;
     /// <summary>Schriftgröße des Textes in Pixeln bei 100 % Skalierung.</summary>
     public int FontSize { get; set; } = NoteFont.DefaultSize;
+    public string FontName { get; set; } = NoteFont.DefaultName;
+    /// <summary>Fett, kursiv, unterstrichen, durchgestrichen – gilt für die ganze Notiz.</summary>
+    public FontStyle FontStyle { get; set; } = FontStyle.Regular;
     /// <summary>Schriftfarbe des Textes (ARGB).</summary>
     public int TextColor { get; set; } = NoteFont.DefaultColor;
     /// <summary>
@@ -96,9 +99,10 @@ public static class NoteFormat
         n.Format = string.Concat(Paragraphs(n).Select(p => Encode(align ?? p.Align, bullet ?? p.Bullet)));
 }
 
-/// <summary>Schriftgrößen und -farben für Notizen.</summary>
+/// <summary>Schriftarten, -stile, -größen und -farben für Notizen.</summary>
 public static class NoteFont
 {
+    public const string DefaultName = "Segoe UI";
     public const int DefaultSize = 14;
     public const int DefaultColor = unchecked((int)0xFF1E1E1E);
     public const int MinSize = 8, MaxSize = 72;
@@ -114,6 +118,63 @@ public static class NoteFont
         ("Orange", unchecked((int)0xFFE65100)), ("Grün", unchecked((int)0xFF2E7D32)), ("Blau", unchecked((int)0xFF1565C0)),
         ("Lila", unchecked((int)0xFF6A1B9A)), ("Braun", unchecked((int)0xFF6D4C41)), ("Weiß", unchecked((int)0xFFFFFFFF)),
     };
+
+    /// <summary>Schnellauswahl im Menü (nur installierte); alle übrigen über den Schriftdialog.</summary>
+    public static readonly string[] Names = new[]
+    {
+        DefaultName, "Arial", "Calibri", "Verdana", "Georgia", "Times New Roman", "Courier New", "Consolas",
+        "Comic Sans MS", "Segoe Print", "Segoe Script", "Ink Free",
+    }.Where(n => FontFamily.Families.Any(f => f.Name == n)).ToArray();
+
+    public static readonly (string Name, FontStyle Style, string Keys)[] Styles =
+    {
+        ("Fett", FontStyle.Bold, "Strg + B"), ("Kursiv", FontStyle.Italic, "Strg + I"),
+        ("Unterstrichen", FontStyle.Underline, "Strg + U"), ("Durchgestrichen", FontStyle.Strikeout, ""),
+    };
+
+    /// <summary>Schrift der Notiz. Fehlt die Schriftart oder hat sie den Schnitt nicht, wird die nächstbeste genommen.</summary>
+    public static Font Create(StickyNote n, float scale)
+    {
+        FontFamily family;
+        try { family = new FontFamily(string.IsNullOrEmpty(n.FontName) ? DefaultName : n.FontName); }
+        catch (ArgumentException) { family = new FontFamily(DefaultName); }   // inzwischen deinstalliert
+        using (family)
+        {
+            const FontStyle cut = FontStyle.Bold | FontStyle.Italic;
+            var style = new[] { n.FontStyle & cut, FontStyle.Regular, FontStyle.Bold, FontStyle.Italic, cut }
+                .FirstOrDefault(family.IsStyleAvailable, FontStyle.Regular);
+            return new Font(family, Clamp(n.FontSize) * scale, style | n.FontStyle & ~cut, GraphicsUnit.Pixel);
+        }
+    }
+
+    public static void Toggle(StickyNote n, FontStyle style) => n.FontStyle ^= style;
+
+    /// <summary>Schrift samt Farbe von einer Notiz auf eine andere übertragen.</summary>
+    public static void Copy(StickyNote from, StickyNote to)
+    {
+        to.FontName = from.FontName; to.FontStyle = from.FontStyle;
+        to.FontSize = from.FontSize; to.TextColor = from.TextColor;
+    }
+
+    /// <summary>Auswahl aus dem Schriftdialog übernehmen (dort in Punkt, Notizen in Pixeln bei 100 %).</summary>
+    public static void Set(StickyNote n, Font f)
+    {
+        n.FontName = f.FontFamily.Name;
+        n.FontStyle = f.Style;
+        n.FontSize = Clamp((int)MathF.Round(f.SizeInPoints * 96 / 72));
+    }
+
+    /// <summary>Windows-Schriftdialog: alle Schriftarten, Schnitte und beliebige Größe. true = geändert.</summary>
+    public static bool Pick(StickyNote n, IWin32Window? owner)
+    {
+        using var small = Create(n, 1);
+        using var current = new Font(small.FontFamily, small.Size * 72 / 96, small.Style, GraphicsUnit.Point);
+        using var d = new FontDialog { Font = current, ShowEffects = true, FontMustExist = true, AllowVerticalFonts = false, AllowScriptChange = false,
+                                       MinSize = MinSize * 72 / 96, MaxSize = MaxSize * 72 / 96 };
+        if (d.ShowDialog(owner) != DialogResult.OK) return false;
+        Set(n, d.Font);
+        return true;
+    }
 
     /// <summary>Nächste Stufe größer/kleiner (dir = +1/-1); zwischen den Stufen geht es zur nächsten.</summary>
     public static int Step(int size, int dir)

@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.040 · 2026-12-19 11:38
+
+- Notizen: Schriftart und Stil (fett, kursiv, unterstrichen, durchgestrichen) je Notiz wählbar. Beim Bearbeiten über „Aa“, auf dem Desktop per Rechtsklick → „Schrift“. Beim Bearbeiten auch mit Strg + B / I / U.
+- Notizen: „Andere…“ bei Schriftart und Größe öffnet den Windows-Schriftdialog mit allen installierten Schriften und beliebiger Größe. Neue Notizen übernehmen die zuletzt benutzte Schrift samt Stil.
+
 ## 1.0.039 · 2026-12-19 09:59
 
 - Weihnachtsfrauen neu gezeichnet, jetzt drei verschiedene: Brünette im roten Samtkleid mit Geschenk, blonde Elfe in Grün mit Zopf, Ringelstrümpfen, Schnabelschuhen und Lolli, Rothaarige im gestreiften Kleid mit weißen Stiefeln und Türkranz. Natürlichere Proportionen, Kniegelenke, Fellbesatz, Falten und Glanz.

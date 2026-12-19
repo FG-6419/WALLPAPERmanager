@@ -42,8 +42,8 @@ internal sealed class NoteEditForm : Form
         linkMenu.Items.Add("Datei verknüpfen…", null, (_, _) => PickFile());
         linkMenu.Items.Add("Ordner verknüpfen…", null, (_, _) => PickFolder());
         btnLink.Click += (_, _) => linkMenu.Show(btnLink, new Point(0, btnLink.Height));
-        // Schrift: Größe und Farbe (Menü wird bei jedem Öffnen neu gebaut, damit die Häkchen stimmen)
-        var btnFont = IconButton("Aa", "Schrift: Größe und Farbe (Strg + Plus / Minus)",
+        // Schrift: Art, Stil, Größe und Farbe (Menü wird bei jedem Öffnen neu gebaut, damit die Häkchen stimmen)
+        var btnFont = IconButton("Aa", "Schrift: Art, Stil, Größe und Farbe",
             new Font("Segoe UI Semibold", 11f * scale, GraphicsUnit.Pixel), hh);
         btnFont.Dock = DockStyle.Left;
         btnFont.Width = (int)(hh * 1.35f);   // zwei Buchstaben
@@ -51,7 +51,7 @@ internal sealed class NoteEditForm : Form
         {
             _fontMenu?.Dispose();
             _fontMenu = new ContextMenuStrip();
-            var fm = NotesManager.FontMenu(_note, ApplyFont, PickColorHere);
+            var fm = NotesManager.FontMenu(_note, ApplyFont, PickColorHere, PickFontHere);
             foreach (ToolStripItem it in fm.DropDownItems.Cast<ToolStripItem>().ToList()) _fontMenu.Items.Add(it);
             _fontMenu.Show(btnFont, new Point(0, btnFont.Height));
         };
@@ -86,7 +86,7 @@ internal sealed class NoteEditForm : Form
         {
             Multiline = true, BorderStyle = BorderStyle.None, Dock = DockStyle.Fill, AcceptsTab = false, DetectUrls = false,
             HideSelection = false,
-            BackColor = BackColor, Font = new Font("Segoe UI", NoteFont.Clamp(note.FontSize) * scale, GraphicsUnit.Pixel), Text = note.Text,
+            BackColor = BackColor, Font = NoteFont.Create(note, scale), Text = note.Text,
             ForeColor = Color.FromArgb(note.TextColor),
             ScrollBars = RichTextBoxScrollBars.Vertical, AllowDrop = true,
         };
@@ -118,6 +118,12 @@ internal sealed class NoteEditForm : Form
             else if (e.Control && !e.Alt && e.Shift && e.KeyCode == Keys.L)
             {
                 ToggleBullet();
+                e.Handled = e.SuppressKeyPress = true;
+            }
+            else if (e.Control && !e.Alt && !e.Shift && e.KeyCode is Keys.B or Keys.I or Keys.U)
+            {
+                NoteFont.Toggle(_note, e.KeyCode == Keys.B ? FontStyle.Bold : e.KeyCode == Keys.I ? FontStyle.Italic : FontStyle.Underline);
+                ApplyFont();
                 e.Handled = e.SuppressKeyPress = true;
             }
             else if (e.Control && e.KeyCode is Keys.Oemplus or Keys.Add)
@@ -270,7 +276,7 @@ internal sealed class NoteEditForm : Form
 
     /// <summary>
     /// Textfeld mit Absatzformaten. Eingefügt wird immer nur reiner Text, und die eingebauten Tastenkürzel für
-    /// Formate, die eine Notiz nicht speichert (fett, Blocksatz, Zeilenabstand …), sind abgeschaltet.
+    /// Formate, die eine Notiz nicht speichert (Blocksatz, Zeilenabstand …), sind abgeschaltet.
     /// </summary>
     private sealed class NoteTextBox : RichTextBox
     {
@@ -283,7 +289,7 @@ internal sealed class NoteEditForm : Form
                 return true;
             }
             if ((keyData & Keys.Control) != 0 && (keyData & Keys.Alt) == 0
-                && (keyData & Keys.KeyCode) is Keys.B or Keys.I or Keys.U or Keys.J or Keys.D1 or Keys.D2 or Keys.D5)
+                && (keyData & Keys.KeyCode) is Keys.J or Keys.D1 or Keys.D2 or Keys.D5)
                 return true;
             return base.ProcessCmdKey(ref m, keyData);
         }
@@ -296,11 +302,11 @@ internal sealed class NoteEditForm : Form
         }
     }
 
-    /// <summary>Schriftgröße/-farbe der Notiz auf das Textfeld übertragen.</summary>
+    /// <summary>Schrift und Farbe der Notiz auf das Textfeld übertragen.</summary>
     private void ApplyFont()
     {
         var old = _text.Font;
-        _text.Font = new Font("Segoe UI", NoteFont.Clamp(_note.FontSize) * _scale, GraphicsUnit.Pixel);
+        _text.Font = NoteFont.Create(_note, _scale);
         old.Dispose();
         _text.ForeColor = Color.FromArgb(_note.TextColor);
         _text.BulletIndent = BulletIndentPx;
@@ -316,6 +322,13 @@ internal sealed class NoteEditForm : Form
             using var d = new ColorDialog { Color = current, FullOpen = true, AnyColor = true };
             return d.ShowDialog(this) == DialogResult.OK ? d.Color : null;
         }
+        finally { _dialogOpen = false; Activate(); }
+    }
+
+    private bool PickFontHere(StickyNote n)
+    {
+        _dialogOpen = true;
+        try { return NoteFont.Pick(n, this); }
         finally { _dialogOpen = false; Activate(); }
     }
 
