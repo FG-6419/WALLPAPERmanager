@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.038 · 2026-12-19 09:45
+
+- Neu: Weihnachtsfrauen wandern mit über den Desktop – rotes Kleid mit Fellsaum, geringelte Strümpfe, Stiefel, lange Locken, mit Zuckerstange oder Geschenk.
+- Einstellungen → „Weihnachten“: neue Auswahl „Figuren“ (gemischt, nur Weihnachtsmänner, nur Weihnachtsfrauen). Standard ist gemischt. Der Eintrag im Tray-Menü heißt jetzt „Weihnachtsfiguren auf dem Desktop“.
+
 ## 1.0.037 · 2026-12-18 19:50
 
 - Neu: kleine animierte Weihnachtsmänner wandern zufällig über den Desktop – mit Sack oder Geschenk, sie bleiben stehen, winken und gehen nach einer Weile wieder. Ab und zu fliegt ein Schlitten mit zwei Rentieren vorbei. Standardmäßig aus; einschalten unter Einstellungen → „Weihnachten“ oder im Tray-Menü → „Weihnachtsmänner auf dem Desktop“.

@@ -903,7 +903,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         menu.Items.Add(new ToolStripSeparator());
 
         // Weihnachtsmänner: unabhängig vom Hintergrund
-        var miSanta = new ToolStripMenuItem("Weihnachtsmänner auf dem Desktop", null, (_, _) => SetSantaEnabled(!_s.SantaEnabled));
+        var miSanta = new ToolStripMenuItem("Weihnachtsfiguren auf dem Desktop", null, (_, _) => SetSantaEnabled(!_s.SantaEnabled));
         menu.Opening += (_, _) => miSanta.Checked = _s.SantaEnabled;
 
         // Notizen: unabhängig vom Hintergrund, eigene Datei
@@ -1029,6 +1029,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         _s.SceneTime = n.SceneTime;
         _s.SantaEnabled = n.SantaEnabled;
         _s.SantaCount = n.SantaCount;
+        _s.SantaFigures = n.SantaFigures;
         _s.SantaSleigh = n.SantaSleigh;
         _s.SantaSize = n.SantaSize;
         _s.Save();

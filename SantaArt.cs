@@ -127,9 +127,6 @@ internal static class SantaArt
     /// <summary>Kopf mit Bart und Mütze; x/y = Gesichtsmitte.</summary>
     private static void HeadAt(Graphics g, float x, float y, float time, float swing)
     {
-        // Mütze hinten herunterhängend
-        float sway = MathF.Sin(time * 3.1f) * 1.6f + swing * 2.5f;
-        float tx = x - 25 + sway * 0.6f, ty = y - 8 + sway;
         Ellipse(g, Skin, x, y, 13.5f, 13);
         // Haar hinten
         Ellipse(g, White, x - 11, y + 3, 5.5f, 8);
@@ -159,7 +156,14 @@ internal static class SantaArt
             if (blink) { g.DrawLine(pen, x + 3, y - 1, x + 6, y - 1); g.DrawLine(pen, x + 10, y - 1, x + 12.5f, y - 1); }
             else { Ellipse(g, Black, x + 4.8f, y - 1.2f, 1.6f, 2.2f); Ellipse(g, Black, x + 11.2f, y - 1.2f, 1.4f, 2.1f); }
         }
-        // Mütze
+        Hat(g, x, y, time, swing);
+    }
+
+    /// <summary>Mütze mit Bommel, der beim Laufen mitschwingt.</summary>
+    private static void Hat(Graphics g, float x, float y, float time, float swing)
+    {
+        float sway = MathF.Sin(time * 3.1f) * 1.6f + swing * 2.5f;
+        float tx = x - 25 + sway * 0.6f, ty = y - 8 + sway;
         using (var hat = new GraphicsPath())
         {
             hat.AddBezier(x - 14, y - 6, x - 10, y - 25, x + 4, y - 29, x + 14, y - 9);
@@ -182,6 +186,158 @@ internal static class SantaArt
         g.RotateTransform(-5);
         Round(g, White, -16, -4.5f, 33, 8.5f, 4.2f);
         g.Restore(s);
+    }
+
+    // ------------------------------------------------------------ Weihnachtsfrau zu Fuß
+
+    private static readonly Color Hair = Color.FromArgb(158, 72, 34), HairDark = Color.FromArgb(118, 48, 24), HairLight = Color.FromArgb(200, 108, 56);
+
+    public static void DrawWoman(Graphics g, in Pose p)
+    {
+        float swing = MathF.Sin(p.Phase) * p.Walk;
+        float bob = -MathF.Abs(MathF.Cos(p.Phase)) * 2 * p.Walk - (1 - p.Walk) * (MathF.Sin(p.Time * 2.2f) * 0.5f + 0.5f);
+        for (int i = 3; i >= 1; i--) Ellipse(g, Color.FromArgb(26, 0, 0, 0), 54, 114, 13 + i * 4, 2 + i * 1.2f);
+
+        WomanLeg(g, 57, 84 + bob, p.Phase + MathF.PI, p.Walk, back: true);
+        WomanLeg(g, 52, 84 + bob, p.Phase, p.Walk, back: false);
+
+        var s = g.Save();
+        g.TranslateTransform(0, bob);
+        // hinteres Haar: lange Locken, schwingen nach
+        float h = MathF.Sin(p.Time * 2.6f) * 0.8f - swing * 1.8f;
+        using (var hair = new GraphicsPath())
+        {
+            hair.AddBezier(52, 24, 36, 26, 38, 40, 35 + h, 48);
+            hair.AddBezier(35 + h, 48, 30 + h, 56, 38 + h, 60, 33 + h * 1.4f, 70);
+            hair.AddBezier(33 + h * 1.4f, 70, 42 + h, 74, 50, 68, 52, 58);
+            hair.CloseFigure();
+            using var b = new SolidBrush(HairDark);
+            g.FillPath(b, hair);
+        }
+        if (p.Wave > 0) WomanArm(g, 59, 59, 66 + (16 + MathF.Sin(p.Time * 9) * 4) * p.Wave, 74 - 36 * p.Wave, back: true);
+        else if (p.Gift) WomanArm(g, 59, 59, 74, 70, back: true);
+        else WomanArm(g, 59, 59, 61 + swing * 8, 76, back: true);
+
+        Dress(g, swing);
+        if (p.Gift) GiftBox(g, 77, 67 + swing);
+        WomanHead(g, 56, 36, p.Time, swing, h);
+
+        float ax = 49 - swing * 9, ay = 76 - MathF.Abs(swing) * 2;
+        if (p.Gift) { ax = 69; ay = 73; }
+        else
+        {
+            ax = 68; ay = 70 + swing;
+            CandyCane(g, ax + 6, ay + 4);
+        }
+        WomanArm(g, 50, 59, ax, ay, back: false);
+        g.Restore(s);
+    }
+
+    private static void WomanLeg(Graphics g, float hipX, float hipY, float phase, float walk, bool back)
+    {
+        float x = hipX + MathF.Sin(phase) * 10 * walk + (back ? 1.5f : -1.5f) * (1 - walk);
+        float lift = MathF.Max(0, MathF.Cos(phase)) * 6 * walk, y = 109 - lift;
+        // geringelte Strümpfe
+        Limb(g, back ? Color.FromArgb(222, 222, 228) : White, 7, hipX, hipY, x, y - 8);
+        using (var stripe = new Pen(back ? DarkRed : Red, 7.2f) { DashPattern = new[] { 0.36f, 0.36f } }) g.DrawLine(stripe, hipX, hipY, x, y - 8);
+        // Stiefel mit kleinem Absatz und Fellrand
+        var s = g.Save();
+        g.TranslateTransform(x, y);
+        g.RotateTransform(-lift * 2.2f * MathF.Sign(MathF.Sin(phase) + 0.01f));
+        using (var boot = new GraphicsPath())
+        {
+            boot.AddLine(-4.5f, -9, 4.5f, -9);
+            boot.AddBezier(4.5f, -9, 3.5f, -4, 4, -3, 10.5f, 2);
+            boot.AddLine(11, 4, 2, 4);
+            boot.AddLine(-1.5f, 0.5f, -2.2f, 4);
+            boot.AddLine(-5, 4, -5, -2);
+            boot.CloseFigure();
+            using var b = new SolidBrush(Black);
+            g.FillPath(b, boot);
+        }
+        using (var shine = new Pen(Color.FromArgb(90, 255, 255, 255), 1.2f)) g.DrawLine(shine, -2, -6, -2.4f, -2);
+        Round(g, back ? Color.FromArgb(222, 222, 228) : White, -5.5f, -11.5f, 11, 4.4f, 2.2f);
+        g.Restore(s);
+    }
+
+    private static void WomanArm(Graphics g, float x1, float y1, float x2, float y2, bool back)
+    {
+        float dx = x2 - x1, dy = y2 - y1, len = MathF.Max(1, MathF.Sqrt(dx * dx + dy * dy));
+        dx /= len; dy /= len;
+        Limb(g, back ? DarkRed : Red, 7.5f, x1, y1, x2, y2, outline: !back);
+        Limb(g, back ? Color.FromArgb(222, 222, 228) : White, 8, x2 - dy, y2 + dx, x2 + dy, y2 - dx);
+        Ellipse(g, Green, x2 + dx * 4.8f, y2 + dy * 4.8f, 4, 4);
+    }
+
+    /// <summary>Langärmliges, ausgestelltes Kleid mit Gürtel, Fellkragen und Fellsaum.</summary>
+    private static void Dress(Graphics g, float swing)
+    {
+        using var dress = new GraphicsPath();
+        dress.AddBezier(48, 51, 42, 58, 46, 64, 46, 69);
+        dress.AddBezier(46, 69, 42, 75, 36, 81, 33 - swing, 87);
+        dress.AddBezier(33 - swing, 87, 44, 92, 64, 92, 76 + swing, 87);
+        dress.AddBezier(76 + swing, 87, 73, 81, 67, 75, 64, 69);
+        dress.AddBezier(64, 69, 66, 62, 66, 57, 61, 51);
+        dress.CloseFigure();
+        using (var br = new LinearGradientBrush(new RectangleF(30, 48, 50, 50), Color.FromArgb(222, 44, 50), DarkRed, 20f)) g.FillPath(br, dress);
+        Outline(g, dress);
+        using (var fold = new Pen(Color.FromArgb(90, 90, 0, 10), 1.2f))
+        {
+            g.DrawBezier(fold, 51, 74, 49, 79, 46, 82, 45, 86);
+            g.DrawBezier(fold, 59, 74, 61, 79, 63, 82, 64, 86);
+        }
+        Round(g, Black, 45, 67, 20, 5.2f, 1.5f);
+        Round(g, Gold, 57, 65.8f, 8, 7.6f, 1.6f);
+        Round(g, Black, 59.2f, 68, 3.6f, 3.2f, 0.8f);
+        using (var hem = new Pen(White, 7) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawBezier(hem, 35 - swing, 86, 45, 90.5f, 64, 90.5f, 74 + swing, 86);
+        Round(g, White, 45, 49, 21, 7.5f, 3.7f);
+    }
+
+    private static void WomanHead(Graphics g, float x, float y, float time, float swing, float h)
+    {
+        Ellipse(g, Skin, x + 1, y, 12.5f, 13);
+        Ellipse(g, Color.FromArgb(105, 240, 100, 110), x + 3, y + 5, 3.4f, 2.5f);
+        // Auge mit Wimpern, Braue
+        bool blink = time % 3.3f < 0.13f;
+        using (var pen = new Pen(Black, 1.3f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        {
+            if (blink) { g.DrawLine(pen, x + 2.5f, y, x + 6, y); g.DrawLine(pen, x + 9.5f, y, x + 12, y); }
+            else
+            {
+                Ellipse(g, Black, x + 4.6f, y, 1.7f, 2.5f); Ellipse(g, Black, x + 10.8f, y, 1.5f, 2.4f);
+                Ellipse(g, White, x + 5.1f, y - 0.9f, 0.6f, 0.7f); Ellipse(g, White, x + 11.2f, y - 0.9f, 0.5f, 0.7f);
+                g.DrawLine(pen, x + 3, y - 0.2f, x + 1.5f, y - 0.5f);
+                g.DrawLine(pen, x + 12.2f, y - 0.2f, x + 13.3f, y - 0.5f);
+            }
+        }
+        Ellipse(g, Color.FromArgb(238, 168, 140), x + 13, y + 3, 1.7f, 1.5f);
+        using (var smile = new Pen(Color.FromArgb(190, 40, 50), 1.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawArc(smile, x + 5, y + 4, 6.5f, 5, 20, 135);
+        // Haar vorn: Strähne hinter dem Gesicht über die Schulter
+        using (var lockPath = new GraphicsPath())
+        {
+            lockPath.AddBezier(x + 4, y - 11, x - 5, y - 6, x - 3, y + 5, x - 6 + h * 0.4f, y + 12);
+            lockPath.AddBezier(x - 6 + h * 0.4f, y + 12, x - 3 + h, y + 18, x - 9 + h, y + 22, x - 7 + h * 1.3f, y + 30);
+            lockPath.AddBezier(x - 7 + h * 1.3f, y + 30, x - 17 + h, y + 27, x - 14 + h, y + 18, x - 16 + h * 0.5f, y + 12);
+            lockPath.AddBezier(x - 16 + h * 0.5f, y + 12, x - 18, y + 2, x - 15, y - 8, x + 4, y - 11);
+            lockPath.CloseFigure();
+            using var b = new SolidBrush(Hair);
+            g.FillPath(b, lockPath);
+            using var line = new Pen(HairLight, 1.3f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            g.DrawBezier(line, x - 9, y - 2, x - 12, y + 6, x - 8 + h * 0.5f, y + 14, x - 11 + h, y + 23);
+            g.DrawBezier(line, x - 5, y - 1, x - 7, y + 4, x - 7, y + 8, x - 9 + h * 0.4f, y + 12);
+        }
+        Hat(g, x, y, time, swing);
+    }
+
+    private static void CandyCane(Graphics g, float x, float y)
+    {
+        using var path = new GraphicsPath();
+        path.AddLine(x, y + 9, x, y - 10);
+        path.AddBezier(x, y - 10, x, y - 18, x + 9, y - 18, x + 9, y - 10);
+        using var w = new Pen(White, 3.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        using var r = new Pen(Red, 3.6f) { DashPattern = new[] { 0.8f, 0.8f } };
+        g.DrawPath(w, path);
+        g.DrawPath(r, path);
     }
 
     private static void SackAt(Graphics g, float x, float y, float rx, float ry, float angle)

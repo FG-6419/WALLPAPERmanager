@@ -30,12 +30,18 @@ internal sealed class SantaManager : IDisposable
         var owner = DesktopOwner();
         if (owner == IntPtr.Zero) { Clear(); Log.Write("Weihnachtsmänner: Desktop nicht gefunden"); return; }
         var areas = (s.AllMonitors ? Screen.AllScreens : new[] { Screen.PrimaryScreen! }).Select(x => x.WorkingArea).ToArray();
-        string key = $"{owner}|{s.SantaCount}|{s.SantaSleigh}|{s.SantaSize}|{string.Join(";", areas)}";
+        string key = $"{owner}|{s.SantaCount}|{s.SantaSleigh}|{s.SantaSize}|{s.SantaFigures}|{string.Join(";", areas)}";
         if (key == _key && _figures.All(f => f.Alive)) return;
         Clear();
         _key = key;
         int count = Math.Clamp(s.SantaCount, 1, Settings.MaxSantas);
-        for (int i = 0; i < count; i++) Add(new Walker(areas, s.SantaSize, gift: i % 2 == 1, delay: 0.5f + i * 3f));
+        for (int i = 0; i < count; i++)
+        {
+            // gemischt: abwechselnd; von jeder Art abwechselnd mit und ohne Geschenk
+            bool woman = s.SantaFigures == SantaFigures.Women || s.SantaFigures == SantaFigures.Mixed && i % 2 == 1;
+            bool gift = (s.SantaFigures == SantaFigures.Mixed ? i / 2 : i) % 2 == 1;
+            Add(new Walker(areas, s.SantaSize, woman, gift, delay: 0.5f + i * 3f));
+        }
         if (s.SantaSleigh) Add(new Sleigh(areas, s.SantaSize, delay: 4));
         UpdateTimer();
 
@@ -250,15 +256,16 @@ internal sealed class SantaManager : IDisposable
     {
         private enum Mode { Away, Walk, Rest }
         private Mode _mode = Mode.Away;
-        private readonly bool _gift;
+        private readonly bool _woman, _gift;
         private float _wait, _rest, _restLen;
         private bool _waves, _leaving;
         private int _stops;
         private PointF _pos, _target;   // Füße
         private float _facing = 1, _phase, _walk, _wave, _speed = 45;
 
-        public Walker(Rectangle[] areas, int size, bool gift, float delay) : base(areas, size, SantaArt.WalkerSize)
+        public Walker(Rectangle[] areas, int size, bool woman, bool gift, float delay) : base(areas, size, SantaArt.WalkerSize)
         {
+            _woman = woman;
             _gift = gift;
             _wait = delay;
         }
@@ -336,7 +343,7 @@ internal sealed class SantaManager : IDisposable
 
             var pose = new SantaArt.Pose { Phase = _phase, Walk = _walk, Wave = _wave, Time = Time, Gift = _gift };
             // Zeichenfläche wird um die Mitte gespiegelt; die Füße stehen genau dort
-            Present(_pos.X - HalfW, _pos.Y - SantaArt.WalkerFeet.Y * K, _facing, 0, g => SantaArt.DrawWalker(g, pose));
+            Present(_pos.X - HalfW, _pos.Y - SantaArt.WalkerFeet.Y * K, _facing, 0, g => { if (_woman) SantaArt.DrawWoman(g, pose); else SantaArt.DrawWalker(g, pose); });
         }
     }
 

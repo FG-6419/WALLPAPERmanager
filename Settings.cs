@@ -4,6 +4,7 @@ using Microsoft.Win32;
 namespace WALLPAPERmanager;
 
 public enum ScaleMode { Fill, Fit, Stretch, Tile }
+public enum SantaFigures { Mixed, Men, Women }
 
 /// <summary>Einstellungen. Es wird nur diese kleine JSON-Datei gespeichert – keine Videodaten.</summary>
 public sealed class Settings
@@ -37,6 +38,7 @@ public sealed class Settings
     public bool SantaEnabled { get; set; }
     /// <summary>Wie viele zu Fuß unterwegs sind (1 bis <see cref="MaxSantas"/>).</summary>
     public int SantaCount { get; set; } = 3;
+    public SantaFigures SantaFigures { get; set; } = SantaFigures.Mixed;
     /// <summary>Zusätzlich fliegt ab und zu ein Schlitten mit Rentieren vorbei.</summary>
     public bool SantaSleigh { get; set; } = true;
     /// <summary>0 = klein, 1 = mittel, 2 = groß.</summary>

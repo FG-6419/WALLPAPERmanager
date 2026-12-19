@@ -39,13 +39,13 @@ WALLPAPERmanager ist eine kleine Tray-App für Windows 11, die Videos (MP4, M4V,
   - Absätze linksbündig, zentriert oder rechtsbündig, dazu Aufzählungen (Leiste unten beim Bearbeiten, Strg + L/E/R, Strg + Umschalt + L; für die ganze Notiz: Rechtsklick → Absatz).
   - Sechs Farben, verschieben an der Kopfzeile, Größe an allen Kanten und Ecken (auch beim Bearbeiten über den Griff unten rechts), + legt eine neue Notiz daneben an, × löscht.
   - Gespeichert in einer eigenen Datei `notes.json`.
-- **Weihnachtsmänner** (abschaltbar, standardmäßig aus): kleine animierte Figuren wandern zufällig über den Desktop, bleiben stehen und winken; ab und zu fliegt ein Schlitten mit Rentieren vorbei. Anzahl und Größe einstellbar. Sie laufen über jedem Hintergrund, hinter allen Fenstern, und lassen sich durchklicken.
+- **Weihnachtsfiguren** (abschaltbar, standardmäßig aus): kleine animierte Weihnachtsmänner und Weihnachtsfrauen wandern zufällig über den Desktop, bleiben stehen und winken; ab und zu fliegt ein Schlitten mit Rentieren vorbei. Figuren, Anzahl und Größe einstellbar. Sie laufen über jedem Hintergrund, hinter allen Fenstern, und lassen sich durchklicken.
 - **Autostart:** Der Autostart-Eintrag zeigt immer auf die zuletzt gestartete Programmversion.
 
 ## Bedienung
 
 - Linksklick auf das Tray-Symbol: Pause / weiter
-- Rechtsklick: Menü mit dem aktuellen Inhalt (Pinwand-Name oder Datei) in der ersten Zeile, Wallpaper-Sammlung, Konfiguration, Video wählen, Ordner wählen, Pinwand anzeigen/bearbeiten, Szenen (mit Tageszeit), Notizen, Weihnachtsmänner, Einstellungen, Windows-Hintergrund anzeigen, Über, Beenden. „Nächstes Video“ erscheint nur bei einem Ordner ohne Pinwand, „Aktuelle Datei im Explorer zeigen“ nur ohne Pinwand.
+- Rechtsklick: Menü mit dem aktuellen Inhalt (Pinwand-Name oder Datei) in der ersten Zeile, Wallpaper-Sammlung, Konfiguration, Video wählen, Ordner wählen, Pinwand anzeigen/bearbeiten, Szenen (mit Tageszeit), Notizen, Weihnachtsfiguren, Einstellungen, Windows-Hintergrund anzeigen, Über, Beenden. „Nächstes Video“ erscheint nur bei einem Ordner ohne Pinwand, „Aktuelle Datei im Explorer zeigen“ nur ohne Pinwand.
 - Einstellungen: Allgemein, Darstellung (Skalierung, Kacheln), Pinwand (Bildrate), Szenen, Weihnachten, Ton (Lautstärke), Energie sparen, Info
 - Pinwand auf dem Desktop: Mittelklick auf einen Rahmen hält ihn an (lädt dann nichts nach), Mausrad spult den angehaltenen Rahmen vor/zurück (Umschalt = größere Schritte).
 - Alt + Linksklick (auf eine Stelle ohne Desktop-Symbol; nochmal Alt + Linksklick schließt es) oder Umschalt + Mittelklick: Rahmen-Menü – Quelle ändern, Bildausschnitt verschieben und zoomen (ziehen bzw. Mausrad, Mittelklick = fertig), nächstes Video (bei Ordnern), Schleife vor/zurück mit 0,1× bis 4× (unter 0,5× in 0,1er-Schritten; das Mausrad ändert dann das Tempo und kehrt unterhalb von 0,1× die Richtung um), Marker A/B mit Schieberegler oder Mausrad einstellen, nur zwischen A und B abspielen, Marker löschen.
