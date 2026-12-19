@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
-using System.Text.Json;
 
 namespace WALLPAPERmanager;
 
@@ -76,7 +75,7 @@ internal sealed class SettingsForm : Form
 
     public SettingsForm(Settings current, Action<Settings> apply, Action openEditor)
     {
-        _s = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(current)) ?? new Settings();
+        _s = current.Copy();
         _apply = apply;
         _openEditor = openEditor;
 
@@ -103,6 +102,7 @@ internal sealed class SettingsForm : Form
         AddPage("", "Info", PageInfo());
 
         LoadValues();
+        MarkBaseline();
         WireChanges();
         ShowPage(0);
     }
@@ -214,8 +214,8 @@ internal sealed class SettingsForm : Form
     {
         var p = Page("Desktops");
         p.Controls.Add(_chkPerDesktop);
-        p.Controls.Add(Hint("Gemeint sind die virtuellen Desktops von Windows (Win + Tab). Wechselst du den Desktop, zeigt die App, was du dort zuletzt gewählt hast. " +
-                            "Alles, was du über Tray-Menü, Wallpaper-Sammlung oder Einstellungen wählst, gilt dann nur für den gerade aktiven Desktop. Aus: überall dasselbe."));
+        p.Controls.Add(Hint("Gemeint sind die virtuellen Desktops von Windows (Win + Tab). Wechselst du den Desktop, zeigt die App, was du dort zuletzt gewählt hast – Hintergrund, Notizen an oder aus, Weihnachtsfiguren, angehaltene Rahmen und Zeitlupe. " +
+                            "Alles, was du über Tray-Menü, Wallpaper-Sammlung oder Einstellungen wählst, gilt dann nur für den gerade aktiven Desktop. Ton, Bildrate, Monitore und Energie sparen gelten überall. Aus: überall dasselbe."));
         p.Controls.Add(Section("Was läuft wo?"));
         p.Controls.Add(_tblDesktops);
         p.Controls.Add(Hint("Zur Wahl stehen die Konfigurationen aus der Wallpaper-Sammlung, der normale Windows-Hintergrund oder „App hier nicht aktiv“ – dann gibt es auf diesem Desktop auch keine Notizen und keine Weihnachtsfiguren.\n" +
@@ -268,8 +268,20 @@ internal sealed class SettingsForm : Form
     /// <summary>Nach dem Übernehmen: Stand der App neu einlesen.</summary>
     public void Reload(Settings current)
     {
-        _s = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(current)) ?? new Settings();
+        _s = current.Copy();
         LoadValues();
+        _btnApply.Enabled = false;
+        MarkBaseline();
+    }
+
+    /// <summary>Stand ohne Änderungen des Benutzers, so wie die Felder ihn wiedergeben – Vergleichswert beim Übernehmen.</summary>
+    public Settings Baseline { get; private set; } = new();
+    public bool Dirty => _btnApply.Enabled;
+
+    private void MarkBaseline()
+    {
+        ReadValues();
+        Baseline = _s.Copy();
     }
 
     private Control PageDisplay()

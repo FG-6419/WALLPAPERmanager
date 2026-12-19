@@ -29,7 +29,7 @@ WALLPAPERmanager is a small tray app for Windows 11 that plays videos (MP4, M4V,
   - Everything is drawn with Direct3D/Direct2D into a single window; videos are decoded in hardware (Media Engine). At most 30 frames per second, and nothing is redrawn while nothing moves.
 
 - **Wallpaper collection:** save configurations (pinboard, picture, video, folder) with a name and a preview picture. Left-click activates one, right-click opens its settings.
-- **Multiple Windows desktops** (Win + Tab): the app detects the active virtual desktop and shows what you chose for it – a configuration, the Windows wallpaper or nothing at all ("App hier nicht aktiv"). Overview under settings → Desktops; can be turned off.
+- **Multiple Windows desktops** (Win + Tab): the app detects the active virtual desktop and shows what you chose for it – a configuration, the Windows wallpaper or nothing at all ("App hier nicht aktiv"). Notes on/off, Christmas figures, paused frames and slow motion are remembered per desktop, too. Overview under settings → Desktops; can be turned off.
 - **Picture or folder full screen:** a single picture, or the videos and pictures of a folder one after another, across the whole screen.
 - **Scenes:** animated backgrounds rendered live on the graphics card – aurora over a lake, misty mountains, ocean, cloudy sky, color flow. No files, no download.
   - Time of day: light and colors follow the position of the sun – dawn, day, sunset, night with moon and stars. Or a fixed morning, day, evening or night.

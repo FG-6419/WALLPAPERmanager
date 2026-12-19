@@ -100,6 +100,48 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         Post(() => { _layout = copy; SyncSlots(); _dirty = true; });
     }
 
+    // ---- Wiedergabe fortsetzen (Windows-Desktop gewechselt, Fenster neu aufgebaut) ----
+
+    // Datei und Position je Rahmen – vom Render-Thread geschrieben, vom UI-Thread gelesen
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, (string File, double Pos)> _running = new();
+    // noch nicht verbrauchte Vorgaben – vor Start() vom UI-Thread gesetzt, danach nur Render-Thread
+    private Dictionary<Guid, (string File, double Pos)> _resume = new();
+
+    /// <summary>Was jeder Rahmen gerade zeigt und an welcher Stelle.</summary>
+    public Dictionary<Guid, (string File, double Pos)> Running() => new(_running);
+
+    /// <summary>Vor Start(): dort weitermachen, wo ein früherer Renderer aufgehört hat.</summary>
+    public void ResumeFrom(Dictionary<Guid, (string File, double Pos)> state) => _resume = new(state);
+
+    /// <summary>
+    /// Auf die Pinwand eines anderen Windows-Desktops umschalten, samt Modus (angehalten, Zeitlupe …) und Position jedes
+    /// Rahmens. Kopierte Pinwände können dieselben Rahmen-Ids haben, deshalb wird nichts vom vorigen Desktop behalten.
+    /// </summary>
+    public void SwitchTo(PinboardLayout layout, Dictionary<Guid, FrameControl> controls, Dictionary<Guid, (string File, double Pos)>? resume)
+    {
+        var copy = layout.Clone();
+        var ctl = new Dictionary<Guid, FrameControl>(controls);
+        Post(() =>
+        {
+            _layout = copy;
+            _controls.Clear();
+            foreach (var (id, c) in ctl) _controls[id] = c;
+            _markerEdit.Clear();
+            _resume = resume != null ? new(resume) : new();
+            var kept = _slots.ToDictionary(x => x.Key, x => x.Value);
+            SyncSlots();
+            foreach (var (id, s) in _slots)
+            {
+                if (!kept.TryGetValue(id, out var old) || old != s) continue;   // neu angelegte sind schon richtig eingestellt
+                var want = ctl.TryGetValue(id, out var c) ? c : FrameControl.Normal;
+                if (s.Mode != want.Mode || s.Speed != want.Speed) s.SetControl(want);
+                if (_resume.Remove(id, out var st)) s.ResumeAt(st.File, st.Pos);
+            }
+            _resume.Clear();
+            _dirty = true;
+        });
+    }
+
     public void SetUserPaused(bool paused) => Post(() => { _userPaused = paused; ApplyPause(); });
     public void SetAutoPaused(bool paused) => Post(() => { if (_autoPaused != paused) { _autoPaused = paused; ApplyPause(); } });
     public void ApplySettings(Settings s)
@@ -334,6 +376,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         {
             _slots[id].Dispose();
             _slots.Remove(id);
+            _running.TryRemove(id, out _);
         }
         foreach (var item in _layout.Items)
         {
@@ -1230,7 +1273,40 @@ internal sealed class PinboardRenderer : IWallpaperSurface
                 _playlist = item.FolderDistinct
                     ? r.SharedPlaylist(item)
                     : new Playlist(item.Source, item.Shuffle, includeImages: true);
-            Advance();
+            if (r._resume.Remove(item.Id, out var st) && Belongs(st.File) && File.Exists(st.File))
+            {
+                Open(st.File);
+                _resumeAt = st.Pos;
+            }
+            else Advance();
+        }
+
+        private double _resumeAt = -1;   // Position, sobald das Video geladen ist (-1 = keine)
+
+        /// <summary>Gehört die Datei zur Quelle dieses Rahmens (nicht zu einem Rahmen gleicher Id auf einem anderen Desktop)?</summary>
+        private bool Belongs(string file) => _playlist == null
+            ? string.Equals(file, Item.Source, StringComparison.OrdinalIgnoreCase)
+            : file.StartsWith(Item.Source.TrimEnd('\\', '/') + "\\", StringComparison.OrdinalIgnoreCase);
+
+        public void ResumeAt(string file, double pos)
+        {
+            if (string.Equals(file, CurrentFile, StringComparison.OrdinalIgnoreCase)) _resumeAt = pos;
+        }
+
+        private void Resume()
+        {
+            if (_resumeAt < 0) return;
+            double dur = _engine!.Duration;
+            if (!double.IsFinite(dur) || dur <= 0) return;   // noch nicht geladen
+            double t = Math.Clamp(_resumeAt, 0, Math.Max(0, dur - 0.1));
+            _resumeAt = -1;
+            try
+            {
+                if (Mode == FrameMode.Paused) SeekAndShow(t);
+                else if (Stepping) _revPos = t;
+                else { _engine.CurrentTime = t; _ended = false; }
+            }
+            catch (Exception ex) { Log.Write("Fortsetzen: " + ex.Message); }
         }
 
         /// <summary>Zielgröße des Inhalts in Pixeln (für Bild- und Texturgröße).</summary>
@@ -1260,6 +1336,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         private void Open(string path)
         {
             CurrentFile = path;
+            _resumeAt = -1;
+            _r._running[Item.Id] = (path, 0);
             _ended = _error = false;
             _r._positions.TryRemove(Item.Id, out _);
             if (Playlist.IsImage(path))
@@ -1366,6 +1444,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
                 return false;
             }
             if (_engine == null) return false;
+            Resume();
             StepManual(now);
             if (!_engine.OnVideoStreamTick(out long pts)) return false;
             // ungültige oder schon gezeigte Bilder überspringen (kommen beim Spulen im Pausenzustand vor)
@@ -1380,6 +1459,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
 
             double t = pts / 1e7;
             try { _r._positions[Item.Id] = (t, _engine.Duration); } catch { }
+            if (_resumeAt < 0 && CurrentFile != null) _r._running[Item.Id] = (CurrentFile, t);
             // Marker A–B: außerhalb des Abschnitts zurück an A (nicht angehalten, nicht schrittweise – das regelt StepManual)
             if (LoopRange(out double la, out double lb) && Mode != FrameMode.Paused && !Stepping && !_pauseOnNextFrame
                 && now >= _loopSeekUntil && (t >= lb || t < la - 0.25))

@@ -123,12 +123,15 @@ public sealed class DesktopState
     public SceneKind Scene { get; set; }
     public SceneTime SceneTime { get; set; }
     public PinboardLayout Pinboard { get; set; } = new();
+    /// <summary>Notizen und Weihnachtsfiguren; null bei Ständen aus 1.0.041 (dann gilt, was gerade eingestellt ist).</summary>
+    public DesktopExtras? Extras { get; set; }
 
     public static DesktopState Take(Settings s) => new()
     {
         Inactive = s.DesktopInactive, WindowsWallpaper = s.UseWindowsWallpaper, ProfileId = s.ActiveProfileId,
         Mode = s.Mode, Source = s.Source, Shuffle = s.Shuffle, Scale = s.Scale, TileCount = s.TileCount, TileDifferent = s.TileDifferent,
         SingleFit = s.SingleFit, ImageSeconds = s.ImageSeconds, Scene = s.Scene, SceneTime = s.SceneTime, Pinboard = s.Pinboard.Clone(),
+        Extras = DesktopExtras.Take(s),
     };
 
     public void Put(Settings s)
@@ -136,6 +139,7 @@ public sealed class DesktopState
         s.DesktopInactive = Inactive; s.UseWindowsWallpaper = WindowsWallpaper; s.ActiveProfileId = ProfileId;
         s.Mode = Mode; s.Source = Source; s.Shuffle = Shuffle; s.Scale = Scale; s.TileCount = TileCount; s.TileDifferent = TileDifferent;
         s.SingleFit = SingleFit; s.ImageSeconds = ImageSeconds; s.Scene = Scene; s.SceneTime = SceneTime; s.Pinboard = Pinboard.Clone();
+        Extras?.Put(s);
     }
 
     /// <summary>Inhalt einer Konfiguration übernehmen und anzeigen.</summary>
@@ -177,8 +181,28 @@ public sealed class DesktopState
         return WallpaperProfile.FromCurrent(tmp)?.DisplayName;
     }
 
-    public bool Same(DesktopState o) => Json(this) == Json(o);
+    /// <summary>Läuft auf beiden derselbe Hintergrund (ohne Notizen und Figuren)?</summary>
+    public bool SameContent(DesktopState o)
+    {
+        var (a, b) = (Extras, o.Extras);
+        Extras = o.Extras = null;
+        try { return Json(this) == Json(o); }
+        finally { Extras = a; o.Extras = b; }
+    }
     private static string Json<T>(T v) => JsonSerializer.Serialize(v);
+}
+
+/// <summary>Was neben dem Hintergrund je Desktop gilt: Notizen an/aus, Weihnachtsfiguren.</summary>
+public sealed record DesktopExtras(bool NotesEnabled, bool SantaEnabled, int SantaCount, SantaFigures SantaFigures, string SantaNames, bool SantaSleigh, int SantaSize)
+{
+    public static DesktopExtras Take(Settings s) =>
+        new(s.NotesEnabled, s.SantaEnabled, s.SantaCount, s.SantaFigures, s.SantaNames, s.SantaSleigh, s.SantaSize);
+
+    public void Put(Settings s)
+    {
+        s.NotesEnabled = NotesEnabled; s.SantaEnabled = SantaEnabled; s.SantaCount = SantaCount; s.SantaFigures = SantaFigures;
+        s.SantaNames = SantaNames; s.SantaSleigh = SantaSleigh; s.SantaSize = SantaSize;
+    }
 }
 
 public enum DesktopChoiceKind { Keep, Own, Profile, Windows, Inactive }

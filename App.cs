@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using Microsoft.Win32;
 using static WALLPAPERmanager.Native;
@@ -571,7 +571,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         if (openGallery) Application.Idle += OpenGalleryOnce;
         if (openEditor) Application.Idle += OpenEditorOnce;
         if (openSettings) Application.Idle += OpenSettingsOnce;
-        _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+        _ui = SynchronizationContext.Current as WindowsFormsSynchronizationContext ?? new WindowsFormsSynchronizationContext();   // immer dieser Thread
         _notes = new NotesManager(() => SetNotesEnabled(false));
         _tray = new NotifyIcon { Icon = CreateIcon(), Visible = true, Text = "WALLPAPERmanager" };
         _tray.ContextMenuStrip = BuildMenu();
@@ -614,6 +614,7 @@ internal sealed class App : ApplicationContext, IProfileHost
     {
         if (_s.Mode == WallpaperMode.Classic) return new TileGroup(screen.Bounds, _s);
         var r = new PinboardRenderer(screen.Bounds, ActiveLayout, _s);
+        if (_resume != null) r.ResumeFrom(_resume);
         r.Failed += () => _ui.Post(_ => ScheduleRebuild(), null);
         return r;
     }
@@ -626,10 +627,17 @@ internal sealed class App : ApplicationContext, IProfileHost
 
     private void OpenProfiles()
     {
-        if (_profilesForm is { IsDisposed: false }) { _profilesForm.Activate(); return; }
-        _profilesForm = new ProfilesForm(this);
-        _profilesForm.FormClosed += (_, _) => { _profilesForm?.Dispose(); _profilesForm = null; };
-        _profilesForm.Show();
+        if (_profilesForm is { IsDisposed: false })
+        {
+            // auf einem anderen Windows-Desktop offen: hier neu öffnen (außer dort wird gerade eine Konfiguration bearbeitet)
+            if (_profilesHome == _s.Desktop || _profilesForm.OwnedForms.Length > 0) { _profilesForm.Activate(); return; }
+            _profilesForm.Close();
+        }
+        _profilesHome = _s.Desktop;
+        var f = new ProfilesForm(this);
+        _profilesForm = f;
+        f.FormClosed += (_, _) => { f.Dispose(); if (_profilesForm == f) _profilesForm = null; };
+        f.Show();
     }
 
     public void ActivateProfile(Guid id)
@@ -721,6 +729,14 @@ internal sealed class App : ApplicationContext, IProfileHost
 
     // ------------------------------------------------------------ Fenster
 
+    /// <summary>Wiedergabe je Windows-Desktop (nicht gespeichert): Modus jedes Rahmens sowie Datei und Position.</summary>
+    private sealed record DesktopRun(Dictionary<Guid, FrameControl> Controls, Dictionary<Guid, (string File, double Pos)> Running);
+    private readonly Dictionary<Guid, DesktopRun> _runs = new();
+    private Dictionary<Guid, (string File, double Pos)>? _resume;   // Vorgabe für den nächsten Fensteraufbau
+
+    private Dictionary<Guid, (string File, double Pos)> RunningFrames() =>
+        _windows.OfType<PinboardRenderer>().FirstOrDefault()?.Running() ?? new();
+
     private bool NotesOn => _s.NotesEnabled && !_s.DesktopInactive;
 
     // ------------------------------------------------------------ Windows-Desktops (Win + Tab)
@@ -732,14 +748,18 @@ internal sealed class App : ApplicationContext, IProfileHost
     private void CheckDesktop(bool starting = false)
     {
         if (!_s.PerDesktop || VirtualDesktops.Current() is not { } cur || cur == _s.Desktop) return;
-        bool show = false;
+        bool show = false, known = false, same = false;
         if (_s.Desktop is { } old)
         {
             if (!starting)
             {
-                if (_markerSaveTimer?.Enabled == true) { _markerSaveTimer.Stop(); SaveMarkers(); }
-                EndPan();
+                // laufende Einstell-Modi gehören zum alten Desktop: beenden und speichern, bevor dessen Stand gemerkt wird
                 _frameMenu?.Close();
+                _markerSlider?.Close();
+                foreach (var id in _markerEdit.Keys.ToList()) EndMarkerEdit(id);
+                EndPan();
+                if (_markerSaveTimer?.Enabled == true) { _markerSaveTimer.Stop(); SaveMarkers(); }
+                _runs[old] = new DesktopRun(new(_controls), RunningFrames());
             }
             var before = DesktopState.Take(_s);
             _s.DesktopStates[old] = before;
@@ -747,32 +767,54 @@ internal sealed class App : ApplicationContext, IProfileHost
             {
                 // während dort der Pinwand-Editor offen ist, den ungespeicherten Stand behalten
                 if (_editor == null || _editorDesktop != cur) st.Refresh(_s.Profiles);
-                show = !st.Same(before);
+                show = known = true;
+                same = st.SameContent(before);
                 st.Put(_s);
             }
         }
         _s.Desktop = cur;
         var all = VirtualDesktops.All().Select(d => d.Id).ToHashSet();
-        if (all.Count > 0) foreach (var gone in _s.DesktopStates.Keys.Where(k => !all.Contains(k)).ToList()) _s.DesktopStates.Remove(gone);
+        if (all.Count > 0) foreach (var gone in _s.DesktopStates.Keys.Where(k => !all.Contains(k)).ToList()) { _s.DesktopStates.Remove(gone); _runs.Remove(gone); }
         _s.Save();
         if (starting) return;
-        if (show) ShowState(); else CheckVisibility();
+        Log.Write($"Windows-Desktop gewechselt: {DesktopName}{(known ? "" : " (neu, übernimmt den laufenden Hintergrund)")}");
+        if (show) ShowState(_runs.GetValueOrDefault(cur), same); else CheckVisibility();
+        // Einstellungsfenster ohne ungespeicherte Änderungen zeigt immer den aktiven Desktop
+        if (_settingsForm is { IsDisposed: false, Dirty: false }) { _settingsDesktop = cur; _settingsForm.Reload(_s); }
         UpdateCurrentInfo();
         ProfilesChanged?.Invoke();
     }
 
-    /// <summary>Geladenen Stand anzeigen; von Pinwand zu Pinwand ohne Neuaufbau der Fenster.</summary>
-    private void ShowState()
+    /// <summary>
+    /// Geladenen Stand anzeigen; von Pinwand zu Pinwand ohne Neuaufbau der Fenster. <paramref name="same"/>: derselbe
+    /// Hintergrund wie auf dem vorigen Desktop – läuft dann einfach weiter.
+    /// </summary>
+    private void ShowState(DesktopRun? run, bool same)
     {
+        _controls.Clear();
+        _modeSnapshot.Clear();
+        if (run != null) foreach (var (id, c) in run.Controls) { _controls[id] = c; _modeSnapshot[id] = c.Mode; }
+
         if (_s.Mode == WallpaperMode.Pinboard && HasContent && !_s.UseWindowsWallpaper && !_s.DesktopInactive
             && _windows.Count > 0 && _windows.All(w => w is PinboardRenderer))
         {
-            foreach (var r in _windows.OfType<PinboardRenderer>()) r.Update(_s.Pinboard);
+            foreach (var r in _windows.OfType<PinboardRenderer>())
+            {
+                r.ApplySettings(_s);
+                r.SwitchTo(_s.Pinboard, _controls, same ? null : run?.Running);
+            }
+            ShowExtras();
+        }
+        else if (same) ShowExtras();
+        else { _resume = run?.Running ?? new(); RebuildWindows(); }
+
+        void ShowExtras()
+        {
+            _notes.SetEnabled(NotesOn);
+            _santas.Apply(_s);
             UpdateMouseHook();
-            UpdateHitSnapshot();
             CheckVisibility();
         }
-        else RebuildWindows();
     }
 
     private string DesktopName => VirtualDesktops.All().FirstOrDefault(d => d.Id == _s.Desktop).Name ?? "Desktop";
@@ -818,6 +860,7 @@ internal sealed class App : ApplicationContext, IProfileHost
 
     private void RebuildWindows()
     {
+        _resume ??= RunningFrames();   // dieselben Videos laufen nach dem Neuaufbau an ihrer Stelle weiter
         foreach (var w in _windows) w.Dispose();
         _windows.Clear();
 
@@ -841,6 +884,7 @@ internal sealed class App : ApplicationContext, IProfileHost
                 }
             }
         }
+        _resume = null;
         if (_windows.Count == 0) RefreshWallpaper();
         _notes.SetEnabled(NotesOn);   // nach Explorer-Neustart/Bildschirmwechsel neu einbetten
         _santas.Apply(_s);
@@ -1106,35 +1150,44 @@ internal sealed class App : ApplicationContext, IProfileHost
     // ------------------------------------------------------------ Einstellungen
 
     private SettingsForm? _settingsForm;
-    private Guid? _settingsDesktop, _editorDesktop;   // Windows-Desktop, auf dem das Fenster geöffnet wurde
+    private Guid? _editorDesktop, _settingsHome, _profilesHome;   // Windows-Desktop, auf dem das Fenster geöffnet wurde
+    private Guid? _settingsDesktop;                               // Windows-Desktop, dessen Stand das Einstellungsfenster zeigt
 
     private void OpenSettings()
     {
-        if (_settingsForm is { IsDisposed: false }) { _settingsForm.Activate(); return; }
-        _settingsDesktop = _s.Desktop;
-        _settingsForm = new SettingsForm(_s, ApplyFromSettings, OpenEditor);
-        _settingsForm.FormClosed += (_, _) => { _settingsForm?.Dispose(); _settingsForm = null; };
-        _settingsForm.Show();
+        if (_settingsForm is { IsDisposed: false })
+        {
+            // Auf einem anderen Windows-Desktop offen: hier neu öffnen, statt dorthin zu springen (außer dort ist etwas ungespeichert)
+            if (_settingsForm.Dirty || _settingsHome == _s.Desktop)
+            {
+                if (!_settingsForm.Dirty) _settingsForm.Reload(_s);
+                _settingsForm.Activate();
+                return;
+            }
+            _settingsForm.Close();
+        }
+        _settingsDesktop = _settingsHome = _s.Desktop;
+        var f = new SettingsForm(_s, ApplyFromSettings, OpenEditor);
+        _settingsForm = f;
+        f.FormClosed += (_, _) => { f.Dispose(); if (_settingsForm == f) _settingsForm = null; };
+        f.Show();
     }
 
     /// <summary>Übernimmt die Optionen aus dem Einstellungsfenster (die Pinwand selbst ändert nur der Editor).</summary>
     private void ApplyFromSettings(Settings n)
     {
-        // Was läuft, gilt nur für den Desktop, auf dem das Fenster geöffnet wurde
-        if (!_s.PerDesktop || _settingsDesktop == _s.Desktop)
+        // nur übernehmen, was im Fenster wirklich geändert wurde
+        var before = _settingsForm!.Baseline;
+        _s.TakeChanges(before, n, Settings.CommonFields);
+        if (!_s.PerDesktop || _settingsDesktop == _s.Desktop) _s.TakeChanges(before, n, Settings.DesktopFields);
+        else if (_settingsDesktop is { } other && _s.DesktopStates.TryGetValue(other, out var st))
         {
-            _s.Mode = n.Mode;
-            _s.Source = n.Source;
-            _s.Shuffle = n.Shuffle;
-            _s.Scale = n.Scale;
-            _s.TileCount = n.TileCount;
-            _s.TileDifferent = n.TileDifferent;
-            _s.SingleFit = n.SingleFit;
-            _s.ImageSeconds = n.ImageSeconds;
-            _s.Scene = n.Scene;
-            _s.SceneTime = n.SceneTime;
+            // Fenster zeigt noch den Stand eines anderen Desktops: dort eintragen
+            var tmp = _s.Copy();
+            st.Put(tmp);
+            tmp.TakeChanges(before, n, Settings.DesktopFields);
+            _s.DesktopStates[other] = DesktopState.Take(tmp);
         }
-        _s.AllMonitors = n.AllMonitors;
         if (n.PerDesktop && !_s.PerDesktop)
         {
             _s.Desktop = VirtualDesktops.Current();   // ab jetzt gehört der laufende Stand zu diesem Desktop
@@ -1143,18 +1196,6 @@ internal sealed class App : ApplicationContext, IProfileHost
         _s.PerDesktop = n.PerDesktop;
         if (!_s.PerDesktop) _s.DesktopInactive = false;
         else ApplyDesktopChoices(n.DesktopChoices);
-        _s.PinboardFps = n.PinboardFps;
-        _s.PinboardMouseControl = n.PinboardMouseControl;
-        _s.Mute = n.Mute;
-        _s.Volume = n.Volume;
-        _s.PauseWhenCovered = n.PauseWhenCovered;
-        _s.PauseOnBattery = n.PauseOnBattery;
-        _s.SantaEnabled = n.SantaEnabled;
-        _s.SantaCount = n.SantaCount;
-        _s.SantaFigures = n.SantaFigures;
-        _s.SantaNames = n.SantaNames;
-        _s.SantaSleigh = n.SantaSleigh;
-        _s.SantaSize = n.SantaSize;
         _s.Save();
         RebuildWindows();
         SyncActiveProfile();
@@ -1374,11 +1415,11 @@ internal sealed class App : ApplicationContext, IProfileHost
     {
         _watchTimer.Stop();
         _rebuildTimer.Stop();
+        _desktopWatcher.Dispose();
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         foreach (var w in _windows) w.Dispose();
         _windows.Clear();
-        _desktopWatcher.Dispose();
         _shellWatcher.DestroyHandle();
         _notes.Dispose();
         _santas.Dispose();

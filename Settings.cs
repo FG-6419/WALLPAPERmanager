@@ -99,9 +99,39 @@ public sealed class Settings
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            // erst in eine Hilfsdatei, dann ersetzen: bei einem Absturz bleibt die alte Datei heil
+            string tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(tmp, FilePath, overwrite: true);
         }
-        catch { }
+        catch (Exception ex) { Log.Write("Einstellungen nicht gespeichert: " + ex.Message); }
+    }
+
+    public Settings Copy() => JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(this)) ?? new Settings();
+
+    /// <summary>Was je Windows-Desktop gilt bzw. überall – soweit es das Einstellungsfenster ändern kann.</summary>
+    public static readonly string[] DesktopFields =
+    {
+        nameof(Mode), nameof(Source), nameof(Shuffle), nameof(Scale), nameof(TileCount), nameof(TileDifferent), nameof(Scene), nameof(SceneTime),
+        nameof(SantaEnabled), nameof(SantaCount), nameof(SantaFigures), nameof(SantaNames), nameof(SantaSleigh), nameof(SantaSize),
+    };
+    public static readonly string[] CommonFields =
+    {
+        nameof(AllMonitors), nameof(PinboardFps), nameof(PinboardMouseControl), nameof(Mute), nameof(Volume), nameof(PauseWhenCovered), nameof(PauseOnBattery),
+    };
+
+    /// <summary>
+    /// Nur die Felder übernehmen, die sich gegenüber <paramref name="before"/> geändert haben. Was inzwischen an anderer
+    /// Stelle (Tray-Menü, Sammlung) umgestellt wurde, bleibt dadurch erhalten.
+    /// </summary>
+    public void TakeChanges(Settings before, Settings after, string[] fields)
+    {
+        foreach (var name in fields)
+        {
+            var prop = typeof(Settings).GetProperty(name)!;
+            object? v = prop.GetValue(after);
+            if (!Equals(v, prop.GetValue(before))) prop.SetValue(this, v);
+        }
     }
 
     // ---- Autostart (HKCU\...\Run) ----

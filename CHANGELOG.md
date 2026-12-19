@@ -2,6 +2,14 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.042 · 2026-12-19 12:54
+
+- Behoben: „Notizen anzeigen“ und alle Weihnachtseinstellungen galten für alle Windows-Desktops gemeinsam und wirkten beim Wechsel wie vergessen. Sie werden jetzt je Desktop gemerkt.
+- Behoben: Ein noch offenes Einstellungsfenster setzte beim Übernehmen Hintergrund und andere Werte auf einen alten Stand zurück. Es übernimmt jetzt nur, was darin wirklich geändert wurde, und zeigt immer den aktiven Desktop. Einstellungen und Wallpaper-Sammlung öffnen sich auf dem aktuellen Desktop, statt auf den zu springen, auf dem sie noch offen waren.
+- Behoben: Angehaltene Rahmen, Zeitlupe und die Stelle im Video gingen beim Desktopwechsel verloren. Auch nach dem Übernehmen von Einstellungen laufen die Pinwand-Videos jetzt an ihrer Stelle weiter.
+- Behoben: Marker- und Ausschnitt-Modus werden vor einem Desktopwechsel beendet und gespeichert.
+- Die Einstellungen werden sicherer gespeichert (erst Hilfsdatei, dann ersetzen); ein Fehler dabei steht im Fehlerprotokoll.
+
 ## 1.0.041 · 2026-12-19 12:02
 
 - Windows-Desktops (Win + Tab): Die App erkennt, welcher virtuelle Desktop aktiv ist, und merkt sich je Desktop, was dort läuft. Beim Wechsel erscheint sofort die dort gewählte Konfiguration. Ein neuer Desktop übernimmt zunächst den laufenden Hintergrund.
