@@ -62,9 +62,10 @@ internal sealed class SettingsForm : Form
     private readonly TableLayoutPanel _tblDesktops = new() { AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 4, 0, 4) };
     private readonly List<(Guid Desktop, ComboBox Combo, int Initial, List<DesktopChoice> Choices)> _desktopRows = new();
     private readonly CheckBox _chkSanta = Check("Weihnachtsfiguren über den Desktop wandern lassen");
+    private readonly CheckBox _chkFlyingWitch = Check("Hexe auf dem Besen vorbeifliegen lassen");
     private readonly CheckBox _chkSleigh = Check("Ab und zu fliegt ein Schlitten mit Rentieren vorbei");
     private readonly NumericUpDown _numSantas = new() { Minimum = 1, Maximum = Settings.MaxSantas, Width = 70 };
-    private readonly ComboBox _cmbSantaFigures = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 240 };
+    private readonly ComboBox _cmbSantaFigures = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 310 };
     private readonly TextBox _txtSantaNames = new() { Width = 240, MaxLength = 200 };
     private readonly ComboBox _cmbSantaSize = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
     private readonly CheckBox _chkSound = Check("Ton abspielen");
@@ -345,16 +346,30 @@ internal sealed class SettingsForm : Form
     {
         var p = Page("Weihnachten");
         p.Controls.Add(_chkSanta);
-        p.Controls.Add(Hint("Kleine Weihnachtsmänner und Weihnachtsfrauen kommen vom Bildschirmrand, spazieren kreuz und quer über den Desktop, bleiben stehen und winken. " +
+        p.Controls.Add(Hint("Weihnachtsmänner, Weihnachtsfrauen und Hexen kommen vom Bildschirmrand, spazieren kreuz und quer über den Desktop, bleiben stehen und grüßen. " +
                             "Sie laufen über jedem Hintergrund, hinter deinen Fenstern und lassen sich durchklicken. Schnell ein- und ausschalten geht auch im Tray-Menü."));
-        _cmbSantaFigures.Items.AddRange(new object[] { "Gemischt", "Nur Weihnachtsmänner", "Nur Weihnachtsfrauen" });
-        p.Controls.Add(Row(new Label { Text = "Figuren:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _cmbSantaFigures));
+        _cmbSantaFigures.Items.AddRange(new object[] { "Gemischt", "Nur Weihnachtsmänner", "Nur Weihnachtsfrauen", "Nur Hexen", "Nur Weihnachtsfrauen und Hexen" });
+        p.Controls.Add(Row(new Label { Text = "Vorgabe:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _cmbSantaFigures));
         p.Controls.Add(Row(new Label { Text = "Anzahl:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _numSantas));
-        _cmbSantaSize.Items.AddRange(new object[] { "Klein", "Mittel", "Groß" });
+        _cmbSantaSize.Format += (_, e) => e.Value = $"{e.ListItem} %";
+        _cmbSantaSize.FormattingEnabled = true;
         p.Controls.Add(Row(new Label { Text = "Größe:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _cmbSantaSize));
         p.Controls.Add(Row(new Label { Text = "Namen:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _txtSantaNames));
         p.Controls.Add(Hint("Stehen bei den Weihnachtsfrauen auf dem Mützenrand, durch Komma getrennt. Leer lassen = keine Namen. Kurze Namen sind am besten lesbar."));
         p.Controls.Add(_chkSleigh);
+        p.Controls.Add(_chkFlyingWitch);
+        var edit = new Button { Text = "Figuren bearbeiten …", AutoSize = true };
+        edit.Click += (_, _) =>
+        {
+            using var editor = new CostumeEditor(_s.Costumes ?? new(), _txtSantaNames.Text,
+                (SantaFigures)_cmbSantaFigures.SelectedIndex, _chkSanta.Checked ? (int)_numSantas.Value : 0,
+                (int)(_cmbSantaSize.SelectedItem ?? 100), _chkSanta.Checked && _chkSleigh.Checked, _chkFlyingWitch.Checked);
+            if (editor.ShowDialog(this) != DialogResult.OK) return;
+            _s.Costumes = editor.Result;
+            Changed();
+        };
+        p.Controls.Add(edit);
+        p.Controls.Add(Hint("Die ersten Plätze bis zur gewählten Anzahl sind aktiv. Eigene Größen bleiben erhalten. Bei „Nur Weihnachtsfrauen und Hexen“ werden männliche Motive vorübergehend ersetzt."));
         p.Controls.Add(Hint("Ist der Desktop verdeckt, der PC gesperrt oder „Pause“ gewählt, bleiben die Figuren stehen. Mit „Auf allen Monitoren anzeigen“ (Allgemein) sind sie auf allen Bildschirmen unterwegs."));
         return p;
     }
@@ -430,10 +445,18 @@ internal sealed class SettingsForm : Form
         _chkMouse.Checked = _s.PinboardMouseControl;
         _chkSanta.Checked = _s.SantaEnabled;
         _chkSleigh.Checked = _s.SantaSleigh;
-        _cmbSantaFigures.SelectedIndex = Math.Clamp((int)_s.SantaFigures, 0, 2);
+        _chkFlyingWitch.Checked = _s.FlyingWitch;
+        _cmbSantaFigures.SelectedIndex = Math.Clamp((int)_s.SantaFigures, 0, _cmbSantaFigures.Items.Count - 1);
         _txtSantaNames.Text = _s.SantaNames;
         _numSantas.Value = Math.Clamp(_s.SantaCount, 1, Settings.MaxSantas);
-        _cmbSantaSize.SelectedIndex = Math.Clamp(_s.SantaSize, 0, 2);
+        int percent = Settings.SantaPercent(_s.SantaSize);
+        _cmbSantaSize.Items.Clear();
+        for (int step = 10; step <= Settings.MaxSantaPercent; step += 10)
+        {
+            _cmbSantaSize.Items.Add(step);
+            if (step == 60 && percent == 65) _cmbSantaSize.Items.Add(65);
+        }
+        _cmbSantaSize.SelectedItem = percent;
         _chkSound.Checked = !_s.Mute;
         _trkVolume.Value = (int)Math.Round(Math.Clamp(_s.Volume, 0, 1) * 100);
         _chkPauseCovered.Checked = _s.PauseWhenCovered;
@@ -463,10 +486,12 @@ internal sealed class SettingsForm : Form
         _s.PinboardMouseControl = _chkMouse.Checked;
         _s.SantaEnabled = _chkSanta.Checked;
         _s.SantaSleigh = _chkSleigh.Checked;
+        _s.FlyingWitch = _chkFlyingWitch.Checked;
         _s.SantaFigures = (SantaFigures)Math.Max(0, _cmbSantaFigures.SelectedIndex);
         _s.SantaNames = _txtSantaNames.Text.Trim();
         _s.SantaCount = (int)_numSantas.Value;
-        _s.SantaSize = Math.Max(0, _cmbSantaSize.SelectedIndex);
+        if (_cmbSantaSize.SelectedItem is int size && size != Settings.SantaPercent(_s.SantaSize))
+            _s.SantaSize = size;
         _s.Mute = !_chkSound.Checked;
         _s.Volume = _trkVolume.Value / 100.0;
         _s.PauseWhenCovered = _chkPauseCovered.Checked;
@@ -477,7 +502,7 @@ internal sealed class SettingsForm : Form
     {
         _cmbScene.SelectedIndexChanged += (_, _) => Changed();
         _cmbSceneTime.SelectedIndexChanged += (_, _) => Changed();
-        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _rbSingle, _rbScene, _chkShuffle, _chkMouse, _chkPerDesktop, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSanta, _chkSleigh, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
+        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _rbSingle, _rbScene, _chkShuffle, _chkMouse, _chkPerDesktop, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSanta, _chkSleigh, _chkFlyingWitch, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
         {
             if (c is RadioButton rb) rb.CheckedChanged += (_, _) => Changed();
             else if (c is CheckBox cb) cb.CheckedChanged += (_, _) => Changed();
@@ -515,8 +540,9 @@ internal sealed class SettingsForm : Form
         _lblDisplayHint.Visible = !classic;
         _lblGeneralHint.Visible = !classic;
         _trkVolume.Enabled = _chkSound.Checked;
-        _txtSantaNames.Enabled = _chkSanta.Checked && _cmbSantaFigures.SelectedIndex != (int)SantaFigures.Men;
-        _cmbSantaFigures.Enabled = _numSantas.Enabled = _cmbSantaSize.Enabled = _chkSleigh.Enabled = _chkSanta.Checked;
+        _txtSantaNames.Enabled = _chkSanta.Checked;
+        _cmbSantaFigures.Enabled = _numSantas.Enabled = _chkSleigh.Enabled = _chkSanta.Checked;
+        _cmbSantaSize.Enabled = _chkSanta.Checked || _chkFlyingWitch.Checked;
         _lblFps.Text = $"{_trkFps.Value} Bilder/s";
         _lblVolume.Text = $"{_trkVolume.Value} %";
     }

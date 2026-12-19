@@ -2,6 +2,59 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.056 · 2026-12-19 19:51
+
+- Im Figuren-Editor lassen sich Größe, Aussehen, Kleidung und Proportionen auf mehrere Plätze kopieren, auf Wunsch auch das Laufmotiv. Eigene Namen bleiben erhalten.
+
+## 1.0.055 · 2026-12-19 19:47
+
+- Neue Vorgabe »Nur Weihnachtsfrauen und Hexen« mit abwechselnden Laufmotiven. Gespeicherte männliche Motive bleiben für andere Vorgaben erhalten.
+
+## 1.0.054 · 2026-12-19 19:44
+
+- Laufende und fliegende Hexen können unabhängig voneinander ein Hexenkleid oder eine Corsage mit Shorts tragen.
+
+## 1.0.053 · 2026-12-19 19:39
+
+- Die Besenhexe hat eigene Einstellungen für Haare, Hautton, Hut, Kleid, Strümpfe, Stiefel und Proportionen.
+
+## 1.0.052 · 2026-12-19 19:24
+
+- Die Besenhexe fliegt unabhängig von Läufern und Schlitten. Im Figuren-Editor hat sie eine eigene Größe. Für Läufer steht die Vorgabe »Nur Hexen« zur Wahl.
+
+## 1.0.051 · 2026-12-19 19:12
+
+- 20 einzeln gestaltbare Plätze mit eigener Größe, Motiv und Outfit. Die Hexe ist als neues Laufmotiv verfügbar.
+
+## 1.0.050 · 2026-12-19 18:43
+
+- Bis zu 20 Läufer und Größen von 10 bis 300 % in Zehnerschritten.
+- Frisur, Haarfarbe und Mützenfarbe lassen sich unabhängig von Hautton und Kleidung wählen.
+
+## 1.0.049 · 2026-12-19 18:24
+
+- Neue dunkelhäutige Figuren, Dessous und getrennte Farben für Kleidung und Stiefel einschließlich Gold und Silber.
+
+## 1.0.048 · 2026-12-19 18:03
+
+- Alle Proportionsregler reichen bis 200 %. Beindicke und Höhe der Oberweite lassen sich separat einstellen.
+
+## 1.0.047 · 2026-12-19 17:51
+
+- Figuren-Editor mit animierter Vorschau, eigenen Proportionen, Mützen, Hauttönen und Stoffen je Motiv.
+
+## 1.0.046 · 2026-12-19 17:25
+
+- Neue Weihnachtsfrauen und eine Schlittenfahrerin mit zwei Rentieren. Die Größe »Extra groß« verdoppelt die mittlere Figurengröße.
+
+## 1.0.045 · 2026-12-19 17:16
+
+- Gemalte Beine und Stiefel für alle fünf Weihnachtsfiguren mit beweglichen Knien und Knöcheln.
+
+## 1.0.044 · 2026-12-19 17:13
+
+- Fünf neu gemalte Weihnachtsfiguren mit animierten Schritten. Die Läufer grüßen mit einer kleinen Verbeugung und einem Stern.
+
 ## 1.0.043 · 2026-12-19 13:09
 
 - Behoben: Nach dem Wechsel des Windows-Desktops war auf allen Desktops nur noch der Standard-Hintergrund zu sehen. Windows holt beim Wechsel sein eigenes Hintergrundbild nach vorn und verdeckte damit die App, die dahinter weiterlief. Sie erkennt das jetzt sofort und setzt sich wieder davor – auch wenn das Windows-Hintergrundbild geändert wird.

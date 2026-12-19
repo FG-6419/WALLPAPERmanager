@@ -15,7 +15,7 @@
     <RootNamespace>WALLPAPERmanager</RootNamespace>
     <!-- Versionierung: bei jeder Änderung zählt die letzte Stelle hoch (1.0.1 wird als 1.0.001 angezeigt).
          Der oberste Eintrag in CHANGELOG.md muss zu dieser Nummer passen, sonst bricht der Build ab. -->
-    <Version>1.0.43</Version>
+    <Version>1.0.56</Version>
     <Product>WALLPAPERmanager</Product>
     <AssemblyTitle>WALLPAPERmanager</AssemblyTitle>
     <Description>Videos und Bilder als Desktop-Hintergrund</Description>
@@ -31,6 +31,9 @@
 
   <ItemGroup>
     <!-- Änderungsliste wird in die Exe eingebaut und unter "Über" angezeigt -->
+    <EmbeddedResource Include="WalkerLegs.png" LogicalName="WalkerLegs.png" />
+    <EmbeddedResource Include="WitchCorset.png;BroomCorset.png;BroomHair.png;Broom.png;Witch.png;DarkWomen.png;DarkCorsets.png;DarkDriver.png;DarkDriverCorset.png;DarkWomenHair.png;DarkDriverHair.png;Corsets.png;DriverCorset.png;WomenHair.png;MenHair.png;DriverHair.png;Women.png;Sleigh.png;Reindeer.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Walkers.png" LogicalName="Walkers.png" />
     <EmbeddedResource Include="CHANGELOG.md" LogicalName="CHANGELOG.md" />
   </ItemGroup>
 

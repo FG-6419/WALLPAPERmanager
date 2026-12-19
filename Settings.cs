@@ -4,7 +4,7 @@ using Microsoft.Win32;
 namespace WALLPAPERmanager;
 
 public enum ScaleMode { Fill, Fit, Stretch, Tile }
-public enum SantaFigures { Mixed, Men, Women }
+public enum SantaFigures { Mixed, Men, Women, Witches, WomenAndWitches }
 
 /// <summary>Einstellungen. Es wird nur diese kleine JSON-Datei gespeichert – keine Videodaten.</summary>
 public sealed class Settings
@@ -47,7 +47,13 @@ public sealed class Settings
     public bool NotesEnabled { get; set; } = true;
 
     // ---- Weihnachtsmänner auf dem Desktop ----
-    public const int MaxSantas = 6;
+    public const int MaxSantas = 20;
+    public const int MaxSantaPercent = 300;
+    public static int SantaPercent(int value) => value switch
+    {
+        0 or 65 => 65, 1 => 100, 2 => 140, 3 => 200,
+        _ => Math.Clamp(value / 10, 1, MaxSantaPercent / 10) * 10
+    };
     public bool SantaEnabled { get; set; }
     /// <summary>Wie viele zu Fuß unterwegs sind (1 bis <see cref="MaxSantas"/>).</summary>
     public int SantaCount { get; set; } = 3;
@@ -56,8 +62,10 @@ public sealed class Settings
     public string SantaNames { get; set; } = "Ava, Chloe, Mia";
     /// <summary>Zusätzlich fliegt ab und zu ein Schlitten mit Rentieren vorbei.</summary>
     public bool SantaSleigh { get; set; } = true;
-    /// <summary>0 = klein, 1 = mittel, 2 = groß.</summary>
-    public int SantaSize { get; set; } = 1;
+    public bool FlyingWitch { get; set; }
+    /// <summary>Prozentwert. Alte Profile verwenden die Indizes 0 bis 3.</summary>
+    public int SantaSize { get; set; } = 100;
+    public Wardrobe Costumes { get; set; } = new();
 
     // ---- Bild oder Ordner im Vollbild ----
     public PinFit SingleFit { get; set; } = PinFit.Fill;
@@ -113,11 +121,11 @@ public sealed class Settings
     public static readonly string[] DesktopFields =
     {
         nameof(Mode), nameof(Source), nameof(Shuffle), nameof(Scale), nameof(TileCount), nameof(TileDifferent), nameof(Scene), nameof(SceneTime),
-        nameof(SantaEnabled), nameof(SantaCount), nameof(SantaFigures), nameof(SantaNames), nameof(SantaSleigh), nameof(SantaSize),
+        nameof(SantaEnabled), nameof(SantaCount), nameof(SantaFigures), nameof(SantaNames), nameof(SantaSleigh), nameof(FlyingWitch), nameof(SantaSize),
     };
     public static readonly string[] CommonFields =
     {
-        nameof(AllMonitors), nameof(PinboardFps), nameof(PinboardMouseControl), nameof(Mute), nameof(Volume), nameof(PauseWhenCovered), nameof(PauseOnBattery),
+        nameof(Costumes), nameof(AllMonitors), nameof(PinboardFps), nameof(PinboardMouseControl), nameof(Mute), nameof(Volume), nameof(PauseWhenCovered), nameof(PauseOnBattery),
     };
 
     /// <summary>
