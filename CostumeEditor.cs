@@ -16,7 +16,7 @@ internal sealed partial class CostumeEditor : Form
     private readonly SantaArt.Textures textures = new();
     private readonly System.Windows.Forms.Timer clock = new() { Interval = 40 };
     private readonly string[] names;
-    private readonly ComboBox section = List("Figur und Größe", "Aussehen", "Kleidung und Schuhe", "Proportionen", "Gesicht und Schmuck", "Vorlagenbibliothek");
+    private readonly ComboBox section = List("Figur und Größe", "Aussehen", "Kleidung und Schuhe", "Proportionen", "Vorlagenbibliothek");
     private float time;
     private int Number => figure.SelectedIndex;
     private int Index => Result.Motif(Number, group, true);
@@ -194,7 +194,12 @@ internal sealed partial class CostumeEditor : Form
                 if (!Wardrobe.Enabled(Index, group)) LabelFor("Dieser Typ ist unter „Figuren“ abgewählt.");
                 var props = List("Ohne", "Lolli", "Blumenstrauß", "Geschenk", "Kranz", "Hasenkopf · Pink");
                 if (Index < 2) props.Items.Add("Sack");
-                Choice("Hand-Accessoire", props, c.Hand(Index), v => Current with { Accessory = v });
+                // ID 6 gehört dem Sack des Weihnachtsmanns.
+                if (Index == Wardrobe.Waitress)
+                    props.Items.AddRange(new object[] { "Tablett · Bier", "Tablett · Burger und Pommes", "Tablett · Kaffee und Kuchen" });
+                int item = c.Hand(Index);
+                Choice("Hand-Accessoire", props, item >= 7 ? item - 1 : item,
+                    v => Current with { Accessory = Index == Wardrobe.Waitress && v >= 6 ? v + 1 : v });
             }
             LabelFor("Größe auf dem Desktop");
             var size = List($"Vorgabe · {defaultSize} %");
@@ -257,32 +262,15 @@ internal sealed partial class CostumeEditor : Form
             Slider("Hüftbreite", c.Hips, 60, v => Current with { Hips = v });
             Slider("Schulterbreite", c.Shoulders, 60, v => Current with { Shoulders = v });
             Slider("Armlänge", c.Arms, 60, v => Current with { Arms = v });
-            Slider(Index < 2 ? "Brustbreite" : "Breite der Oberweite", c.Chest, 75, v => Current with { Chest = v });
-            if (Index >= 2)
+            if (Index < 2) Slider("Brustbreite", c.Chest, 75, v => Current with { Chest = v });
+            else
             {
-                Slider("Volumen der Oberweite", c.ChestVolume, 50, v => Current with { ChestVolume = v });
-                // In gespeicherten Outfits entspricht 100 der neutralen Höhe.
-                Slider("Höhe der Oberweite", c.ChestHeight - 100, -100, v => Current with { ChestHeight = v + 100 }, 100);
+                Slider("Breite der Oberweite", c.Chest - 100, -100, v => Current with { Chest = v + 100 }, 300);
+                Slider("Volumen der Oberweite", c.ChestVolume - 100, -100, v => Current with { ChestVolume = v + 100 }, 300);
+                Slider("Höhe der Oberweite", c.ChestHeight - 100, -100, v => Current with { ChestHeight = v + 100 }, 300);
             }
         }
-        else if (section.SelectedIndex == 4)
-        {
-            if (Number < Settings.MaxSantas && Index >= 2)
-                Choice("Gesicht", List("Original", "Lächeln", "Sommersprossen", "Volle Lippen"), c.Portrait, v => Current with { Portrait = v });
-            Choice("Gesichtsform", List("Original", "Schmal", "Rund", "Markant"), c.Face, v => Current with { Face = v });
-            Choice("Augenfarbe", List("Original", "Blau", "Grün", "Braun", "Grau"), c.Eyes, v => Current with { Eyes = v });
-            Choice("Make-up", List("Original", "Rosé", "Rot", "Pflaume"), c.Makeup, v => Current with { Makeup = v });
-            Choice("Halsschmuck", List("Ohne", "Goldkette", "Silberkette", "Choker"), c.Necklace, v => Current with { Necklace = v });
-            void Toggle(string text, bool value, Func<bool,Costume> set)
-            {
-                var check = new CheckBox { Text = text, AutoSize = true, Checked = value };
-                check.CheckedChanged += (_, _) => Change(set(check.Checked));
-                controls.Controls.Add(check);
-            }
-            Toggle("Ohrringe", c.Earrings, v => Current with { Earrings = v });
-            Toggle("Armband", c.Bracelet, v => Current with { Bracelet = v });
-        }
-        else if (section.SelectedIndex == 5) Library();
+        else if (section.SelectedIndex == 4) Library();
         else if (section.SelectedIndex == 2)
         {
             if (Number < Settings.MaxSantas)

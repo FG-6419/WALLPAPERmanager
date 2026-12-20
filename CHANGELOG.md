@@ -2,6 +2,12 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.070 · 2026-12-20 17:02
+
+- Stabiler Beinabstand der laufenden Hexe, auch mit Kleid.
+- Breite, Volumen und Höhe der Oberweite von −100 bis +300 % relativ zur Ausgangsfigur.
+- Gesicht und Schmuck aus dem Editor entfernt. Die Waitress kann drei Serviertabletts tragen.
+
 ## 1.0.069 · 2026-12-20 16:45
 
 - Beinabstand der Läufer unter Proportionen separat einstellbar (−50 bis +50 %).

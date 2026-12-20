@@ -130,8 +130,6 @@ internal sealed class FigureCopyDialog : Form
             if (from == Wardrobe.Stewardess && to == from) dst = dst with { Burgundy = src.Burgundy };
             dst = dst with
             {
-                Face = src.Face, Eyes = src.Eyes, Makeup = src.Makeup, Portrait = women ? src.Portrait : dst.Portrait,
-                Necklace = src.Necklace, Earrings = src.Earrings, Bracelet = src.Bracelet,
                 Hat = src.Hat, HatColor = src.HatColor, HatMode = src.HatMode,
                 HairColor = src.HairColor,
                 HairStyle = src.HairStyle == 3 && to is not (2 or 4 or 5) ? dst.HairStyle : src.HairStyle,
@@ -144,7 +142,7 @@ internal sealed class FigureCopyDialog : Form
             dst = dst with { Fabric = src.Fabric, Transparency = src.Transparency, ClothMode = src.ClothMode, ClothColor = src.ClothColor };
             if (from is not (5 or 7) && to is not (5 or 7))
                 dst = dst with { Shoe = to < 2 && src.Footwear(from) >= 2 ? 1 : src.Footwear(from),
-                    Accessory = to >= 2 && src.Hand(from) == 6 ? 0 : src.Hand(from) };
+                    Accessory = src.Hand(from) switch { 6 when to >= 2 => 0, >= 7 when to != Wardrobe.Waitress => 0, var item => item } };
             if (women) dst = dst with { TwoPiece = src.TwoPiece,
                 Bikini = Wardrobe.SupportsBikini(to) && src.Bikini,
                 OutfitBlend = Wardrobe.SupportsBikini(to) ? src.OutfitBlend : null };

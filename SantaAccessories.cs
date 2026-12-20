@@ -17,7 +17,8 @@ internal static partial class SantaArt
         if (item is 0 or 6) return;
         var state = g.Save();
         g.TranslateTransform(x, y);
-        if (item == 5)
+        if (item >= 7) DrawTray(g, item);
+        else if (item == 5)
         {
             if (pose.Mirror) g.ScaleTransform(-1, 1);
             g.DrawImage(Sign.Value, new RectangleF(-10, -23, 20, 25));

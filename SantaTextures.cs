@@ -21,7 +21,8 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     // nutzt der Regler die zweite Hälfte des neuen Bereichs.
     public int BlendPercent() => Math.Clamp(OutfitBlend ?? (TwoPiece ? 0 : Transparency / 2), 0, 100);
     public bool MetallicShoes() => BootMetallic ?? BootMode is 2 or 3;
-    public int Hand(int id) => Accessory is >= 0 and <= 5 || Accessory == 6 && id < 2 ? Accessory :
+    public int Hand(int id) => Accessory is >= 0 and <= 5 || Accessory == 6 && id < 2 ||
+        id == Wardrobe.Waitress && Accessory is >= 7 and <= 9 ? Accessory :
         id switch { 0 => 6, 1 or 2 => 3, 3 => 1, 4 => 4, _ => 0 };
     public int Footwear(int id) => Shoe is 0 or 1 || Shoe is >= 2 and <= 5 && id >= 2 ? Shoe : id < 2 || id == 3 ? 0 : 1;
 }
@@ -145,6 +146,16 @@ internal static partial class SantaArt
         private (int, Costume?, int) legKey;
         public void Dispose() { body?.Dispose(); leg?.Dispose(); outer?.Dispose(); inner?.Dispose(); }
 
+        // Große Ausschläge abflachen, damit die inverse Abbildung keine
+        // Texturbereiche umkehrt. Der bisherige Einstellbereich bleibt linear.
+        private static int Deform(int value, int lower, int upper)
+        {
+            value = Math.Clamp(value, 0, 400);
+            if (value < lower) return lower - (lower - value + 1) / 2;
+            if (value <= 200) return value;
+            return 200 + (value - 200) * (upper - 200) / 200;
+        }
+
         public Bitmap Body(int i, Costume c)
         {
             if (c.LegSpacing != 0) c = c with { LegSpacing = 0 };
@@ -158,12 +169,23 @@ internal static partial class SantaArt
                 bodyKey = (i, c);
                 return body;
             }
+            return RenderBody(i, c);
+        }
+
+        private Bitmap RenderBody(int i, Costume originalStyle)
+        {
+            var c = i < 2 ? originalStyle : originalStyle with
+            {
+                Chest = Deform(originalStyle.Chest, 75, 265),
+                ChestHeight = Deform(originalStyle.ChestHeight, 0, 255),
+                ChestVolume = Deform(originalStyle.ChestVolume, 0, 280)
+            };
             if (i <= 4 && c.Hand(i) != 6)
             {
                 body?.Dispose();
                 body = FreeHand(i, c);
                 FinishBody(body, i, c);
-                bodyKey = (i, c);
+                bodyKey = (i, originalStyle);
                 return body;
             }
             if (i >= Wardrobe.Witch)
@@ -171,7 +193,7 @@ internal static partial class SantaArt
                 body?.Dispose();
                 body = i >= Wardrobe.Nurse ? Uniform(i, c) : i == Wardrobe.Broom ? BroomBody(c) : WitchBody(c, i == Wardrobe.Bunny);
                 FinishBody(body, i, c);
-                bodyKey = (i, c);
+                bodyKey = (i, originalStyle);
                 return body;
             }
             int original = i;
@@ -210,7 +232,7 @@ internal static partial class SantaArt
             }
             if (c.HairStyle != 0 || c.HairTone != 0 || c.HatMode > 0 || c.Corset || c.ClothMode != 0 || c.ChestVolume != 100 || c.ChestHeight != 100 || c.Chest != 100 || c.Skin != 0 || c.Fabric != 0 || c.Transparency != 0) Customize(body, i, c, false);
             FinishBody(body, original, c);
-            bodyKey = (original, c);
+            bodyKey = (original, originalStyle);
             return body;
         }
 
@@ -237,7 +259,7 @@ internal static partial class SantaArt
             float dx = x - cx, dy = y - cy;
             float influence = 1 - Square(dx / radiusX) - Square(dy / radiusY);
             if (influence <= 0) return;
-            float strength = Math.Clamp(percent - 100, -50, 100) * .005f * Square(influence);
+            float strength = Math.Clamp(percent - 100, -100, 180) * .005f * Square(influence);
             x -= (int)MathF.Round(dx * strength * .76f);
             y -= (int)MathF.Round(dy * strength);
         }
@@ -303,8 +325,8 @@ internal static partial class SantaArt
                 };
                 // Koordinaten der Taille und des Ausschnitts im jeweiligen Motiv.
                 int center = i switch { 2 => 427, 3 => 367, 4 => 385, 5 => 926, _ => w / 2 };
-                float stretch = Math.Clamp(c.Chest - 100, -25, 100) / 100f;
-                float raise = !legs && i >= 2 ? Math.Clamp(c.ChestHeight - 100, -100, 100) * .32f : 0;
+                float stretch = Math.Clamp(c.Chest - 100, -65, 165) / 100f;
+                float raise = !legs && i >= 2 ? Math.Clamp(c.ChestHeight - 100, -100, 155) * .32f : 0;
                 float thickness = Math.Clamp(c.Thickness - 100, -40, 100) / 100f;
                 for (int y = 0; y < h; y++)
                 {
@@ -343,7 +365,7 @@ internal static partial class SantaArt
                         if (!legs && stretch != 0 && band > 0 && x > center - 90)
                         {
                             float falloff = Math.Clamp((x - center + 90) / 90f, 0, 1);
-                            if (i >= 2) falloff *= 1 - .38f * Math.Max(0, stretch - .35f);
+                            if (i >= 2) falloff *= 1 - .38f * Math.Clamp(stretch - .35f, 0, .65f);
                             if (i < 2) falloff *= Math.Clamp((w - 8 - x) / 115f, 0, 1);
                             if (i == 5) falloff *= Math.Clamp((1190 - x) / 100f, 0, 1);
                             sx = (int)MathF.Round(center + (x - center) / (1 + stretch * band * band * falloff));

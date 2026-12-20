@@ -49,6 +49,10 @@ internal static partial class SantaArt
             float hip = 55 + side * spread;
             if (cat)
                 hip = 55 + side * 6.3f;
+            // Der Rock der Hexe verdeckt die Hüftgelenke. Ihre Grundbreite darf
+            // beim Gehen nicht mit der normalen Schrittverengung schrumpfen.
+            else if (style != 0 && p.Style == Wardrobe.Witch - 2)
+                hip = 55 + side * (6 + 1.3f * p.CorsetFit) * Math.Min(1.45f, thickness);
             else if (p.Style >= Wardrobe.Nurse - 2)
                 hip = 55 + side * 7.3f;
             else if (bunny)
