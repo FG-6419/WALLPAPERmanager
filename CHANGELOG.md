@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.068 · 2026-12-20 16:21
+
+- Laufende Frauenfiguren erhalten die gezeichnete Stufe „Unbekleidet · Comic“. Der Regler blendet über Dessous II bis zur barfüßigen Comicfigur. Alte Vorlagen behalten ihre bisherige Bekleidungsstufe.
+
 ## 1.0.067 · 2026-12-20 15:34
 
 - Beinversatz auf der X-Achse von −10 bis +10 % pro Figur.

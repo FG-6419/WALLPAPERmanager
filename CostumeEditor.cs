@@ -290,17 +290,25 @@ internal sealed partial class CostumeEditor : Form
                 Choice("Schuhtyp", shoes, c.Footwear(Index), v => Current with { Shoe = v });
             }
             ComboBox? outfit = null;
-            if (Index >= Wardrobe.Nurse)
-                Choice("Kleidung", outfit = List("Voll bekleidet", "Mit Dekolleté", "Dessous I · Corsage", "Dessous II · Zweiteiler"),
-                    c.TwoPiece ? 3 : c.OutfitStyle,
-                    v => Current with { OutfitStyle = Math.Min(2, v), TwoPiece = v == 3 });
-            else if (Index == Wardrobe.Bunny)
-                Choice("Kleidung", outfit = List("Dessous I · Body", "Dessous II · Zweiteiler"),
-                    c.TwoPiece ? 1 : 0, v => Current with { TwoPiece = v == 1 });
-            else if (Index >= 2)
-                Choice("Kleidung", outfit = List(Witch ? "Hexenkleid" : "Festkleid", "Dessous I · Corsage", "Dessous II · Zweiteiler"),
-                    c.TwoPiece ? 2 : c.Corset ? 1 : 0,
-                    v => Current with { Corset = v != 0, TwoPiece = v == 2 });
+            bool comic = Wardrobe.ComicWalker(Index);
+            if (Index >= 2)
+            {
+                outfit = Index >= Wardrobe.Nurse
+                    ? List("Voll bekleidet", "Mit Dekolleté", "Dessous I · Corsage", "Dessous II · Zweiteiler")
+                    : Index == Wardrobe.Bunny ? List("Dessous I · Body", "Dessous II · Zweiteiler")
+                    : List(Witch ? "Hexenkleid" : "Festkleid", "Dessous I · Corsage", "Dessous II · Zweiteiler");
+                int bikini = outfit.Items.Count - 1;
+                if (comic) outfit.Items.Add("Unbekleidet · Comic");
+                int selected = comic && c.Unclothed ? bikini + 1 : c.TwoPiece ? bikini :
+                    Index >= Wardrobe.Nurse ? c.OutfitStyle : Index != Wardrobe.Bunny && c.Corset ? 1 : 0;
+                Choice("Kleidung", outfit, selected, v => Current with
+                {
+                    Unclothed = v > bikini, TwoPiece = v == bikini,
+                    OutfitStyle = Index >= Wardrobe.Nurse ? Math.Min(2, v) : Current.OutfitStyle,
+                    Corset = Index < Wardrobe.Bunny ? v != 0 : Current.Corset,
+                    ComicTransparency = comic ? Current.ComicPercent() : null
+                });
+            }
             Palette("Kleidungsfarbe", c.ClothMode, v => Current with
             {
                 ClothMode = v,
@@ -309,13 +317,21 @@ internal sealed partial class CostumeEditor : Form
             }, () => Current.ClothColor, v => Current with { ClothColor = v, HatMode = Current.HatMode < 0 ? (Index >= 5 ? 0 : Current.ClothMode) : Current.HatMode,
                     HatColor = Current.HatMode < 0 ? Current.ClothColor : Current.HatColor });
             Choice("Stoff", List("Original", "Matt", "Glänzend", "Leder", "Latex", "Samt", "Spitze", "Satin", "Metallic"), c.Fabric, v => Current with { Fabric = v });
-            Slider("Transparenz der Kleidung", c.Transparency, 0, v => Current with { Transparency = v }, 100);
+            Slider("Transparenz der Kleidung", comic ? c.ComicPercent() : c.Transparency, 0,
+                v => comic ? Current with { ComicTransparency = v, Transparency = Math.Min(100, v * 2) } : Current with { Transparency = v }, 100);
             if (outfit != null)
             {
                 var hint = new Label { Width = 285, Height = 25 };
                 var slider = controls.Controls[controls.Controls.Count - 1];
                 void UpdateHint()
                 {
+                    if (comic)
+                    {
+                        slider.Enabled = !Current.Unclothed;
+                        hint.Text = Current.Unclothed ? "Unbekleidet ist bereits ausgewählt." :
+                            Current.TwoPiece ? "100 % zeigt die unbekleidete Comicfigur." : "50 % Dessous II · 100 % Unbekleidet";
+                        return;
+                    }
                     bool blend = SantaArt.Textures.CanBlend(Index, Current);
                     slider.Enabled = blend;
                     hint.Text = blend ? "100 % zeigt Dessous II." : "Dessous II ist bereits ausgewählt.";

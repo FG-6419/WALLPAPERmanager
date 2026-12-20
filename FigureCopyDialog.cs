@@ -145,7 +145,9 @@ internal sealed class FigureCopyDialog : Form
             if (from is not (5 or 7) && to is not (5 or 7))
                 dst = dst with { Shoe = to < 2 && src.Footwear(from) >= 2 ? 1 : src.Footwear(from),
                     Accessory = to >= 2 && src.Hand(from) == 6 ? 0 : src.Hand(from) };
-            if (women) dst = dst with { TwoPiece = src.TwoPiece };
+            if (women) dst = dst with { TwoPiece = src.TwoPiece,
+                Unclothed = Wardrobe.ComicWalker(to) && src.Unclothed,
+                ComicTransparency = Wardrobe.ComicWalker(to) ? src.ComicTransparency : null };
             if (women && to < Wardrobe.Bunny) dst = dst with { Corset = src.TwoPiece || (from >= Wardrobe.Nurse ? src.OutfitStyle == 2 : src.Corset) };
             if (women && to >= Wardrobe.Nurse)
                 dst = dst with { OutfitStyle = src.TwoPiece ? 2 : from >= Wardrobe.Nurse ? src.OutfitStyle : src.Corset ? 2 : 0 };

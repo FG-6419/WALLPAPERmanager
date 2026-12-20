@@ -27,6 +27,33 @@ internal static partial class SantaArt
             var b = (inner ??= new()).Body(id, lingerie);
             if (style.Transparency >= 100) return (Bitmap)b.Clone();
             var a = (outer ??= new()).Body(id, dressed);
+            return MixImages(a, b, style.Transparency, new Bitmap(a.Width, a.Height, PixelFormat.Format32bppPArgb));
+        }
+
+        private Bitmap? frameA, frameB;
+
+        internal void BlendWalk(Graphics g, Pose pose, int amount)
+        {
+            const int scale = 3;
+            var bounds = new Rectangle(0, -Headroom, (int)WalkerSize.Width, (int)WalkerSize.Height);
+            Bitmap Render(ref Bitmap? frame, bool comic)
+            {
+                frame ??= new Bitmap(bounds.Width * scale, bounds.Height * scale, PixelFormat.Format32bppPArgb);
+                using var canvas = Graphics.FromImage(frame);
+                canvas.Clear(Color.Transparent);
+                canvas.ScaleTransform(scale, scale);
+                canvas.TranslateTransform(0, Headroom);
+                if (comic) DrawComic(canvas, pose);
+                else DrawDressedWoman(canvas, pose);
+                return frame;
+            }
+            var a = Render(ref frameA, false);
+            var b = Render(ref frameB, true);
+            g.DrawImage(MixImages(a, b, amount, a), bounds);
+        }
+
+        private Bitmap MixImages(Bitmap a, Bitmap b, int t, Bitmap result)
+        {
             var rect = new Rectangle(Point.Empty, a.Size);
             var format = PixelFormat.Format32bppPArgb;
             int length = rect.Width * rect.Height * 4;
@@ -39,10 +66,8 @@ internal static partial class SantaArt
             }
             Read(a, mix);
             Read(b, target!);
-            int t = style.Transparency;
             for (int n = 0; n < length; n++)
                 mix[n] = (byte)((mix[n] * (100-t) + target![n] * t + 50) / 100);
-            var result = new Bitmap(rect.Width, rect.Height, format);
             var data = result.LockBits(rect, ImageLockMode.WriteOnly, format);
             try { Marshal.Copy(mix, 0, data.Scan0, length); }
             finally { result.UnlockBits(data); }

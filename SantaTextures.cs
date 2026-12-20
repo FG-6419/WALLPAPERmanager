@@ -12,8 +12,12 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     int Waist = 100, int Hips = 100, int Shoulders = 100, int Arms = 100,
     int Face = 0, int Eyes = 0, int Makeup = 0, int Necklace = 0, bool Earrings = false, bool Bracelet = false,
     int Portrait = 0, int OutfitStyle = 0, bool BlueNurse = false, int Transparency = 0, bool? BootMetallic = null,
-    bool Clinic = false, bool Burgundy = false, int LegOffset = 0, bool TwoPiece = false)
+    bool Clinic = false, bool Burgundy = false, int LegOffset = 0, bool TwoPiece = false,
+    bool Unclothed = false, int? ComicTransparency = null)
 {
+    // Alte Vorlagen endeten bei Dessous II. Erst nach manueller Änderung
+    // nutzt der Regler die zweite Hälfte des neuen Bereichs.
+    public int ComicPercent() => Math.Clamp(ComicTransparency ?? (TwoPiece ? 0 : Transparency / 2), 0, 100);
     public bool MetallicShoes() => BootMetallic ?? BootMode is 2 or 3;
     public int Hand(int id) => Accessory is >= 0 and <= 5 || Accessory == 6 && id < 2 ? Accessory :
         id switch { 0 => 6, 1 or 2 => 3, 3 => 1, 4 => 4, _ => 0 };
@@ -26,6 +30,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
 {
     public Costume Get(int i) => (i switch { 0 => Sack, 1 => Gift, 2 => Red, 3 => Elf, 4 => Wreath, DriverIndex => Driver, _ => null }) ?? new();
     public const int DriverIndex = 5, Witch = 6, Broom = 7, Bunny = 8, Nurse = 9, Cat = 10, Stewardess = 11, Waitress = 12;
+    public static bool ComicWalker(int id) => id is >= 2 and <= Waitress and not DriverIndex and not Broom;
     public const int BroomSlot = Settings.MaxSantas + 1;
     public FigureSlot Slot(int number) => Slots?.GetValueOrDefault(number) ?? new();
 
@@ -136,7 +141,7 @@ internal static partial class SantaArt
         private Bitmap? body, leg;
         private (int, Costume?) bodyKey;
         private (int, Costume?, int) legKey;
-        public void Dispose() { body?.Dispose(); leg?.Dispose(); outer?.Dispose(); inner?.Dispose(); }
+        public void Dispose() { body?.Dispose(); leg?.Dispose(); outer?.Dispose(); inner?.Dispose(); frameA?.Dispose(); frameB?.Dispose(); }
 
         public Bitmap Body(int i, Costume c)
         {
