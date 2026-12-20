@@ -245,6 +245,8 @@ internal sealed partial class CostumeEditor : Form
             if (Index != 5)
             {
                 Slider("Beinversatz X", c.LegOffset, -10, v => Current with { LegOffset = v }, 10);
+                if (Index != Wardrobe.Broom)
+                    Slider("Beinabstand", c.LegSpacing, -50, v => Current with { LegSpacing = v }, 50);
                 Slider("Beinlänge", c.Legs, 80, v => Current with { Legs = v });
                 Slider("Beindicke", c.Thickness, 60, v => Current with { Thickness = v });
                 if (Index == Wardrobe.Broom || c.Footwear(Index) is 0 or 1 or 4)
@@ -290,23 +292,23 @@ internal sealed partial class CostumeEditor : Form
                 Choice("Schuhtyp", shoes, c.Footwear(Index), v => Current with { Shoe = v });
             }
             ComboBox? outfit = null;
-            bool comic = Wardrobe.ComicWalker(Index);
+            bool supportsBikini = Wardrobe.SupportsBikini(Index);
             if (Index >= 2)
             {
                 outfit = Index >= Wardrobe.Nurse
                     ? List("Voll bekleidet", "Mit Dekolleté", "Dessous I · Corsage", "Dessous II · Zweiteiler")
                     : Index == Wardrobe.Bunny ? List("Dessous I · Body", "Dessous II · Zweiteiler")
                     : List(Witch ? "Hexenkleid" : "Festkleid", "Dessous I · Corsage", "Dessous II · Zweiteiler");
-                int bikini = outfit.Items.Count - 1;
-                if (comic) outfit.Items.Add("Unbekleidet · Comic");
-                int selected = comic && c.Unclothed ? bikini + 1 : c.TwoPiece ? bikini :
+                int twoPiece = outfit.Items.Count - 1;
+                if (supportsBikini) outfit.Items.Add("Bikini");
+                int selected = supportsBikini && c.Bikini ? twoPiece + 1 : c.TwoPiece ? twoPiece :
                     Index >= Wardrobe.Nurse ? c.OutfitStyle : Index != Wardrobe.Bunny && c.Corset ? 1 : 0;
                 Choice("Kleidung", outfit, selected, v => Current with
                 {
-                    Unclothed = v > bikini, TwoPiece = v == bikini,
+                    Bikini = v > twoPiece, TwoPiece = v == twoPiece,
                     OutfitStyle = Index >= Wardrobe.Nurse ? Math.Min(2, v) : Current.OutfitStyle,
                     Corset = Index < Wardrobe.Bunny ? v != 0 : Current.Corset,
-                    ComicTransparency = comic ? Current.ComicPercent() : null
+                    OutfitBlend = supportsBikini ? Current.BlendPercent() : null
                 });
             }
             Palette("Kleidungsfarbe", c.ClothMode, v => Current with
@@ -317,19 +319,19 @@ internal sealed partial class CostumeEditor : Form
             }, () => Current.ClothColor, v => Current with { ClothColor = v, HatMode = Current.HatMode < 0 ? (Index >= 5 ? 0 : Current.ClothMode) : Current.HatMode,
                     HatColor = Current.HatMode < 0 ? Current.ClothColor : Current.HatColor });
             Choice("Stoff", List("Original", "Matt", "Glänzend", "Leder", "Latex", "Samt", "Spitze", "Satin", "Metallic"), c.Fabric, v => Current with { Fabric = v });
-            Slider("Transparenz der Kleidung", comic ? c.ComicPercent() : c.Transparency, 0,
-                v => comic ? Current with { ComicTransparency = v, Transparency = Math.Min(100, v * 2) } : Current with { Transparency = v }, 100);
+            Slider("Transparenz der Kleidung", supportsBikini ? c.BlendPercent() : c.Transparency, 0,
+                v => supportsBikini ? Current with { OutfitBlend = v, Transparency = Math.Min(100, v * 2) } : Current with { Transparency = v }, 100);
             if (outfit != null)
             {
                 var hint = new Label { Width = 285, Height = 25 };
                 var slider = controls.Controls[controls.Controls.Count - 1];
                 void UpdateHint()
                 {
-                    if (comic)
+                    if (supportsBikini)
                     {
-                        slider.Enabled = !Current.Unclothed;
-                        hint.Text = Current.Unclothed ? "Unbekleidet ist bereits ausgewählt." :
-                            Current.TwoPiece ? "100 % zeigt die unbekleidete Comicfigur." : "50 % Dessous II · 100 % Unbekleidet";
+                        slider.Enabled = !Current.Bikini;
+                        hint.Text = Current.Bikini ? "Bikini ist bereits ausgewählt." :
+                            Current.TwoPiece ? "100 % zeigt den Bikini." : "50 % Dessous II · 100 % Bikini";
                         return;
                     }
                     bool blend = SantaArt.Textures.CanBlend(Index, Current);

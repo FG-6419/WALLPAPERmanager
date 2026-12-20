@@ -11,7 +11,7 @@ internal static partial class SantaArt
         private byte[]? mix, target;
 
         internal static bool CanBlend(int id, Costume style) =>
-            id >= 2 && !style.TwoPiece;
+            id >= 2 && !style.Bikini && (!style.TwoPiece || Wardrobe.SupportsBikini(id));
 
         // Beide Ansichten bleiben beim Ziehen im Cache. Die Mischung erfolgt
         // mit vormultipliziertem Alpha, damit keine dunklen Ränder entstehen.
@@ -20,7 +20,7 @@ internal static partial class SantaArt
             var dressed = style with { Transparency = 0 };
             var lingerie = dressed with
             {
-                TwoPiece = true,
+                TwoPiece = true, Bikini = style.TwoPiece,
                 OutfitStyle = id >= Wardrobe.Nurse ? 2 : 0,
                 Corset = id < Wardrobe.Bunny
             };
@@ -28,28 +28,6 @@ internal static partial class SantaArt
             if (style.Transparency >= 100) return (Bitmap)b.Clone();
             var a = (outer ??= new()).Body(id, dressed);
             return MixImages(a, b, style.Transparency, new Bitmap(a.Width, a.Height, PixelFormat.Format32bppPArgb));
-        }
-
-        private Bitmap? frameA, frameB;
-
-        internal void BlendWalk(Graphics g, Pose pose, int amount)
-        {
-            const int scale = 3;
-            var bounds = new Rectangle(0, -Headroom, (int)WalkerSize.Width, (int)WalkerSize.Height);
-            Bitmap Render(ref Bitmap? frame, bool comic)
-            {
-                frame ??= new Bitmap(bounds.Width * scale, bounds.Height * scale, PixelFormat.Format32bppPArgb);
-                using var canvas = Graphics.FromImage(frame);
-                canvas.Clear(Color.Transparent);
-                canvas.ScaleTransform(scale, scale);
-                canvas.TranslateTransform(0, Headroom);
-                if (comic) DrawComic(canvas, pose);
-                else DrawDressedWoman(canvas, pose);
-                return frame;
-            }
-            var a = Render(ref frameA, false);
-            var b = Render(ref frameB, true);
-            g.DrawImage(MixImages(a, b, amount, a), bounds);
         }
 
         private Bitmap MixImages(Bitmap a, Bitmap b, int t, Bitmap result)

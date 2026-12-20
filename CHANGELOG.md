@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.069 · 2026-12-20 16:45
+
+- Beinabstand der Läufer unter Proportionen separat einstellbar (−50 bis +50 %).
+- Bikini ersetzt die gezeichnete Endstufe auch in gespeicherten Vorlagen. Beim Überblenden bleiben Gesicht, Pose und Laufbewegung erhalten.
+
 ## 1.0.068 · 2026-12-20 16:21
 
 - Laufende Frauenfiguren erhalten die gezeichnete Stufe „Unbekleidet · Comic“. Der Regler blendet über Dessous II bis zur barfüßigen Comicfigur. Alte Vorlagen behalten ihre bisherige Bekleidungsstufe.

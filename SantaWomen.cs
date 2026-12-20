@@ -12,28 +12,22 @@ internal static partial class SantaArt
 
     public static void DrawWoman(Graphics g, in Pose p)
     {
-        if (p.Outfit is not { } c || !Wardrobe.ComicWalker(p.Style + 2))
+        if (p.Outfit is not { } c || !Wardrobe.SupportsBikini(p.Style + 2))
         {
             DrawDressedWoman(g, p);
             return;
         }
-        int percent = c.ComicPercent();
-        if (c.Unclothed || percent == 100)
-        {
-            DrawComic(g, p);
-            return;
-        }
+        int percent = c.BlendPercent();
         var pose = p;
-        pose.Outfit = c with { Transparency = c.TwoPiece ? 0 : Math.Min(100, 2 * percent), ComicTransparency = null };
-        int amount = c.TwoPiece ? percent : 2 * percent - 100;
-        if (amount <= 0) DrawDressedWoman(g, pose);
-        else if (p.Textures != null) p.Textures.BlendWalk(g, pose, amount);
-        else
+        bool second = c.TwoPiece || percent >= 50 || c.Bikini;
+        int blend = c.Bikini ? 0 : c.TwoPiece ? percent : second ? 2 * percent - 100 : 2 * percent;
+        pose.Outfit = c with
         {
-            using var cache = new Textures();
-            pose.Textures = cache;
-            cache.BlendWalk(g, pose, amount);
-        }
+            TwoPiece = second, Transparency = blend, OutfitBlend = null,
+            Corset = second ? p.Style + 2 < Wardrobe.Bunny : c.Corset,
+            OutfitStyle = second && p.Style + 2 >= Wardrobe.Nurse ? 2 : c.OutfitStyle
+        };
+        DrawDressedWoman(g, pose);
     }
 
     private static void DrawDressedWoman(Graphics g, in Pose p)

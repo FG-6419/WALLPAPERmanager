@@ -29,6 +29,14 @@ internal static partial class SantaArt
                 _ => new(461, 558, 355, 501, 331, 499)
             };
             var (top, bottom, left, right, endLeft, endRight) = cut;
+            if (c.Bikini)
+            {
+                int extra = (bottom - top) / 6;
+                top -= extra;
+                bottom += extra;
+                left -= 6;
+                right += 6;
+            }
             int mid = (top + bottom) / 2;
             using var path = new GraphicsPath();
             path.AddBezier(left, top, left+45, top+15, right-28, top+16, right, top-6);
@@ -56,6 +64,23 @@ internal static partial class SantaArt
             g.Restore(state);
             using var seam = new Pen(Color.FromArgb(135, 57, 25, 30), 2);
             g.DrawPath(seam, path);
+            if (!c.Bikini) return;
+
+            // Kontrastpaspeln und goldene Ringe an Oberteil und Hüftband.
+            float scale = (right - left) / 175f;
+            using var trim = new Pen(Color.Ivory, 5 * scale);
+            using var gold = new Pen(Color.Goldenrod, 4 * scale);
+            using var shine = new Pen(Color.LemonChiffon, 1.6f * scale);
+            g.DrawBezier(trim, left, top, left+45, top+15, right-28, top+16, right, top-6);
+            g.DrawBezier(trim, endRight, bottom, endRight-36, bottom+23, endLeft+45, bottom+2, endLeft, bottom-12);
+            void Ring(float x, float y)
+            {
+                float r = 9 * scale;
+                g.DrawEllipse(gold, x-r, y-r, 2*r, 2*r);
+                g.DrawArc(shine, x-r, y-r, 2*r, 2*r, 175, 140);
+            }
+            Ring(left + (right-left)*.62f, top+10);
+            Ring(endLeft + (endRight-endLeft)*.68f, bottom+9);
         }
     }
 }

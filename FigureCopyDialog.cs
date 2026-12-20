@@ -146,8 +146,8 @@ internal sealed class FigureCopyDialog : Form
                 dst = dst with { Shoe = to < 2 && src.Footwear(from) >= 2 ? 1 : src.Footwear(from),
                     Accessory = to >= 2 && src.Hand(from) == 6 ? 0 : src.Hand(from) };
             if (women) dst = dst with { TwoPiece = src.TwoPiece,
-                Unclothed = Wardrobe.ComicWalker(to) && src.Unclothed,
-                ComicTransparency = Wardrobe.ComicWalker(to) ? src.ComicTransparency : null };
+                Bikini = Wardrobe.SupportsBikini(to) && src.Bikini,
+                OutfitBlend = Wardrobe.SupportsBikini(to) ? src.OutfitBlend : null };
             if (women && to < Wardrobe.Bunny) dst = dst with { Corset = src.TwoPiece || (from >= Wardrobe.Nurse ? src.OutfitStyle == 2 : src.Corset) };
             if (women && to >= Wardrobe.Nurse)
                 dst = dst with { OutfitStyle = src.TwoPiece ? 2 : from >= Wardrobe.Nurse ? src.OutfitStyle : src.Corset ? 2 : 0 };
@@ -158,7 +158,7 @@ internal sealed class FigureCopyDialog : Form
         {
             dst = dst with { Chest = src.Chest, Waist = src.Waist, Hips = src.Hips, Shoulders = src.Shoulders, Arms = src.Arms };
             if (women) dst = dst with { ChestHeight = src.ChestHeight, ChestVolume = src.ChestVolume };
-            if (legs) dst = dst with { Legs = src.Legs, LegOffset = src.LegOffset, Thickness = src.Thickness, Boot = src.Boot };
+            if (legs) dst = dst with { Legs = src.Legs, LegOffset = src.LegOffset, LegSpacing = src.LegSpacing, Thickness = src.Thickness, Boot = src.Boot };
             if (legs && women) dst = dst with { Heel = src.Heel };
         }
         return dst;
