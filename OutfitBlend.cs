@@ -11,15 +11,19 @@ internal static partial class SantaArt
         private byte[]? mix, target;
 
         internal static bool CanBlend(int id, Costume style) =>
-            id >= Wardrobe.Nurse ? style.OutfitStyle != 2 :
-            id is >= 2 and <= Wardrobe.Broom && !style.Corset;
+            id >= 2 && !style.TwoPiece;
 
         // Beide Ansichten bleiben beim Ziehen im Cache. Die Mischung erfolgt
         // mit vormultipliziertem Alpha, damit keine dunklen Ränder entstehen.
         private Bitmap BlendOutfit(int id, Costume style)
         {
             var dressed = style with { Transparency = 0 };
-            var lingerie = id >= Wardrobe.Nurse ? dressed with { OutfitStyle = 2 } : dressed with { Corset = true };
+            var lingerie = dressed with
+            {
+                TwoPiece = true,
+                OutfitStyle = id >= Wardrobe.Nurse ? 2 : 0,
+                Corset = id < Wardrobe.Bunny
+            };
             var b = (inner ??= new()).Body(id, lingerie);
             if (style.Transparency >= 100) return (Bitmap)b.Clone();
             var a = (outer ??= new()).Body(id, dressed);

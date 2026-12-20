@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.067 · 2026-12-20 15:34
+
+- Beinversatz auf der X-Achse von −10 bis +10 % pro Figur.
+- Dessous II als Zweiteiler und als Endpunkt der Überblendung.
+
 ## 1.0.066 · 2026-12-20 12:52
 
 - Catwoman mit gerundetem Hüftübergang und Überblendung zur Dessous-Ansicht bei passenden Outfits.

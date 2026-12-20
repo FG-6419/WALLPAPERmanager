@@ -53,8 +53,10 @@ internal static partial class SantaArt
                 hip = 55 + side * 7.3f;
             else if (bunny)
                 hip = 54 + side * 5.5f;
-            else if (style != 0 && p.Outfit?.Corset == true)
-                hip = 55 + side * 7.3f * Math.Min(1.45f, thickness);
+            else if (style != 0 && p.CorsetFit > 0)
+                hip += side * (7.3f * Math.Min(1.45f, thickness) - spread) * p.CorsetFit;
+            // Prozent der Körperbreite in lokalen Koordinaten, vor dem Spiegeln.
+            hip += Math.Clamp(p.Outfit?.LegOffset ?? 0, -10, 10) * (style == 0 ? .43f : .30f);
             float ankle = hip + stride * 10 - hop * 1.5f;
             float ankleY = 114 - foot - lift * 5 - hop;
             float knee = (hip + ankle) / 2 + lift * 5 + hop;

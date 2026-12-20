@@ -22,6 +22,8 @@ internal static partial class SantaArt
         public Costume? Outfit;
         public Textures? Textures;
         public float Extension => ((Outfit?.Legs ?? 100) - 100) * .34f;
+        public float CorsetFit => Outfit?.Corset == true ? 1 :
+            Style + 2 < Wardrobe.Bunny ? Math.Clamp(Outfit?.Transparency ?? 0, 0, 100) / 100f : 0;
         public float Phase;      // Schrittphase (Bogenmaß)
         public float Walk;       // 0 = steht, 1 = läuft
         public float Wave;       // 0 = Arm unten, 1 = winkt

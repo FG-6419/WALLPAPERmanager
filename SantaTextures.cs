@@ -12,7 +12,7 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     int Waist = 100, int Hips = 100, int Shoulders = 100, int Arms = 100,
     int Face = 0, int Eyes = 0, int Makeup = 0, int Necklace = 0, bool Earrings = false, bool Bracelet = false,
     int Portrait = 0, int OutfitStyle = 0, bool BlueNurse = false, int Transparency = 0, bool? BootMetallic = null,
-    bool Clinic = false, bool Burgundy = false)
+    bool Clinic = false, bool Burgundy = false, int LegOffset = 0, bool TwoPiece = false)
 {
     public bool MetallicShoes() => BootMetallic ?? BootMode is 2 or 3;
     public int Hand(int id) => Accessory is >= 0 and <= 5 || Accessory == 6 && id < 2 ? Accessory :
@@ -140,6 +140,8 @@ internal static partial class SantaArt
 
         public Bitmap Body(int i, Costume c)
         {
+            if (i != Wardrobe.Broom && c.LegOffset != 0) c = c with { LegOffset = 0 };
+            if (i >= 2 && c.TwoPiece && c.Transparency != 0) c = c with { Transparency = 0 };
             if (body != null && bodyKey == (i, c)) return body;
             if (c.Transparency > 0 && CanBlend(i, c))
             {
@@ -206,6 +208,7 @@ internal static partial class SantaArt
 
         public Bitmap Leg(int style, Costume c, int bodyType)
         {
+            if (c.LegOffset != 0) c = c with { LegOffset = 0 };
             if (leg != null && legKey == (style, c, bodyType)) return leg;
             leg?.Dispose();
             int column = style switch { 4 => 0, 5 => 2, 6 => 1, _ => style };

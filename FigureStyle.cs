@@ -252,6 +252,7 @@ internal static partial class SantaArt
 
         private static void FinishBody(Bitmap image, int id, Costume c)
         {
+            if (c.TwoPiece && id >= 2) DrawMidriff(image, id, c);
             if (c.Portrait == 0 && c.Face == 0 && c.Eyes == 0 && c.Makeup == 0 && c.Necklace == 0 && !c.Earrings && !c.Bracelet &&
                 c.Waist == 100 && c.Hips == 100 && c.Shoulders == 100 && c.Arms == 100) return;
             Landmarks p = id switch

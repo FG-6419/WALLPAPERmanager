@@ -244,6 +244,7 @@ internal sealed partial class CostumeEditor : Form
         {
             if (Index != 5)
             {
+                Slider("Beinversatz X", c.LegOffset, -10, v => Current with { LegOffset = v }, 10);
                 Slider("Beinlänge", c.Legs, 80, v => Current with { Legs = v });
                 Slider("Beindicke", c.Thickness, 60, v => Current with { Thickness = v });
                 if (Index == Wardrobe.Broom || c.Footwear(Index) is 0 or 1 or 4)
@@ -290,11 +291,16 @@ internal sealed partial class CostumeEditor : Form
             }
             ComboBox? outfit = null;
             if (Index >= Wardrobe.Nurse)
-                Choice("Kleidung", outfit = List("Voll bekleidet", "Mit Dekolleté", "Dessous"), c.OutfitStyle,
-                    v => Current with { OutfitStyle = v });
-            else if (Index >= 2 && Index < Wardrobe.Bunny)
-                Choice("Kleidung", outfit = List(Witch ? "Hexenkleid" : "Festkleid", "Dessous · Corsage und Shorts"), c.Corset ? 1 : 0,
-                    v => Current with { Corset = v == 1 });
+                Choice("Kleidung", outfit = List("Voll bekleidet", "Mit Dekolleté", "Dessous I · Corsage", "Dessous II · Zweiteiler"),
+                    c.TwoPiece ? 3 : c.OutfitStyle,
+                    v => Current with { OutfitStyle = Math.Min(2, v), TwoPiece = v == 3 });
+            else if (Index == Wardrobe.Bunny)
+                Choice("Kleidung", outfit = List("Dessous I · Body", "Dessous II · Zweiteiler"),
+                    c.TwoPiece ? 1 : 0, v => Current with { TwoPiece = v == 1 });
+            else if (Index >= 2)
+                Choice("Kleidung", outfit = List(Witch ? "Hexenkleid" : "Festkleid", "Dessous I · Corsage", "Dessous II · Zweiteiler"),
+                    c.TwoPiece ? 2 : c.Corset ? 1 : 0,
+                    v => Current with { Corset = v != 0, TwoPiece = v == 2 });
             Palette("Kleidungsfarbe", c.ClothMode, v => Current with
             {
                 ClothMode = v,
@@ -307,8 +313,13 @@ internal sealed partial class CostumeEditor : Form
             if (outfit != null)
             {
                 var hint = new Label { Width = 285, Height = 25 };
-                void UpdateHint() => hint.Text = SantaArt.Textures.CanBlend(Index, Current)
-                    ? "100 % zeigt das Dessous-Outfit." : "Der Stoff lässt das Futter durchscheinen.";
+                var slider = controls.Controls[controls.Controls.Count - 1];
+                void UpdateHint()
+                {
+                    bool blend = SantaArt.Textures.CanBlend(Index, Current);
+                    slider.Enabled = blend;
+                    hint.Text = blend ? "100 % zeigt Dessous II." : "Dessous II ist bereits ausgewählt.";
+                }
                 outfit.SelectedIndexChanged += (_, _) => UpdateHint();
                 UpdateHint();
                 controls.Controls.Add(hint);
