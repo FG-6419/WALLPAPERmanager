@@ -67,6 +67,16 @@ internal static partial class SantaArt
         float sway = MathF.Sin(p.Phase) * p.Walk;
         g.TranslateTransform(55, hem + bob);
         g.RotateTransform(sway * 1.4f + p.Wave * (4 + 2 * MathF.Sin(p.Time * 5)));
+        if (index >= Wardrobe.Nurse)
+        {
+            float left = index == Wardrobe.Nurse ? -31 : -37;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.DrawImage(p.Textures!.Body(index, p.Outfit!), new RectangleF(left, -76, 76, 76));
+            float reach = (p.Outfit!.Arms - 100) * .045f;
+            DrawAccessory(g, p, index, 34 + reach, -22 + reach);
+            g.Restore(state);
+            return;
+        }
         if (index is Wardrobe.Witch or Wardrobe.Bunny)
         {
             var witch = p.Textures!.Body(index, p.Outfit!);

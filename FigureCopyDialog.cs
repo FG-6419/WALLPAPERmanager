@@ -128,6 +128,8 @@ internal sealed class FigureCopyDialog : Form
         {
             dst = dst with
             {
+                Face = src.Face, Eyes = src.Eyes, Makeup = src.Makeup, Portrait = women ? src.Portrait : dst.Portrait,
+                Necklace = src.Necklace, Earrings = src.Earrings, Bracelet = src.Bracelet,
                 Hat = src.Hat, HatColor = src.HatColor, HatMode = src.HatMode,
                 HairColor = src.HairColor,
                 HairStyle = src.HairStyle == 3 && to is not (2 or 4 or 5) ? dst.HairStyle : src.HairStyle,
@@ -139,15 +141,15 @@ internal sealed class FigureCopyDialog : Form
         {
             dst = dst with { Fabric = src.Fabric, ClothMode = src.ClothMode, ClothColor = src.ClothColor };
             if (from is not (5 or 7) && to is not (5 or 7))
-                dst = dst with { Shoe = to < 2 && src.Footwear(from) == 2 ? 1 : src.Footwear(from),
+                dst = dst with { Shoe = to < 2 && src.Footwear(from) >= 2 ? 1 : src.Footwear(from),
                     Accessory = to >= 2 && src.Hand(from) == 6 ? 0 : src.Hand(from) };
-            if (women && to != Wardrobe.Bunny) dst = dst with { Corset = src.Corset };
+            if (women && to < Wardrobe.Bunny) dst = dst with { Corset = src.Corset };
             if (legs) dst = dst with { BootMode = src.BootMode, BootColor = src.BootColor };
             if (women && legs) dst = dst with { Stockings = src.Stockings, Tint = src.Tint };
         }
         if (proportions.Checked)
         {
-            dst = dst with { Chest = src.Chest };
+            dst = dst with { Chest = src.Chest, Waist = src.Waist, Hips = src.Hips, Shoulders = src.Shoulders, Arms = src.Arms };
             if (women) dst = dst with { ChestHeight = src.ChestHeight, ChestVolume = src.ChestVolume };
             if (legs) dst = dst with { Legs = src.Legs, Thickness = src.Thickness, Boot = src.Boot };
             if (legs && women) dst = dst with { Heel = src.Heel };

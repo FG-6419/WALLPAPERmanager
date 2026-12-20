@@ -2,10 +2,10 @@ using System.Drawing.Drawing2D;
 
 namespace WALLPAPERmanager;
 
-internal sealed class CostumeEditor : Form
+internal sealed partial class CostumeEditor : Form
 {
     public Wardrobe Result { get; private set; }
-    private static readonly string[] Motifs = { "Weihnachtsmann", "Weihnachtsmann", "Weihnachtsfrau", "Weihnachtsfrau", "Weihnachtsfrau", "Schlittenfahrerin", "Hexe", "Hexe auf dem Besen", "Bunny" };
+    private static readonly string[] Motifs = { "Weihnachtsmann", "Weihnachtsmann", "Weihnachtsfrau", "Weihnachtsfrau", "Weihnachtsfrau", "Schlittenfahrerin", "Hexe", "Hexe auf dem Besen", "Bunny", "Krankenschwester", "Catwoman" };
     private readonly ComboBox figure = List();
     private readonly SantaFigures group;
     private readonly int defaultSize;
@@ -16,7 +16,7 @@ internal sealed class CostumeEditor : Form
     private readonly SantaArt.Textures textures = new();
     private readonly System.Windows.Forms.Timer clock = new() { Interval = 40 };
     private readonly string[] names;
-    private readonly ComboBox section = List("Figur und Größe", "Aussehen", "Kleidung und Schuhe", "Proportionen");
+    private readonly ComboBox section = List("Figur und Größe", "Aussehen", "Kleidung und Schuhe", "Proportionen", "Gesicht und Schmuck", "Vorlagenbibliothek");
     private float time;
     private int Number => figure.SelectedIndex;
     private int Index => Result.Motif(Number, group, true);
@@ -47,8 +47,9 @@ internal sealed class CostumeEditor : Form
         Text = "Figuren bearbeiten";
         Font = new Font("Segoe UI", 10);
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(820, 650);
-        MinimumSize = new Size(680, 490);
+        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+        ClientSize = new Size(Math.Min(1170, area.Width - 40), Math.Min(790, area.Height - 55));
+        MinimumSize = new Size(900, 600);
         var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 50, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
         var ok = new Button { Text = "Übernehmen", AutoSize = true, DialogResult = DialogResult.OK };
         var cancel = new Button { Text = "Abbrechen", AutoSize = true, DialogResult = DialogResult.Cancel };
@@ -59,6 +60,7 @@ internal sealed class CostumeEditor : Form
             using var dialog = new FigureCopyDialog(Result, Number, group, activeCount, Title);
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             Result = dialog.Result;
+            RefreshGallery();
             for (int i = 0; i < figure.Items.Count; i++)
                 if (i != Number && !Equals(figure.Items[i], Title(i))) figure.Items[i] = Title(i);
             preview.Invalidate();
@@ -80,12 +82,13 @@ internal sealed class CostumeEditor : Form
         section.Width = 190;
         section.SelectedIndex = 0;
         section.SelectedIndexChanged += (_, _) => Populate();
-        top.Controls.Add(section);
-        top.Controls.Add(new Label { AutoSize = true, Text = "Gilt auf allen Desktops", Padding = new Padding(8, 4, 0, 0) });
-        Controls.AddRange(new Control[] { preview, controls, top, bottom });
+
+        top.Controls.Add(new Label { AutoSize = true, Text = "Alle Desktops", Padding = new Padding(8, 4, 0, 0) });
+        Controls.AddRange(new Control[] { preview, top, Gallery(), controls, bottom });
         preview.Paint += PaintFigure;
         figure.SelectedIndexChanged += (_, _) =>
         {
+            Highlight();
             Populate();
         };
         figure.SelectedIndex = 0;
@@ -104,6 +107,7 @@ internal sealed class CostumeEditor : Form
     {
         int n = Number;
         Result = Result.Update(n, slot);
+        dirty.Add(n);
         string title = Title(n);
         if (!Equals(figure.Items[n], title)) figure.Items[n] = title;
         preview.Invalidate();
@@ -160,12 +164,13 @@ internal sealed class CostumeEditor : Form
             ColorButton(read, value => { box.SelectedIndex = 1; return update(value); });
         }
         var c = Current;
+        for (int i = 0; i <= section.SelectedIndex; i++) Header(i);
         if (section.SelectedIndex == 0)
         {
             if (Number < Settings.MaxSantas)
             {
                 LabelFor("Motiv");
-                int[] ids = { -1, 0, 2, Wardrobe.Witch, Wardrobe.Bunny };
+                int[] ids = { -1, 0, 2, Wardrobe.Witch, Wardrobe.Bunny, Wardrobe.Nurse, Wardrobe.Cat };
                 var motif = List(ids.Select(id => id == -1 ? $"Vorgabe · {Motifs[Wardrobe.DefaultMotif(Number, group)]}" : Motifs[id]).ToArray());
                 motif.SelectedIndex = Math.Max(0, Array.IndexOf(ids, Wardrobe.TypeOf(Slot.Motif)));
                 motif.SelectedIndexChanged += (_, _) =>
@@ -194,8 +199,7 @@ internal sealed class CostumeEditor : Form
                 name.TextChanged += (_, _) => UpdateSlot(Slot with { Name = string.IsNullOrWhiteSpace(name.Text) ? null : name.Text.Trim() });
                 controls.Controls.Add(name);
             }
-            controls.Controls.Add(new Label { Width = 288, Height = 115, Padding = new Padding(0, 12, 0, 0),
-                Text = "Die Vorschau zeigt die relative Größe. Zum Anpassen von Farben und Proportionen oben den Bereich wechseln. Dort wird die Figur vergrößert dargestellt." });
+            LabelFor("Die Größe gilt auf dem Desktop.");
         }
         else if (section.SelectedIndex == 1)
         {
@@ -206,10 +210,10 @@ internal sealed class CostumeEditor : Form
             {
                 Skin = v, HairTone = Current.HairTone == 0 ? natural : Current.HairTone
             });
-            var styles = Witch || Index is Wardrobe.Bunny or 0 or 1 or 3 ? List("Original", "Schmal", "Voluminös") :
+            var styles = Witch || Index >= Wardrobe.Bunny || Index is 0 or 1 or 3 ? List("Original", "Schmal", "Voluminös") :
                 List("Original", "Kurz", "Voluminös", "Seitenzopf");
             Choice("Frisur", styles, c.HairStyle, v => Current with { HairStyle = v });
-            var colors = List("Schwarz", "Braun", "Blond", "Kupfer", "Silbergrau", "Eigene Farbe");
+            var colors = List("Schwarz", "Braun", "Blond", "Kupfer", "Silbergrau", "Eigene Farbe", "Türkis");
             Choice(Index < 2 ? "Haar- und Bartfarbe" : "Haarfarbe", colors,
                 (c.HairTone == 0 ? natural : c.HairTone) - 1, v => Current with { HairTone = v + 1 });
             ColorButton(() => Current.HairColor, value =>
@@ -217,12 +221,12 @@ internal sealed class CostumeEditor : Form
                 colors.SelectedIndex = 5;
                 return Current with { HairColor = value };
             });
-            var hat = new CheckBox { Text = Index == Wardrobe.Bunny ? "Hasenohren anzeigen" : Witch ? "Hexenhut anzeigen" : "Mütze anzeigen", Checked = c.Hat, AutoSize = true };
+            var hat = new CheckBox { Text = Index == Wardrobe.Nurse ? "Haube anzeigen" : Index == Wardrobe.Cat ? "Katzenohren anzeigen" : Index == Wardrobe.Bunny ? "Hasenohren anzeigen" : Witch ? "Hexenhut anzeigen" : "Mütze anzeigen", Checked = c.Hat, AutoSize = true };
             hat.CheckedChanged += (_, _) => Change(Current with { Hat = hat.Checked });
             controls.Controls.Add(hat);
             int mode = c.HatMode < 0 ? (Index >= 5 ? 0 : c.ClothMode) : c.HatMode;
             int color = c.HatMode < 0 ? c.ClothColor : c.HatColor;
-            Palette(Index == Wardrobe.Bunny ? "Ohrenfarbe" : Witch ? "Hutfarbe" : "Mützenfarbe", mode, v => Current with { HatMode = v, HatColor = Current.HatMode < 0 ? color : Current.HatColor },
+            Palette(Index == Wardrobe.Nurse ? "Haubenfarbe" : Index is Wardrobe.Bunny or Wardrobe.Cat ? "Ohrenfarbe" : Witch ? "Hutfarbe" : "Mützenfarbe", mode, v => Current with { HatMode = v, HatColor = Current.HatMode < 0 ? color : Current.HatColor },
                 () => Current.HatMode < 0 ? color : Current.HatColor, v => Current with { HatMode = 1, HatColor = v });
         }
         else if (section.SelectedIndex == 3)
@@ -231,10 +235,14 @@ internal sealed class CostumeEditor : Form
             {
                 Slider("Beinlänge", c.Legs, 80, v => Current with { Legs = v });
                 Slider("Beindicke", c.Thickness, 60, v => Current with { Thickness = v });
-                if (Index == Wardrobe.Broom || c.Footwear(Index) != 2)
+                if (Index == Wardrobe.Broom || c.Footwear(Index) is 0 or 1 or 4)
                     Slider("Stiefelschaft", c.Boot - 100, -100, v => Current with { Boot = v + 100 }, 100);
                 if (Index >= 2) Slider("Absatzhöhe", c.Heel, 55, v => Current with { Heel = v });
             }
+            Slider("Taille", c.Waist, 60, v => Current with { Waist = v });
+            Slider("Hüftbreite", c.Hips, 60, v => Current with { Hips = v });
+            Slider("Schulterbreite", c.Shoulders, 60, v => Current with { Shoulders = v });
+            Slider("Armlänge", c.Arms, 60, v => Current with { Arms = v });
             Slider(Index < 2 ? "Brustbreite" : "Breite der Oberweite", c.Chest, 75, v => Current with { Chest = v });
             if (Index >= 2)
             {
@@ -243,15 +251,33 @@ internal sealed class CostumeEditor : Form
                 Slider("Höhe der Oberweite", c.ChestHeight - 100, -100, v => Current with { ChestHeight = v + 100 }, 100);
             }
         }
-        else
+        else if (section.SelectedIndex == 4)
+        {
+            if (Number < Settings.MaxSantas && Index >= 2)
+                Choice("Gesicht", List("Original", "Lächeln", "Sommersprossen", "Volle Lippen"), c.Portrait, v => Current with { Portrait = v });
+            Choice("Gesichtsform", List("Original", "Schmal", "Rund", "Markant"), c.Face, v => Current with { Face = v });
+            Choice("Augenfarbe", List("Original", "Blau", "Grün", "Braun", "Grau"), c.Eyes, v => Current with { Eyes = v });
+            Choice("Make-up", List("Original", "Rosé", "Rot", "Pflaume"), c.Makeup, v => Current with { Makeup = v });
+            Choice("Halsschmuck", List("Ohne", "Goldkette", "Silberkette", "Choker"), c.Necklace, v => Current with { Necklace = v });
+            void Toggle(string text, bool value, Func<bool,Costume> set)
+            {
+                var check = new CheckBox { Text = text, AutoSize = true, Checked = value };
+                check.CheckedChanged += (_, _) => Change(set(check.Checked));
+                controls.Controls.Add(check);
+            }
+            Toggle("Ohrringe", c.Earrings, v => Current with { Earrings = v });
+            Toggle("Armband", c.Bracelet, v => Current with { Bracelet = v });
+        }
+        else if (section.SelectedIndex == 5) Library();
+        else if (section.SelectedIndex == 2)
         {
             if (Number < Settings.MaxSantas)
             {
                 var shoes = List("Kurzer Stiefel", "Langer Stiefel");
-                if (Index >= 2) shoes.Items.Add("High Heel");
+                if (Index >= 2) shoes.Items.AddRange(new object[] { "High Heel", "Plateau", "Overknees", "Pumps" });
                 Choice("Schuhtyp", shoes, c.Footwear(Index), v => Current with { Shoe = v });
             }
-            if (Index >= 2 && Index != Wardrobe.Bunny)
+            if (Index >= 2 && Index < Wardrobe.Bunny)
                 Choice("Kleidung", List(Witch ? "Hexenkleid" : "Festkleid", "Dessous · Corsage und Shorts"), c.Corset ? 1 : 0,
                     v => Current with { Corset = v == 1 });
             Palette("Kleidungsfarbe", c.ClothMode, v => Current with
@@ -261,13 +287,13 @@ internal sealed class CostumeEditor : Form
                 HatColor = Current.HatMode < 0 ? Current.ClothColor : Current.HatColor
             }, () => Current.ClothColor, v => Current with { ClothColor = v, HatMode = Current.HatMode < 0 ? (Index >= 5 ? 0 : Current.ClothMode) : Current.HatMode,
                     HatColor = Current.HatMode < 0 ? Current.ClothColor : Current.HatColor });
-            Choice("Stoff", List("Original", "Matt", "Glänzend"), c.Fabric, v => Current with { Fabric = v });
+            Choice("Stoff", List("Original", "Matt", "Glänzend", "Leder", "Latex", "Samt", "Spitze", "Satin", "Metallic"), c.Fabric, v => Current with { Fabric = v });
             if (Index != 5) Palette("Schuhfarbe", c.BootMode, v => Current with { BootMode = v },
                 () => Current.BootColor, v => Current with { BootColor = v });
         }
-        if (section.SelectedIndex == 2 && (Index is >= 2 and <= 4 || Witch || Index == Wardrobe.Bunny))
+        if (section.SelectedIndex == 2 && (Index is >= 2 and <= 4 || Witch || Index >= Wardrobe.Bunny))
         {
-            var socks = List("Original", "Einfarbig", "Ohne Strümpfe");
+            var socks = List("Original", "Einfarbig", "Ohne Strümpfe", "Netzstrümpfe", "Halterlose", "Strumpfhose");
             Choice("Strümpfe", socks, c.Stockings, v => Current with { Stockings = v });
             var color = new Button { Text = "Farbe wählen …", Width = 290, Height = 32 };
             void Swatch()
@@ -280,53 +306,55 @@ internal sealed class CostumeEditor : Form
             {
                 using var dialog = new ColorDialog { Color = color.BackColor, FullOpen = true };
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                socks.SelectedIndex = 1;
+                if (socks.SelectedIndex < 3) socks.SelectedIndex = 1;
                 Change(Current with { Tint = dialog.Color.ToArgb() });
                 Swatch();
             };
             controls.Controls.Add(color);
         }
+        for (int i = section.SelectedIndex + 1; i < section.Items.Count; i++) Header(i);
         controls.ResumeLayout(true);
         preview.Invalidate();
     }
 
     private void PaintFigure(object? sender, PaintEventArgs e)
     {
-        var g = e.Graphics;
-        int w = preview.Width, h = preview.Height;
+        DrawFigure(e.Graphics, preview.Width, preview.Height, Number, textures, time);
+    }
+
+    private void DrawFigure(Graphics g, int w, int h, int number, SantaArt.Textures cache, float phase)
+    {
+        int id = Result.Motif(number, group, true);
         if (w < 1 || h < 1) return;
-        using var bg = new LinearGradientBrush(preview.ClientRectangle, Color.FromArgb(62, 86, 108), Color.FromArgb(18, 30, 48), 90f);
-        g.FillRectangle(bg, preview.ClientRectangle);
+        using var bg = new LinearGradientBrush(new Rectangle(0,0,w,h), Color.FromArgb(62, 86, 108), Color.FromArgb(18, 30, 48), 90f);
+        g.FillRectangle(bg, new Rectangle(0,0,w,h));
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        int style = Math.Max(0, Index - 2);
-        var pose = new SantaArt.Pose { Phase = time * 5, Time = time, Walk = 1, Style = style, Gift = Index == 1,
-            Name = Result.Name(Number, group, names), Outfit = Current, Textures = textures };
-        if (Index == Wardrobe.Broom)
+        int style = Math.Max(0, id - 2);
+        var pose = new SantaArt.Pose { Phase = phase * 5, Time = phase, Walk = 1, Style = style, Gift = id == 1,
+            Name = Result.Name(number, group, names), Outfit = Result.Outfit(number, id), Textures = cache };
+        if (id == Wardrobe.Broom)
         {
-            float k = Math.Min(w / SantaArt.BroomSize.Width, h / SantaArt.BroomSize.Height)
-                * (section.SelectedIndex == 0 ? Result.Size(Number, defaultSize) / (float)Settings.MaxSantaPercent : 1f);
-            g.TranslateTransform(w / 2f, h / 2f + MathF.Sin(time * 1.25f) * 14);
-            g.RotateTransform(MathF.Cos(time * 1.25f) * 5);
+            float k = Math.Min(w / SantaArt.BroomSize.Width, h / SantaArt.BroomSize.Height);
+            g.TranslateTransform(w / 2f, h / 2f + MathF.Sin(phase * 1.25f) * 9 * k);
+            g.RotateTransform(MathF.Cos(phase * 1.25f) * 5);
             g.ScaleTransform(k, k);
             g.TranslateTransform(-SantaArt.BroomSize.Width / 2, -SantaArt.BroomSize.Height / 2);
             SantaArt.DrawBroom(g, pose);
             return;
         }
-        bool driver = Index == 5;
-        float scale = Math.Min(w / (driver ? 392f : 110f), h / (driver ? 150f : 170f));
-        if (section.SelectedIndex == 0)
-            scale *= Result.Size(Number, defaultSize) / (float)Settings.MaxSantaPercent;
+        bool driver = id == 5;
+        float scale = Math.Min(w / (driver ? 392f : 110f), h / (driver ? 150f : (135f + Math.Max(0, pose.Extension))));
         g.TranslateTransform(w / 2f, h / 2f);
         g.ScaleTransform(scale, scale);
-        g.TranslateTransform(driver ? -196 : -55, driver ? -75 : -39);
+        g.TranslateTransform(driver ? -196 : -55, driver ? -75 : -58 + pose.Extension / 2);
         if (driver) SantaArt.DrawSleigh(g, pose);
-        else if (Index < 2) SantaArt.DrawWalker(g, pose);
+        else if (id < 2) SantaArt.DrawWalker(g, pose);
         else SantaArt.DrawWoman(g, pose);
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { clock.Dispose(); textures.Dispose(); }
+        if (disposing) { clock.Dispose(); textures.Dispose(); galleryClock.Dispose(); section.Dispose(); foreach (var tile in tiles) tile.Image?.Dispose(); }
         base.Dispose(disposing);
     }
 }

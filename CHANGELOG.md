@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.062 · 2026-12-20 11:45
+
+- Galerie für alle 20 Plätze, animierte Vorschau, aufklappbare Bereiche und benannte Figurenvorlagen.
+- Krankenschwester und Catwoman, zusätzliche Proportionen, Gesicht, Make-up, Schmuck, Stoffe, Strümpfe und Schuhe.
+
 ## 1.0.061 · 2026-12-20 10:55
 
 - Bunny-Body am Beinausschnitt freigestellt. Nur die animierten Beine sind sichtbar.

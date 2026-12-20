@@ -38,7 +38,6 @@ internal static partial class SantaArt
                     4 => Color.FromArgb(79, 45, 37), 5 => Color.FromArgb(132, 66, 43),
                     _ => Color.FromArgb(221, 163, 141)
                 };
-                var tights = c.Stockings == 2 ? skin : Color.FromArgb(c.Tint);
                 float length = (c.Legs - 100) * 2.45f;
                 float cuff = 865 + (c.Boot - 100) * .94f;
                 float volume = c.HairStyle switch { 1 => .68f, 2 => 1.36f, _ => 1 };
@@ -138,6 +137,7 @@ internal static partial class SantaArt
                     {
                         if (c.Stockings != 0)
                         {
+                            var tights = Hosiery(c, skin, sy, 1050 - sx);
                             float shade = Math.Clamp(light / 75, .24f, 1.2f);
                             r = tights.R * shade; g = tights.G * shade; b = tights.B * shade;
                         }
@@ -147,6 +147,7 @@ internal static partial class SantaArt
                         if (c.ClothMode > 0) Dye(c.ClothMode, c.ClothColor, MathF.Sqrt(light / 90), sx, sy, ref r, ref g, ref b);
                         float gain = c.Fabric switch { 1 => .77f, 2 => 1.35f, _ => 1 };
                         r *= gain; g *= gain; b *= gain;
+                        Material(c.Fabric,x,y,ref r,ref g,ref b);
                     }
                     dst[k] = pixel & unchecked((int)0xff000000) | Byte(r) << 16 | Byte(g) << 8 | Byte(b);
                 }

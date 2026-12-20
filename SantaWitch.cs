@@ -119,6 +119,7 @@ internal static partial class SantaArt
                         if (c.ClothMode > 0) Dye(c.ClothMode, c.ClothColor, MathF.Sqrt(light / 90), sx, sy, ref r, ref g, ref b);
                         float gain = c.Fabric switch { 1 => .77f, 2 => 1.35f, _ => 1 };
                         r *= gain; g *= gain; b *= gain;
+                        Material(c.Fabric,x,y,ref r,ref g,ref b);
                     }
                     dst[y * 768 + x] = pixel & unchecked((int)0xff000000) | Byte(r) << 16 | Byte(g) << 8 | Byte(b);
                 }

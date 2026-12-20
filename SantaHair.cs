@@ -7,7 +7,7 @@ internal static partial class SantaArt
 {
     internal sealed partial class Textures
     {
-        public static int NaturalTone(int i, int skin) => i < 2 ? 5 : i is Wardrobe.Witch or Wardrobe.Broom or Wardrobe.Bunny || skin == 5 ? 1 :
+        public static int NaturalTone(int i, int skin) => i == Wardrobe.Nurse ? 7 : i == Wardrobe.Cat ? 1 : i < 2 ? 5 : i is Wardrobe.Witch or Wardrobe.Broom or Wardrobe.Bunny || skin == 5 ? 1 :
             i switch { 3 => 3, 4 => 4, _ => 2 };
 
         private static bool HatCloth(int i, int x, int y, float r, float g, float b)
@@ -69,10 +69,10 @@ internal static partial class SantaArt
             {
                 1 => Color.FromArgb(26, 22, 26), 2 => Color.FromArgb(99, 55, 37),
                 3 => Color.FromArgb(230, 178, 103), 4 => Color.FromArgb(178, 62, 24),
-                5 => Color.FromArgb(216, 212, 207), _ => Color.FromArgb(c.HairColor)
+                5 => Color.FromArgb(216, 212, 207), 7 => Color.Teal, _ => Color.FromArgb(c.HairColor)
             };
             float luminance = ((pixel >> 16 & 255) * .38f + (pixel >> 8 & 255) * .48f + (pixel & 255) * .14f);
-            float light = luminance / (natural switch { 1 => 51f, 2 => 72f, 3 => 180f, 4 => 95f, _ => 216f });
+            float light = luminance / (natural switch { 1 => 51f, 2 => 72f, 3 => 180f, 4 => 95f, 7 => 91f, _ => 216f });
             float shine = Math.Max(0, light - .92f) * 59;
             light = Math.Min(1.13f, light);
             return (pixel & unchecked((int)0xff000000)) | Byte(target.R * light + shine) << 16 |

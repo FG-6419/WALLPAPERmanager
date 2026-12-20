@@ -13,7 +13,10 @@ internal static partial class SantaArt
         new(278, 262, 265, .045f),
         new(830, 778, 787, .057f),
         new(1336, 1320, 1298, .057f),
-        new(1846, 1805, 1810, .057f)
+        new(1846, 1805, 1810, .057f),
+        new(4*543+278, 4*543+255, 4*543+255, .057f),
+        new(5*543+256, 5*543+236, 5*543+244, .057f),
+        new(6*543+284, 6*543+260, 6*543+261, .057f)
     };
 
     private static readonly Lazy<ImageAttributes> FarLeg = new(() =>
@@ -43,7 +46,9 @@ internal static partial class SantaArt
             float lift = MathF.Max(0, -side * MathF.Cos(p.Phase)) * p.Walk;
             float hop = MathF.Min(5, p.Hop) * (side > 0 ? 1 : .2f);
             float hip = 55 + side * spread;
-            if (bunny)
+            if (p.Style >= Wardrobe.Nurse - 2)
+                hip = 55 + side * 6;
+            else if (bunny)
                 hip = 54 + side * 5.5f;
             else if (style != 0 && p.Outfit?.Corset == true)
                 hip = 55 + side * 7.3f * Math.Min(1.45f, thickness);
