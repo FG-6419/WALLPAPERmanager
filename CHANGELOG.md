@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.071 · 2026-12-20 17:16
+
+- Der Beinabstand der Weihnachtsfrau bleibt beim Gehen stabil.
+- Läuferinnen kombinieren Stiefel oder High Heels mit normalem Absatz, Stiletto oder Plateau. Stiefellänge und Absatzhöhe stehen direkt bei der Schuhauswahl.
+
 ## 1.0.070 · 2026-12-20 17:02
 
 - Stabiler Beinabstand der laufenden Hexe, auch mit Kleid.

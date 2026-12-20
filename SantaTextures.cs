@@ -15,7 +15,7 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     bool Clinic = false, bool Burgundy = false, int LegOffset = 0, bool TwoPiece = false,
     [property: System.Text.Json.Serialization.JsonPropertyName("Unclothed")] bool Bikini = false,
     [property: System.Text.Json.Serialization.JsonPropertyName("ComicTransparency")] int? OutfitBlend = null,
-    int LegSpacing = 0)
+    int LegSpacing = 0, int HeelType = -1, int? BootLength = null)
 {
     // Alte Vorlagen endeten bei Dessous II. Erst nach manueller Änderung
     // nutzt der Regler die zweite Hälfte des neuen Bereichs.
@@ -24,6 +24,24 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     public int Hand(int id) => Accessory is >= 0 and <= 5 || Accessory == 6 && id < 2 ||
         id == Wardrobe.Waitress && Accessory is >= 7 and <= 9 ? Accessory :
         id switch { 0 => 6, 1 or 2 => 3, 3 => 1, 4 => 4, _ => 0 };
+    // Alte Schuhnummern bleiben für gespeicherte Figuren und Vorlagen lesbar.
+    public bool Boots(int id) => Footwear(id) is 0 or 1 or 4;
+    public int HeelKind(int id) => HeelType is >= 0 and <= 2 ? HeelType :
+        Footwear(id) switch { 3 => 2, 0 or 5 => 0, _ => 1 };
+    public int ShoeTexture(int id) => Boots(id) ? BootLength.HasValue ? 1 : Footwear(id) :
+        HeelKind(id) switch { 0 => 5, 2 => 3, _ => 2 };
+    public int ShaftLength(int id)
+    {
+        if (BootLength.HasValue) return Math.Clamp(BootLength.Value, 0, 100);
+        int delta = Math.Clamp(Boot - 100, -100, 100);
+        int edge = Footwear(id) switch
+        {
+            0 => 554 - delta * (delta < 0 ? 31 : 200) / 100,
+            4 => 44 - delta * (delta < 0 ? 220 : 40) / 100,
+            _ => 68 - delta * (delta < 0 ? 220 : 50) / 100
+        };
+        return Math.Clamp((554 - edge + 2) / 5, 0, 100);
+    }
     public int Footwear(int id) => Shoe is 0 or 1 || Shoe is >= 2 and <= 5 && id >= 2 ? Shoe : id < 2 || id == 3 ? 0 : 1;
 }
 
@@ -243,9 +261,35 @@ internal static partial class SantaArt
             leg?.Dispose();
             int column = style switch { 4 => 0, 5 => 2, 6 => 1, _ => style };
             leg = (style >= 4 ? FootwearSheet : Shoes).Value.Clone(new Rectangle(column * 543, 0, 543, 724), PixelFormat.Format32bppArgb);
-            if (bodyType != 0 || style is 0 or 5 || c.BootMode != 0 || c.MetallicShoes() || c.ClothMode != 0 || c.Thickness != 100 || c.Boot != 100 || c.Stockings != 0 || c.Fabric != 0) Customize(leg, style, c, true, bodyType);
+            if (style is 1 or 2 or 5) FitBoot(leg, style, c);
+            if (bodyType != 0 || style is 0 or 5 || c.BootLength.HasValue || c.BootMode != 0 || c.MetallicShoes() || c.ClothMode != 0 || c.Thickness != 100 || c.Boot != 100 || c.Stockings != 0 || c.Fabric != 0) Customize(leg, style, c, true, bodyType);
             legKey = (style, c, bodyType);
             return leg;
+        }
+
+        private static void FitBoot(Bitmap image, int style, Costume c)
+        {
+            using var canvas = Graphics.FromImage(image);
+            canvas.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+            // Die Schaftkante wandert über eine durchgehende Strumpftextur.
+            if (style == 2 && c.BootLength.HasValue)
+            {
+                int edge = 554 - 5 * Math.Clamp(c.BootLength.Value, 0, 100);
+                canvas.DrawImage(Shoes.Value, new Rectangle(0, 0, 543, edge),
+                    543 + 24, 0, 543, edge, GraphicsUnit.Pixel);
+                // Abgerundeter Abschluss aus dem ursprünglichen Stiefel.
+                int width = 153 - (edge - 54) * 55 / 500;
+                int center = 250 - (edge - 54) * 14 / 500;
+                canvas.DrawImage(Shoes.Value, new Rectangle(center - width/2, edge, width, 16),
+                    1086 + 181, 75, 156, 16, GraphicsUnit.Pixel);
+            }
+            int kind = c.HeelType;
+            if (kind < 0 || kind == (style == 1 ? 0 : 1)) return;
+            // Die Fußteile an der Knöchelnaht ausrichten, vor der Farbkorrektur.
+            int axis = style switch { 1 => 260, 2 => 231, _ => 235 };
+            int source = kind switch { 0 => 543 + 260, 1 => 1086 + 231, _ => 258 };
+            canvas.DrawImage(kind == 2 ? FootwearSheet.Value : Shoes.Value,
+                new Rectangle(0, 590, 543, 134), source - axis, 590, 543, 134, GraphicsUnit.Pixel);
         }
 
         private static int Byte(float value) => Math.Clamp((int)value, 0, 255);
@@ -312,11 +356,13 @@ internal static partial class SantaArt
                 var dst = new int[src.Length];
                 var hair = !legs ? StyleHair(src, w, h, i, c) : null;
                 int cuff = i switch { 0 => 329, 1 => 554, 2 => 68, 4 => 548, 5 => 166, 6 => 582, _ => 573 };
+                if (legs && i == 2 && c.BootLength.HasValue)
+                    cuff = 554 - 5 * Math.Clamp(c.BootLength.Value, 0, 100);
                 int normal = i == 5 ? 44 : cuff + (i == 0 && c.Footwear(0) == 0 ? 125 : 0);
                 // Der kurze Schaft hat bis zum Knöchel weniger Spielraum als der lange.
                 int offset = Math.Clamp(c.Boot - 100, -100, 100);
                 int travel = offset < 0 ? Math.Min(220, 585 - normal) : i == 2 ? 50 : i == 5 ? 40 : 200;
-                int edge = i is 3 or 4 or 6 ? cuff : normal - offset * travel / 100;
+                int edge = i is 3 or 4 or 6 || (i == 2 && c.BootLength.HasValue) ? cuff : normal - offset * travel / 100;
                 var skin = c.Skin switch
                 {
                     1 => Color.FromArgb(255, 218, 196), 2 => Color.FromArgb(191, 126, 87),

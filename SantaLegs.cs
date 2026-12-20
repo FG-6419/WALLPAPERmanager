@@ -31,7 +31,7 @@ internal static partial class SantaArt
         var mode = g.InterpolationMode;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         if (p.Outfit != null && p.Textures != null)
-            style = style == 0 ? 0 : 1 + p.Outfit.Footwear(p.Style + 2);
+            style = style == 0 ? 0 : 1 + p.Outfit.ShoeTexture(p.Style + 2);
         var rig = Rigs[style];
         bool bunny = style != 0 && p.Style == Wardrobe.Bunny - 2;
         bool cat = style != 0 && p.Style == Wardrobe.Cat - 2;
@@ -57,8 +57,12 @@ internal static partial class SantaArt
                 hip = 55 + side * 7.3f;
             else if (bunny)
                 hip = 54 + side * 5.5f;
-            else if (style != 0 && p.CorsetFit > 0)
-                hip += side * (7.3f * Math.Min(1.45f, thickness) - spread) * p.CorsetFit;
+            else if (style != 0)
+            {
+                // Auch im Festkleid bleibt der Hüftabstand beim Laufen erhalten.
+                float width = Math.Min(1.45f, thickness);
+                hip = 55 + side * width * (5.5f + 1.8f * p.CorsetFit);
+            }
             // Den Abstand um die Körpermitte skalieren, danach beide Beine gemeinsam verschieben.
             float center = bunny ? 54 : 55;
             float spacing = Math.Clamp(p.Outfit?.LegSpacing ?? 0, -50, 50) / 100f;

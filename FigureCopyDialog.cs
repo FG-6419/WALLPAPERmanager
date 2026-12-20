@@ -142,6 +142,8 @@ internal sealed class FigureCopyDialog : Form
             dst = dst with { Fabric = src.Fabric, Transparency = src.Transparency, ClothMode = src.ClothMode, ClothColor = src.ClothColor };
             if (from is not (5 or 7) && to is not (5 or 7))
                 dst = dst with { Shoe = to < 2 && src.Footwear(from) >= 2 ? 1 : src.Footwear(from),
+                    HeelType = women ? src.HeelType : -1, BootLength = women ? src.BootLength : null,
+                    Boot = src.Boot, Heel = women ? src.Heel : dst.Heel,
                     Accessory = src.Hand(from) switch { 6 when to >= 2 => 0, >= 7 when to != Wardrobe.Waitress => 0, var item => item } };
             if (women) dst = dst with { TwoPiece = src.TwoPiece,
                 Bikini = Wardrobe.SupportsBikini(to) && src.Bikini,
@@ -156,8 +158,8 @@ internal sealed class FigureCopyDialog : Form
         {
             dst = dst with { Chest = src.Chest, Waist = src.Waist, Hips = src.Hips, Shoulders = src.Shoulders, Arms = src.Arms };
             if (women) dst = dst with { ChestHeight = src.ChestHeight, ChestVolume = src.ChestVolume };
-            if (legs) dst = dst with { Legs = src.Legs, LegOffset = src.LegOffset, LegSpacing = src.LegSpacing, Thickness = src.Thickness, Boot = src.Boot };
-            if (legs && women) dst = dst with { Heel = src.Heel };
+            if (legs) dst = dst with { Legs = src.Legs, LegOffset = src.LegOffset, LegSpacing = src.LegSpacing, Thickness = src.Thickness, Boot = to == Wardrobe.Broom ? src.Boot : dst.Boot };
+            if (to == Wardrobe.Broom && legs && women) dst = dst with { Heel = src.Heel };
         }
         return dst;
     }

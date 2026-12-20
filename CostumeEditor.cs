@@ -254,9 +254,9 @@ internal sealed partial class CostumeEditor : Form
                     Slider("Beinabstand", c.LegSpacing, -50, v => Current with { LegSpacing = v }, 50);
                 Slider("Beinlänge", c.Legs, 80, v => Current with { Legs = v });
                 Slider("Beindicke", c.Thickness, 60, v => Current with { Thickness = v });
-                if (Index == Wardrobe.Broom || c.Footwear(Index) is 0 or 1 or 4)
+                if (Index == Wardrobe.Broom || Index < 2)
                     Slider("Stiefelschaft", c.Boot - 100, -100, v => Current with { Boot = v + 100 }, 100);
-                if (Index >= 2) Slider("Absatzhöhe", c.Heel, 55, v => Current with { Heel = v });
+                if (Index == Wardrobe.Broom) Slider("Absatzhöhe", c.Heel, 55, v => Current with { Heel = v });
             }
             Slider("Taille", c.Waist, 60, v => Current with { Waist = v });
             Slider("Hüftbreite", c.Hips, 60, v => Current with { Hips = v });
@@ -275,9 +275,27 @@ internal sealed partial class CostumeEditor : Form
         {
             if (Number < Settings.MaxSantas)
             {
-                var shoes = List("Kurzer Stiefel", "Langer Stiefel");
-                if (Index >= 2) shoes.Items.AddRange(new object[] { "High Heel", "Plateau", "Overknees", "Pumps" });
-                Choice("Schuhtyp", shoes, c.Footwear(Index), v => Current with { Shoe = v });
+                if (Index < 2)
+                    Choice("Schuhtyp", List("Kurzer Stiefel", "Langer Stiefel"), c.Footwear(Index), v => Current with { Shoe = v });
+                else
+                {
+                    var shoes = List("Stiefel", "High Heels");
+                    Choice("Schuhtyp", shoes, c.Boots(Index) ? 0 : 1, v => Current with
+                    {
+                        Shoe = v == 0 ? 1 : 2, HeelType = Current.HeelKind(Index),
+                        BootLength = Current.ShaftLength(Index)
+                    });
+                    Choice("Absatztyp", List("Normal", "Stiletto", "Plateau"), c.HeelKind(Index),
+                        v => Current with { HeelType = v });
+                    Slider("Stiefellänge", c.ShaftLength(Index), 0,
+                        v => Current with { BootLength = v, HeelType = Current.HeelKind(Index) }, 100);
+                    var shaft = controls.Controls[controls.Controls.Count - 1];
+                    var caption = controls.Controls[controls.Controls.Count - 2];
+                    void UpdateShaft() => shaft.Enabled = caption.Enabled = shoes.SelectedIndex == 0;
+                    shoes.SelectedIndexChanged += (_, _) => UpdateShaft();
+                    UpdateShaft();
+                    Slider("Absatzhöhe", c.Heel, 55, v => Current with { Heel = v });
+                }
             }
             ComboBox? outfit = null;
             bool supportsBikini = Wardrobe.SupportsBikini(Index);
