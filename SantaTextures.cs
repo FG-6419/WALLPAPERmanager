@@ -8,7 +8,7 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     int Thickness = 100, int ChestHeight = 100, bool Corset = false,
     int ClothMode = 0, int ClothColor = -16777216, int BootMode = 0, int BootColor = -16777216,
     int HairStyle = 0, int HairTone = 0, int HairColor = -12839896,
-    int HatMode = -1, int HatColor = -65536);
+    int HatMode = -1, int HatColor = -65536, int ChestVolume = 100);
 
 public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costume? Red = null,
     Costume? Elf = null, Costume? Wreath = null, Costume? Driver = null,
@@ -139,7 +139,7 @@ internal static partial class SantaArt
                 using var canvas = Graphics.FromImage(body);
                 canvas.DrawImageUnscaled(crop, 0, 0);
             }
-            if (c.HairStyle != 0 || c.HairTone != 0 || c.HatMode > 0 || c.Corset || c.ClothMode != 0 || c.ChestHeight != 100 || c.Chest != 100 || c.Skin != 0 || c.Fabric != 0) Customize(body, i, c, false);
+            if (c.HairStyle != 0 || c.HairTone != 0 || c.HatMode > 0 || c.Corset || c.ClothMode != 0 || c.ChestVolume != 100 || c.ChestHeight != 100 || c.Chest != 100 || c.Skin != 0 || c.Fabric != 0) Customize(body, i, c, false);
             bodyKey = (i, c);
             return body;
         }
@@ -156,6 +156,19 @@ internal static partial class SantaArt
 
         private static int Byte(float value) => Math.Clamp((int)value, 0, 255);
         private static float Square(float x) => x * x;
+
+        // Lokale Wölbung im Quellbild nach der Breiten- und Höhenkorrektur.
+        // Der Einfluss fällt am Rand der Ellipse weich auf null ab.
+        private static void ShapeVolume(ref int x, ref int y, int percent,
+            int cx, int cy, int radiusX, int radiusY)
+        {
+            float dx = x - cx, dy = y - cy;
+            float influence = 1 - Square(dx / radiusX) - Square(dy / radiusY);
+            if (influence <= 0) return;
+            float strength = Math.Clamp(percent - 100, -50, 100) * .005f * Square(influence);
+            x -= (int)MathF.Round(dx * strength * .76f);
+            y -= (int)MathF.Round(dy * strength);
+        }
 
         private static bool IsSkin(int i, int x, int y, float r, float g, float b)
         {
@@ -251,6 +264,9 @@ internal static partial class SantaArt
                             if (i == 5) falloff *= Math.Clamp((1190 - x) / 100f, 0, 1);
                             sx = (int)MathF.Round(center + (x - center) / (1 + stretch * band * band * falloff));
                         }
+                        if (!legs && i >= 2 && c.ChestVolume != 100)
+                            ShapeVolume(ref sx, ref sy, c.ChestVolume, center + 84,
+                                i == 5 ? 342 : 373, 166, i == 5 ? 111 : 121);
                         if ((uint)sx >= w) continue;
                         int pixel = src[sy * w + sx];
                         if ((pixel >>> 24) == 0) continue;

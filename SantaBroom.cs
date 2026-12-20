@@ -86,6 +86,8 @@ internal static partial class SantaArt
                         }
                     }
                     int sx = (int)MathF.Round(u), sy = (int)MathF.Round(v);
+                    if (c.ChestVolume != 100)
+                        ShapeVolume(ref sx, ref sy, c.ChestVolume, 1066, 384, 132, 103);
                     int k = y * w + x;
                     int pixel = (uint)sx < w && (uint)sy < h ? src[sy * w + sx] : 0;
                     // Borsten und Stiel bleiben an ihrem Platz, auch wenn der Fuß davor schwingt.

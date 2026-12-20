@@ -145,7 +145,7 @@ internal sealed class FigureCopyDialog : Form
         if (proportions.Checked)
         {
             dst = dst with { Chest = src.Chest };
-            if (women) dst = dst with { ChestHeight = src.ChestHeight };
+            if (women) dst = dst with { ChestHeight = src.ChestHeight, ChestVolume = src.ChestVolume };
             if (legs) dst = dst with { Legs = src.Legs, Thickness = src.Thickness, Boot = Math.Max(to == 3 ? 85 : 65, src.Boot) };
             if (legs && women) dst = dst with { Heel = src.Heel };
         }

@@ -231,8 +231,13 @@ internal sealed class CostumeEditor : Form
                 Slider("Stiefelschaft", c.Boot, Index == 3 ? 85 : 65, v => Current with { Boot = v });
                 if (Index >= 2) Slider("Absatzhöhe", c.Heel, 55, v => Current with { Heel = v });
             }
-            Slider(Index < 2 ? "Brustbreite" : "Oberweite", c.Chest, 75, v => Current with { Chest = v });
-            if (Index >= 2) Slider("Höhe der Oberweite", c.ChestHeight, 50, v => Current with { ChestHeight = v });
+            Slider(Index < 2 ? "Brustbreite" : "Breite der Oberweite", c.Chest, 75, v => Current with { Chest = v });
+            if (Index >= 2)
+            {
+                Slider("Volumen der Oberweite", c.ChestVolume, 50, v => Current with { ChestVolume = v });
+                // In gespeicherten Outfits entspricht 100 der neutralen Höhe.
+                Slider("Höhe der Oberweite", c.ChestHeight, 50, v => Current with { ChestHeight = v });
+            }
         }
         else
         {

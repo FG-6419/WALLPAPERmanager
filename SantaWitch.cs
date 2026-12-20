@@ -41,7 +41,7 @@ internal static partial class SantaArt
                 var sheet = c.Corset ? WitchCorset : WitchSheet;
                 g.DrawImageUnscaled(sheet.Value, c.Hat ? 0 : -740, 0);
             }
-            if (c.Chest == 100 && c.ChestHeight == 100 && c.HairStyle == 0 && c.HairTone <= 1 &&
+            if (c.ChestVolume == 100 && c.Chest == 100 && c.ChestHeight == 100 && c.HairStyle == 0 && c.HairTone <= 1 &&
                 c.ClothMode == 0 && c.HatMode <= 0 && c.Skin == 0 && c.Fabric == 0) return result;
 
             var data = result.LockBits(new Rectangle(0, 0, 768, 1024), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
@@ -62,6 +62,8 @@ internal static partial class SantaArt
                     float weight = band * Math.Clamp((x - 295) / 90f, 0, 1) * Math.Clamp((743 - x) / 123f, 0, 1);
                     int sy = y + (int)(weight * (c.ChestHeight - 100) * .43f);
                     int sx = (int)MathF.Round(x - weight * (x - 475) * (c.Chest - 100) * .0036f);
+                    if (c.ChestVolume != 100)
+                        ShapeVolume(ref sx, ref sy, c.ChestVolume, 516, 565, 238, 164);
                     bool hat = c.Hat && (y < 202 || y < 250 && x > 350 && y < 208 + (x - 350) * .45f ||
                         y < 384 && (x < 350 - (y - 200) * .45f || x > 528 + (y - 230) * .35f));
                     if (!hat && c.HairStyle != 0 && y > 235 && y < 479 && x < 361)

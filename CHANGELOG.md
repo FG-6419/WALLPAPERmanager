@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.057 · 2026-12-19 21:00
+
+- Breite, Volumen und Höhe der Oberweite sind unabhängig einstellbar. Das Volumen wird mit den Proportionen kopiert.
+
 ## 1.0.056 · 2026-12-19 19:51
 
 - Im Figuren-Editor lassen sich Größe, Aussehen, Kleidung und Proportionen auf mehrere Plätze kopieren, auf Wunsch auch das Laufmotiv. Eigene Namen bleiben erhalten.
