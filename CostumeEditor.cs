@@ -231,7 +231,8 @@ internal sealed class CostumeEditor : Form
             {
                 Slider("Beinlänge", c.Legs, 80, v => Current with { Legs = v });
                 Slider("Beindicke", c.Thickness, 60, v => Current with { Thickness = v });
-                if (Index == Wardrobe.Broom || c.Footwear(Index) != 2) Slider("Stiefelschaft", c.Boot, Index == 3 ? 85 : 65, v => Current with { Boot = v });
+                if (Index == Wardrobe.Broom || c.Footwear(Index) != 2)
+                    Slider("Stiefelschaft", c.Boot - 100, -100, v => Current with { Boot = v + 100 }, 100);
                 if (Index >= 2) Slider("Absatzhöhe", c.Heel, 55, v => Current with { Heel = v });
             }
             Slider(Index < 2 ? "Brustbreite" : "Breite der Oberweite", c.Chest, 75, v => Current with { Chest = v });

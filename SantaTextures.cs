@@ -255,8 +255,11 @@ internal static partial class SantaArt
                 var dst = new int[src.Length];
                 var hair = !legs ? StyleHair(src, w, h, i, c) : null;
                 int cuff = i switch { 0 => 329, 1 => 554, 2 => 68, _ => 573 };
-                int edge = i == 3 ? cuff : Math.Clamp(cuff + (i == 0 && c.Footwear(0) == 0 ? 125 : 0)
-                    - (int)((c.Boot - 100) * (i == 2 ? .5f : 2f)), 16, 565);
+                int normal = cuff + (i == 0 && c.Footwear(0) == 0 ? 125 : 0);
+                // Der kurze Schaft hat bis zum Knöchel weniger Spielraum als der lange.
+                int offset = Math.Clamp(c.Boot - 100, -100, 100);
+                int travel = offset < 0 ? Math.Min(220, 585 - normal) : i == 2 ? 50 : 200;
+                int edge = i == 3 ? cuff : normal - offset * travel / 100;
                 var tint = Color.FromArgb(c.Tint);
                 var skin = c.Skin switch
                 {

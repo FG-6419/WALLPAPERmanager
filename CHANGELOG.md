@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.061 · 2026-12-20 10:55
+
+- Bunny-Body am Beinausschnitt freigestellt. Nur die animierten Beine sind sichtbar.
+- Stiefelschaft von −100 bis +100 % mit neutraler Mittelstellung und Übernahme beim Kopieren.
+
 ## 1.0.060 · 2026-12-20 10:41
 
 - Bunny-Beinansatz angepasst, Oberweitenhöhe von −100 bis +100 %, ausgerichtete Typauswahl und freigestellter pinker Hasenkopf.

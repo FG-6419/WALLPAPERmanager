@@ -40,6 +40,16 @@ internal static partial class SantaArt
                 if (bunny)
                 {
                     int left = c.Hat ? 80 : 741;
+                    // Beide Varianten teilen dieselbe Saumkontur. Die gemalten
+                    // Oberschenkel unterhalb der Beinausschnitte bleiben transparent.
+                    using var bodice = new System.Drawing.Drawing2D.GraphicsPath();
+                    bodice.AddLines(new PointF[] { new(0, 0), new(768, 0), new(768, 948), new(570, 950) });
+                    bodice.AddBezier(570, 950, 525, 971, 481, 999, 461, 1024);
+                    bodice.AddLine(461, 1024, 434, 1024);
+                    bodice.AddBezier(434, 1024, 393, 968, 310, 956, 244, 975);
+                    bodice.AddLine(244, 975, 0, 975);
+                    bodice.CloseFigure();
+                    g.SetClip(bodice);
                     g.DrawImage(BunnySheet.Value, new Rectangle(55, 0, 670, 1024), left, 0, 670, 980, GraphicsUnit.Pixel);
                 }
                 else
