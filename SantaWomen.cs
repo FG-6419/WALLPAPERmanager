@@ -20,6 +20,7 @@ internal static partial class SantaArt
         var s = g.Save();
         g.TranslateTransform(0, -p.Hop);
         float top = p.Style == Wardrobe.Bunny - 2 ? 73 + p.Flare * 2 : p.Outfit?.Corset == true ? 71 : 72;
+        if (p.Style == Wardrobe.Cat - 2) top = 72.8f + p.Flare * 2;
         DrawLegs(g, p, style + 1, top + bob - p.Extension);
 
         DrawBody(g, p, p.Style + 2, 80 + p.Flare * 2, bob - p.Extension);

@@ -34,7 +34,8 @@ internal static partial class SantaArt
             style = style == 0 ? 0 : 1 + p.Outfit.Footwear(p.Style + 2);
         var rig = Rigs[style];
         bool bunny = style != 0 && p.Style == Wardrobe.Bunny - 2;
-        var image = p.Textures?.Leg(style, p.Outfit!, bunny) ?? Legs.Value;
+        bool cat = style != 0 && p.Style == Wardrobe.Cat - 2;
+        var image = p.Textures?.Leg(style, p.Outfit!, cat ? Wardrobe.Cat : bunny ? Wardrobe.Bunny : 0) ?? Legs.Value;
         int sourceX = p.Textures == null ? style * 543 : 0;
         float foot = 174 * rig.Scale * (1 + ((p.Outfit?.Heel ?? 100) - 100) * .006f);
         float thickness = Math.Clamp(p.Outfit?.Thickness ?? 100, 60, 200) / 100f;
@@ -46,7 +47,9 @@ internal static partial class SantaArt
             float lift = MathF.Max(0, -side * MathF.Cos(p.Phase)) * p.Walk;
             float hop = MathF.Min(5, p.Hop) * (side > 0 ? 1 : .2f);
             float hip = 55 + side * spread;
-            if (p.Style >= Wardrobe.Nurse - 2)
+            if (cat)
+                hip = 55 + side * 6.3f;
+            else if (p.Style >= Wardrobe.Nurse - 2)
                 hip = 55 + side * 7.3f;
             else if (bunny)
                 hip = 54 + side * 5.5f;

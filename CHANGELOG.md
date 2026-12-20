@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.066 · 2026-12-20 12:52
+
+- Catwoman mit gerundetem Hüftübergang und Überblendung zur Dessous-Ansicht bei passenden Outfits.
+- Krankenschwester mit Brille und Stethoskop, Stewardess in Marineblau und Bordeaux sowie Waitress.
+
 ## 1.0.065 · 2026-12-20 12:36
 
 - Transparenz mit schattiertem Futter und sichtbaren Stoffdetails. Schuhfarbe und Metallic separat wählbar.

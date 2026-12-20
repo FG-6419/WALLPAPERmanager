@@ -8,6 +8,10 @@ internal static partial class SantaArt
 {
     private static readonly Lazy<Bitmap> Nurse = new(() => LoadSheet("Nurse.png"));
     private static readonly Lazy<Bitmap> Blonde = new(() => LoadSheet("Blonde.png"));
+    private static readonly Lazy<Bitmap> Clinic = new(() => LoadSheet("Clinic.png"));
+    private static readonly Lazy<Bitmap> Cabin = new(() => LoadSheet("Stewardess.png"));
+    private static readonly Lazy<Bitmap> Burgundy = new(() => LoadSheet("Burgundy.png"));
+    private static readonly Lazy<Bitmap> Waitress = new(() => LoadSheet("Waitress.png"));
     private static readonly Lazy<Bitmap> Closed = new(() => LoadSheet("NurseClosed.png"));
     private static readonly Lazy<Bitmap> Cat = new(() => LoadSheet("Cat.png"));
 
@@ -120,9 +124,14 @@ internal static partial class SantaArt
             var image = new Bitmap(w, w, PixelFormat.Format32bppArgb);
             using (var canvas = Graphics.FromImage(image))
             {
-                if (nurse && c.BlueNurse)
+                if (id > Wardrobe.Cat || nurse && (c.BlueNurse || c.Clinic))
                 {
-                    var sheet = Blonde.Value;
+                    var sheet = (id switch
+                    {
+                        Wardrobe.Waitress => Waitress,
+                        Wardrobe.Stewardess => c.Burgundy ? Burgundy : Cabin,
+                        _ => c.Clinic ? Clinic : Blonde
+                    }).Value;
                     int width = sheet.Width / 3;
                     canvas.DrawImage(sheet, new Rectangle(0,0,w,w), new Rectangle(style*width,0,width,sheet.Height), GraphicsUnit.Pixel);
                 }
@@ -146,7 +155,16 @@ internal static partial class SantaArt
                         * Math.Clamp((708 - x) / 128f, 0, 1);
                     int sx = 417 + (int)Math.Round(dx / (1 + weight * (c.Chest - 100) * .004f));
                     int sy = y + (int)(weight * (c.ChestHeight - 100) * .36f);
-                    if (y > 575 && x is > 135 and < 574)
+                    if (id == Wardrobe.Cat && y > 632 && x is > 185 and < 539)
+                    {
+                        // Seitlich hochgezogener Saum mit Überlappung zwischen den Beinen.
+                        float lateral = Math.Clamp(Math.Abs(x - 364) / 140f, 0, 1);
+                        float hem = 713 - 59 * lateral * lateral;
+                        sx += (int)((x-364) * .13f * Square((y-632)/82f));
+                        if (y > hem) continue;
+                        sy = 632 + (int)((y - 632) * 80 / (hem - 632));
+                    }
+                    else if (y > 575 && x is > 135 and < 574)
                     {
                         float blend = Square((y-575)/139f) * Math.Clamp((574-x)/62f,0,1);
                         sx += (int)((x-362) * blend * (nurse ? .24f : .07f));
@@ -155,11 +173,15 @@ internal static partial class SantaArt
                     if (c.HairStyle != 0 && x < 298 && y < 388)
                         sx += (int)((c.HairStyle == 1 ? -.22 : .18) * (298-x) * Math.Max(0,1-Square((y-224)/164f)));
                     if ((uint)sx >= w || y >= 714) continue;
-                    if (nurse && style == 2 && sy > 643 && sx > 185 &&
+                    if ((nurse && !c.Clinic || id >= Wardrobe.Stewardess) && style == 2 && sy > 643 && sx > 185 &&
                         (sx < 421 && sy > 651 + Square((sx-283)/17f) ||
                          sx > 448 && sy > 653 + Square((sx-555)/14f))) continue;
                     bool hat = nurse ? sy < 83 - (sx-315)*.24f && sx > 251 && sx < 420 && sy < 82 :
                         sy < 46 || sy < 99 && sx is > 293 and < 356 && sx < 392-sy;
+                    if (nurse && c.Clinic) hat = sy < 84 && sx < 343 && sy < 44 + (340-sx)*.36f;
+                    if (id == Wardrobe.Waitress) hat = sy < 132 && sx < 396 && sy < 44 + Square((sx-325)/11f);
+                    if (id == Wardrobe.Stewardess)
+                        hat = sx is > 200 and < 378 && sy < (c.Burgundy ? 50 : 57) + Square((sx-333)/18f) && sy < 94;
                     if (!c.Hat && hat)
                     {
                         if (sy < 38 + Square((sx-356)/16f)) continue;
@@ -167,7 +189,7 @@ internal static partial class SantaArt
                         sx = 301 + (sx-356)/2;
                     }
                     int px = src[sy*w+sx];
-                    if ((px >>> 24) < 138) continue;
+                    if ((px >>> 24) < (id == Wardrobe.Stewardess && !c.Burgundy ? 218 : 138)) continue;
                     float r = px >> 16 & 255, g = px >> 8 & 255, b = px & 255;
                     float light = (r + g + b) / 3;
                     bool skin = r > g*1.11f && g > b*1.025f && g > r*.41f;
@@ -190,13 +212,19 @@ internal static partial class SantaArt
                     if (nurse && c.BlueNurse && !hat)
                         hair = sy < 260 && (sx < 290 || sx > 431 || sy < 67 || sx < 320 && g > 139) ||
                             sx < 310 && sy >= 260 && r > b && g > r*.59f && (sx < 130 || sy > 420);
+                    if (id == Wardrobe.Waitress || nurse && c.Clinic)
+                        hair = !hat && !skin && (sy < 230 && (sx < 296 || sx > 392 || sy < 96) ||
+                            id == Wardrobe.Waitress && sx < 290 && b > r && r > g && sy > 200);
+                    if (id == Wardrobe.Stewardess)
+                        hair = !hat && (sy < 260 && (sx < 258 || sx > 401 || sy < 72 || sx < 313 && sy < 163) ||
+                            sx < 273 && sy < 570 && (c.Burgundy ? b > g && r < 100 : r > b && g > r*.59f && (sx < 154 || sy > 443)));
                     if (hat && c.Hat)
                     {
                         if (c.HatMode > 0) Dye(c.HatMode,c.HatColor,light/(nurse ? 220 : 62),x,y,ref r,ref g,ref b);
                     }
                     else if (hair)
                     {
-                        dst[y*w+x] = HairShade(px, nurse ? c.BlueNurse ? 3 : 8 : 5, c);
+                        dst[y*w+x] = HairShade(px, OutfitTone(id,c), c);
                         continue;
                     }
                     else if (skin)
@@ -205,7 +233,7 @@ internal static partial class SantaArt
                     }
                     else if (sy > 236)
                     {
-                        if (c.ClothMode > 0) Dye(c.ClothMode,c.ClothColor,light/(nurse ? 226 : 66),x,y,ref r,ref g,ref b);
+                        if (c.ClothMode > 0) Dye(c.ClothMode,c.ClothColor,light/(nurse && !c.Clinic ? 226 : 80),x,y,ref r,ref g,ref b);
                         if (c.Fabric == 1) { r *= .8f; g *= .8f; b *= .8f; }
                         Material(c.Fabric,src,w,sx,sy,ref r,ref g,ref b);
                         Sheer(px, c, ref r, ref g, ref b);
@@ -228,6 +256,9 @@ internal static partial class SantaArt
                 c.Waist == 100 && c.Hips == 100 && c.Shoulders == 100 && c.Arms == 100) return;
             Landmarks p = id switch
             {
+                Wardrobe.Nurse when c.Clinic => new(348,126,24,336,271,550,680,568,583),
+                Wardrobe.Waitress => new(378,151,23,354,285,565,686,590,570),
+                Wardrobe.Stewardess => new(c.Burgundy ? 376 : 361,130,23,346,271,572,680,573,581),
                 Wardrobe.Nurse when c.BlueNurse => new(391,128,22,360,264,545,685,585,552),
                 Wardrobe.Nurse => new(406,124,23,377,266,551,685,589,555),
                 Wardrobe.Cat => new(410,136,23,381,280,550,680,600,632),

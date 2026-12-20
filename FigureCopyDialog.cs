@@ -126,7 +126,8 @@ internal sealed class FigureCopyDialog : Form
         }
         if (appearance.Checked)
         {
-            if (from == Wardrobe.Nurse && to == Wardrobe.Nurse) dst = dst with { BlueNurse = src.BlueNurse };
+            if (from == Wardrobe.Nurse && to == Wardrobe.Nurse) dst = dst with { BlueNurse = src.BlueNurse, Clinic = src.Clinic };
+            if (from == Wardrobe.Stewardess && to == from) dst = dst with { Burgundy = src.Burgundy };
             dst = dst with
             {
                 Face = src.Face, Eyes = src.Eyes, Makeup = src.Makeup, Portrait = women ? src.Portrait : dst.Portrait,
@@ -134,7 +135,7 @@ internal sealed class FigureCopyDialog : Form
                 Hat = src.Hat, HatColor = src.HatColor, HatMode = src.HatMode,
                 HairColor = src.HairColor,
                 HairStyle = src.HairStyle == 3 && to is not (2 or 4 or 5) ? dst.HairStyle : src.HairStyle,
-                HairTone = src.HairTone == 0 && from != to ? (from == Wardrobe.Nurse && src.BlueNurse ? 3 : SantaArt.Textures.NaturalTone(from, src.Skin)) : src.HairTone,
+                HairTone = src.HairTone == 0 && from != to ? SantaArt.Textures.OutfitTone(from, src) : src.HairTone,
                 Skin = src.Skin == 5 && to < 2 ? 4 : src.Skin
             };
         }

@@ -11,7 +11,8 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     int HatMode = -1, int HatColor = -65536, int ChestVolume = 100, int Accessory = -1, int Shoe = -1,
     int Waist = 100, int Hips = 100, int Shoulders = 100, int Arms = 100,
     int Face = 0, int Eyes = 0, int Makeup = 0, int Necklace = 0, bool Earrings = false, bool Bracelet = false,
-    int Portrait = 0, int OutfitStyle = 0, bool BlueNurse = false, int Transparency = 0, bool? BootMetallic = null)
+    int Portrait = 0, int OutfitStyle = 0, bool BlueNurse = false, int Transparency = 0, bool? BootMetallic = null,
+    bool Clinic = false, bool Burgundy = false)
 {
     public bool MetallicShoes() => BootMetallic ?? BootMode is 2 or 3;
     public int Hand(int id) => Accessory is >= 0 and <= 5 || Accessory == 6 && id < 2 ? Accessory :
@@ -24,7 +25,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
     Dictionary<int, FigureSlot>? Slots = null, Dictionary<string, FigureSlot>? Templates = null)
 {
     public Costume Get(int i) => (i switch { 0 => Sack, 1 => Gift, 2 => Red, 3 => Elf, 4 => Wreath, DriverIndex => Driver, _ => null }) ?? new();
-    public const int DriverIndex = 5, Witch = 6, Broom = 7, Bunny = 8, Nurse = 9, Cat = 10;
+    public const int DriverIndex = 5, Witch = 6, Broom = 7, Bunny = 8, Nurse = 9, Cat = 10, Stewardess = 11, Waitress = 12;
     public const int BroomSlot = Settings.MaxSantas + 1;
     public FigureSlot Slot(int number) => Slots?.GetValueOrDefault(number) ?? new();
 
@@ -37,15 +38,17 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
         return this with { Slots = next.Count == 0 ? null : next };
     }
 
-    // Bit 6 kennzeichnet sechs Typen, Bit 4 die frühere Viererauswahl.
-    public static int Mask(SantaFigures group) => ((int)group & 64) != 0 ? (int)group & 63 :
+    // Das Markierungsbit steht jeweils hinter den 8, 6 bzw. 4 Auswahlbits.
+    public const int SelectionMarker = 256;
+    public static int Mask(SantaFigures group) => ((int)group & SelectionMarker) != 0 ? (int)group & 255 :
+        ((int)group & 64) != 0 ? (int)group & 63 :
         ((int)group & 16) != 0 ? (int)group & 15 : group switch
     {
         SantaFigures.Men => 1, SantaFigures.Women => 2, SantaFigures.Witches => 4,
         SantaFigures.WomenAndWitches => 6, _ => 3
     };
     public static int TypeOf(int id) => id switch { 1 => 0, 3 or 4 => 2, _ => id };
-    private static readonly int[] Types = { 0, 2, Witch, Bunny, Nurse, Cat };
+    private static readonly int[] Types = { 0, 2, Witch, Bunny, Nurse, Cat, Stewardess, Waitress };
     public static bool Enabled(int id, SantaFigures group)
     {
         int bit = Array.IndexOf(Types, TypeOf(id));
@@ -63,7 +66,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
     public int Motif(int number, SantaFigures group, bool editing = false)
     {
         int selected = Slot(number).Motif;
-        return number < Settings.MaxSantas && Enabled(selected, editing ? (SantaFigures)127 : group)
+        return number < Settings.MaxSantas && Enabled(selected, editing ? (SantaFigures)511 : group)
             ? selected : DefaultMotif(number, group);
     }
 
@@ -80,6 +83,8 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
         {
             Nurse => new Costume(Stockings: 3, Tint: Color.Firebrick.ToArgb(), Shoe: 0, BootMode: 1, BootColor: Color.White.ToArgb()),
             Cat => new Costume(Shoe: 4),
+            Stewardess => new Costume(Shoe: 5, Stockings: 5),
+            Waitress => new Costume(Shoe: 2, Stockings: 4),
             Bunny => new Costume(Stockings: 2),
             Witch => new Costume(Stockings: 1, Tint: Color.FromArgb(43, 35, 44).ToArgb()),
             _ => Get(motif)
@@ -130,12 +135,19 @@ internal static partial class SantaArt
     {
         private Bitmap? body, leg;
         private (int, Costume?) bodyKey;
-        private (int, Costume?, bool) legKey;
-        public void Dispose() { body?.Dispose(); leg?.Dispose(); }
+        private (int, Costume?, int) legKey;
+        public void Dispose() { body?.Dispose(); leg?.Dispose(); outer?.Dispose(); inner?.Dispose(); }
 
         public Bitmap Body(int i, Costume c)
         {
             if (body != null && bodyKey == (i, c)) return body;
+            if (c.Transparency > 0 && CanBlend(i, c))
+            {
+                body?.Dispose();
+                body = BlendOutfit(i, c);
+                bodyKey = (i, c);
+                return body;
+            }
             if (i <= 4 && c.Hand(i) != 6)
             {
                 body?.Dispose();
@@ -192,14 +204,14 @@ internal static partial class SantaArt
             return body;
         }
 
-        public Bitmap Leg(int style, Costume c, bool bunny)
+        public Bitmap Leg(int style, Costume c, int bodyType)
         {
-            if (leg != null && legKey == (style, c, bunny)) return leg;
+            if (leg != null && legKey == (style, c, bodyType)) return leg;
             leg?.Dispose();
             int column = style switch { 4 => 0, 5 => 2, 6 => 1, _ => style };
             leg = (style >= 4 ? FootwearSheet : Shoes).Value.Clone(new Rectangle(column * 543, 0, 543, 724), PixelFormat.Format32bppArgb);
-            if (bunny || style is 0 or 5 || c.BootMode != 0 || c.MetallicShoes() || c.ClothMode != 0 || c.Thickness != 100 || c.Boot != 100 || c.Stockings != 0 || c.Fabric != 0) Customize(leg, style, c, true, bunny);
-            legKey = (style, c, bunny);
+            if (bodyType != 0 || style is 0 or 5 || c.BootMode != 0 || c.MetallicShoes() || c.ClothMode != 0 || c.Thickness != 100 || c.Boot != 100 || c.Stockings != 0 || c.Fabric != 0) Customize(leg, style, c, true, bodyType);
+            legKey = (style, c, bodyType);
             return leg;
         }
 
@@ -256,7 +268,7 @@ internal static partial class SantaArt
             b = color.B * light + reflection;
         }
 
-        private static void Customize(Bitmap image, int i, Costume c, bool legs, bool bunny = false)
+        private static void Customize(Bitmap image, int i, Costume c, bool legs, int bodyType = 0)
         {
             int w = image.Width, h = image.Height;
             var data = image.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
@@ -291,11 +303,13 @@ internal static partial class SantaArt
                     // Schaft und Wade verlaufen zum Schuh hin schmaler. Die Fußlänge bleibt unverändert.
                     float legWidth = 1 + thickness * Math.Clamp((600 - sy) / 280f, 0, 1);
                     // Am Body bleibt der Ansatz gleich breit, darunter greift die Beindicke.
-                    if (bunny)
+                    if (bodyType != 0)
                     {
                         float t = Math.Min(1, y / 240f);
                         float gain = thickness > 0 ? .68f : 1;
-                        legWidth = 1 + (legWidth - 1) * gain * t * t * (3 - 2 * t);
+                        float blend = t * t * (3 - 2 * t);
+                        float hipWidth = bodyType == Wardrobe.Cat ? 1.49f * (1 + (c.Hips - 100) * .002f) : 1;
+                        legWidth = hipWidth * (1 - blend) + (1 + (legWidth - 1) * gain) * blend;
                     }
                     float axisX = legs ? Rigs[i].Hip - i * 543 + (Rigs[i].Ankle - Rigs[i].Hip) * Math.Min(sy / 550f, 1) : 0;
                     float target = (i == 5 ? 341 : 370) - raise;

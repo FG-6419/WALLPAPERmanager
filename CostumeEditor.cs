@@ -5,7 +5,7 @@ namespace WALLPAPERmanager;
 internal sealed partial class CostumeEditor : Form
 {
     public Wardrobe Result { get; private set; }
-    private static readonly string[] Motifs = { "Weihnachtsmann", "Weihnachtsmann", "Weihnachtsfrau", "Weihnachtsfrau", "Weihnachtsfrau", "Schlittenfahrerin", "Hexe", "Hexe auf dem Besen", "Bunny", "Krankenschwester", "Catwoman" };
+    private static readonly string[] Motifs = { "Weihnachtsmann", "Weihnachtsmann", "Weihnachtsfrau", "Weihnachtsfrau", "Weihnachtsfrau", "Schlittenfahrerin", "Hexe", "Hexe auf dem Besen", "Bunny", "Krankenschwester", "Catwoman", "Stewardess", "Waitress" };
     private readonly ComboBox figure = List();
     private readonly SantaFigures group;
     private readonly int defaultSize;
@@ -170,7 +170,7 @@ internal sealed partial class CostumeEditor : Form
             if (Number < Settings.MaxSantas)
             {
                 LabelFor("Motiv");
-                int[] ids = { -1, 0, 2, Wardrobe.Witch, Wardrobe.Bunny, Wardrobe.Nurse, Wardrobe.Cat };
+                int[] ids = { -1, 0, 2, Wardrobe.Witch, Wardrobe.Bunny, Wardrobe.Nurse, Wardrobe.Cat, Wardrobe.Stewardess, Wardrobe.Waitress };
                 var motif = List(ids.Select(id => id == -1 ? $"Vorgabe · {Motifs[Wardrobe.DefaultMotif(Number, group)]}" : Motifs[id]).ToArray());
                 motif.SelectedIndex = Math.Max(0, Array.IndexOf(ids, Wardrobe.TypeOf(Slot.Motif)));
                 motif.SelectedIndexChanged += (_, _) =>
@@ -182,8 +182,14 @@ internal sealed partial class CostumeEditor : Form
                 controls.Controls.Add(motif);
                 if (Index == Wardrobe.Nurse)
                 {
-                    var variant = List("Rosa · Klassisch", "Blond · Blaues Make-up");
-                    Choice("Unterfigur", variant, c.BlueNurse ? 1 : 0, v => Current with { BlueNurse = v == 1 });
+                    var variant = List("Rosa · Klassisch", "Blond · Blaues Make-up", "Klinik · Brille und Stethoskop");
+                    Choice("Unterfigur", variant, c.Clinic ? 2 : c.BlueNurse ? 1 : 0,
+                        v => Current with { BlueNurse = v == 1, Clinic = v == 2 });
+                }
+                else if (Index == Wardrobe.Stewardess)
+                {
+                    Choice("Unterfigur", List("Marineblau · Blond", "Bordeaux · Brünett"), c.Burgundy ? 1 : 0,
+                        v => Current with { Burgundy = v == 1 });
                 }
                 if (!Wardrobe.Enabled(Index, group)) LabelFor("Dieser Typ ist unter „Figuren“ abgewählt.");
                 var props = List("Ohne", "Lolli", "Blumenstrauß", "Geschenk", "Kranz", "Hasenkopf · Pink");
@@ -210,7 +216,7 @@ internal sealed partial class CostumeEditor : Form
         {
             var tones = List("Original", "Hell", "Mittel", "Braun", "Dunkel");
             if (Index >= 2) tones.Items.Add("Dunkelbraun");
-            int natural = Index == Wardrobe.Nurse && c.BlueNurse ? 3 : SantaArt.Textures.NaturalTone(Index, c.Skin);
+            int natural = SantaArt.Textures.OutfitTone(Index, c);
             Choice("Hautton", tones, c.Skin, v => Current with
             {
                 Skin = v, HairTone = Current.HairTone == 0 ? natural : Current.HairTone
@@ -226,12 +232,12 @@ internal sealed partial class CostumeEditor : Form
                 colors.SelectedIndex = 5;
                 return Current with { HairColor = value };
             });
-            var hat = new CheckBox { Text = Index == Wardrobe.Nurse ? "Haube anzeigen" : Index == Wardrobe.Cat ? "Katzenohren anzeigen" : Index == Wardrobe.Bunny ? "Hasenohren anzeigen" : Witch ? "Hexenhut anzeigen" : "Mütze anzeigen", Checked = c.Hat, AutoSize = true };
+            var hat = new CheckBox { Text = Index == Wardrobe.Waitress ? "Haarreif anzeigen" : Index == Wardrobe.Nurse ? "Haube anzeigen" : Index == Wardrobe.Cat ? "Katzenohren anzeigen" : Index == Wardrobe.Bunny ? "Hasenohren anzeigen" : Witch ? "Hexenhut anzeigen" : "Mütze anzeigen", Checked = c.Hat, AutoSize = true };
             hat.CheckedChanged += (_, _) => Change(Current with { Hat = hat.Checked });
             controls.Controls.Add(hat);
             int mode = c.HatMode < 0 ? (Index >= 5 ? 0 : c.ClothMode) : c.HatMode;
             int color = c.HatMode < 0 ? c.ClothColor : c.HatColor;
-            Palette(Index == Wardrobe.Nurse ? "Haubenfarbe" : Index is Wardrobe.Bunny or Wardrobe.Cat ? "Ohrenfarbe" : Witch ? "Hutfarbe" : "Mützenfarbe", mode, v => Current with { HatMode = v, HatColor = Current.HatMode < 0 ? color : Current.HatColor },
+            Palette(Index == Wardrobe.Waitress ? "Haarreiffarbe" : Index == Wardrobe.Nurse ? "Haubenfarbe" : Index is Wardrobe.Bunny or Wardrobe.Cat ? "Ohrenfarbe" : Witch ? "Hutfarbe" : "Mützenfarbe", mode, v => Current with { HatMode = v, HatColor = Current.HatMode < 0 ? color : Current.HatColor },
                 () => Current.HatMode < 0 ? color : Current.HatColor, v => Current with { HatMode = 1, HatColor = v });
         }
         else if (section.SelectedIndex == 3)
@@ -282,11 +288,12 @@ internal sealed partial class CostumeEditor : Form
                 if (Index >= 2) shoes.Items.AddRange(new object[] { "High Heel", "Plateau", "Overknees", "Pumps" });
                 Choice("Schuhtyp", shoes, c.Footwear(Index), v => Current with { Shoe = v });
             }
+            ComboBox? outfit = null;
             if (Index >= Wardrobe.Nurse)
-                Choice("Kleidung", List("Voll bekleidet", "Mit Dekolleté", "Dessous"), c.OutfitStyle,
+                Choice("Kleidung", outfit = List("Voll bekleidet", "Mit Dekolleté", "Dessous"), c.OutfitStyle,
                     v => Current with { OutfitStyle = v });
             else if (Index >= 2 && Index < Wardrobe.Bunny)
-                Choice("Kleidung", List(Witch ? "Hexenkleid" : "Festkleid", "Dessous · Corsage und Shorts"), c.Corset ? 1 : 0,
+                Choice("Kleidung", outfit = List(Witch ? "Hexenkleid" : "Festkleid", "Dessous · Corsage und Shorts"), c.Corset ? 1 : 0,
                     v => Current with { Corset = v == 1 });
             Palette("Kleidungsfarbe", c.ClothMode, v => Current with
             {
@@ -297,6 +304,15 @@ internal sealed partial class CostumeEditor : Form
                     HatColor = Current.HatMode < 0 ? Current.ClothColor : Current.HatColor });
             Choice("Stoff", List("Original", "Matt", "Glänzend", "Leder", "Latex", "Samt", "Spitze", "Satin", "Metallic"), c.Fabric, v => Current with { Fabric = v });
             Slider("Transparenz der Kleidung", c.Transparency, 0, v => Current with { Transparency = v }, 100);
+            if (outfit != null)
+            {
+                var hint = new Label { Width = 285, Height = 25 };
+                void UpdateHint() => hint.Text = SantaArt.Textures.CanBlend(Index, Current)
+                    ? "100 % zeigt das Dessous-Outfit." : "Der Stoff lässt das Futter durchscheinen.";
+                outfit.SelectedIndexChanged += (_, _) => UpdateHint();
+                UpdateHint();
+                controls.Controls.Add(hint);
+            }
             if (Index != 5)
             {
                 var metallic = new CheckBox { Text = "Metallic für Schuhe", AutoSize = true, Checked = c.MetallicShoes() };
