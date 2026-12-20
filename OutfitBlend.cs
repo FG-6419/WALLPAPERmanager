@@ -9,6 +9,8 @@ internal static partial class SantaArt
     {
         private Textures? outer, inner;
         private byte[]? mix, target;
+        private Bitmap? alignedA, alignedB;
+        private PointF[,]? motion;
 
         internal static bool CanBlend(int id, Costume style) =>
             id >= 2 && !style.Bikini && (!style.TwoPiece || Wardrobe.SupportsBikini(id));
@@ -27,10 +29,13 @@ internal static partial class SantaArt
             var b = (inner ??= new()).Body(id, lingerie);
             if (style.Transparency >= 100) return (Bitmap)b.Clone();
             var a = (outer ??= new()).Body(id, dressed);
-            return MixImages(a, b, style.Transparency, new Bitmap(a.Width, a.Height, PixelFormat.Format32bppPArgb));
+            // Dessous und Bikini teilen dieselbe Pose. Hier nur die Farben mischen.
+            bool align = !style.TwoPiece && id != Wardrobe.Bunny &&
+                (id >= Wardrobe.Nurse ? style.OutfitStyle != 2 : !style.Corset);
+            return MixImages(a, b, style.Transparency, align);
         }
 
-        private Bitmap MixImages(Bitmap a, Bitmap b, int t, Bitmap result)
+        private Bitmap MixImages(Bitmap a, Bitmap b, int t, bool align)
         {
             var rect = new Rectangle(Point.Empty, a.Size);
             var format = PixelFormat.Format32bppPArgb;
@@ -42,12 +47,26 @@ internal static partial class SantaArt
                 try { Marshal.Copy(bits.Scan0, buffer, 0, length); }
                 finally { source.UnlockBits(bits); }
             }
-            Read(a, mix);
-            Read(b, target!);
-            for (int n = 0; n < length; n++)
-                mix[n] = (byte)((mix[n] * (100-t) + target![n] * t + 50) / 100);
+            if (alignedA != a || alignedB != b)
+            {
+                Read(a, mix);
+                Read(b, target!);
+                motion = align ? EstimateMotion(mix, target!, rect.Width, rect.Height) : null;
+                alignedA = a;
+                alignedB = b;
+            }
+            byte[] output;
+            if (motion != null)
+                output = InterpolateOutfit(mix, target!, motion, rect.Width, rect.Height, t / 100f);
+            else
+            {
+                output = new byte[length];
+                for (int n=0; n<length; n++)
+                    output[n] = (byte)((mix[n]*(100-t) + target![n]*t + 50)/100);
+            }
+            var result = new Bitmap(rect.Width, rect.Height, format);
             var data = result.LockBits(rect, ImageLockMode.WriteOnly, format);
-            try { Marshal.Copy(mix, 0, data.Scan0, length); }
+            try { Marshal.Copy(output, 0, data.Scan0, length); }
             finally { result.UnlockBits(data); }
             return result;
         }

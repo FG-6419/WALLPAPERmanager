@@ -263,6 +263,7 @@ internal static partial class SantaArt
             leg = (style >= 4 ? FootwearSheet : Shoes).Value.Clone(new Rectangle(column * 543, 0, 543, 724), PixelFormat.Format32bppArgb);
             if (style is 1 or 2 or 5) FitBoot(leg, style, c);
             if (bodyType != 0 || style is 0 or 5 || c.BootLength.HasValue || c.BootMode != 0 || c.MetallicShoes() || c.ClothMode != 0 || c.Thickness != 100 || c.Boot != 100 || c.Stockings != 0 || c.Fabric != 0) Customize(leg, style, c, true, bodyType);
+            if (style is 3 or 4 or 6) DrawSandal(leg, style, c);
             legKey = (style, c, bodyType);
             return leg;
         }
@@ -277,11 +278,7 @@ internal static partial class SantaArt
                 int edge = 554 - 5 * Math.Clamp(c.BootLength.Value, 0, 100);
                 canvas.DrawImage(Shoes.Value, new Rectangle(0, 0, 543, edge),
                     543 + 24, 0, 543, edge, GraphicsUnit.Pixel);
-                // Abgerundeter Abschluss aus dem ursprünglichen Stiefel.
-                int width = 153 - (edge - 54) * 55 / 500;
-                int center = 250 - (edge - 54) * 14 / 500;
-                canvas.DrawImage(Shoes.Value, new Rectangle(center - width/2, edge, width, 16),
-                    1086 + 181, 75, 156, 16, GraphicsUnit.Pixel);
+                // Der Abschluss wird anhand der tatsächlichen Beinkontur angepasst.
             }
             int kind = c.HeelType;
             if (kind < 0 || kind == (style == 1 ? 0 : 1)) return;
@@ -290,6 +287,37 @@ internal static partial class SantaArt
             int source = kind switch { 0 => 543 + 260, 1 => 1086 + 231, _ => 258 };
             canvas.DrawImage(kind == 2 ? FootwearSheet.Value : Shoes.Value,
                 new Rectangle(0, 590, 543, 134), source - axis, 590, 543, 134, GraphicsUnit.Pixel);
+        }
+
+        // Die Schaftbreite läuft über einige Zeilen weich von der Kontur
+        // des Strumpfs zur Originalbreite des Leders.
+        private static void FitCuff(int[] pixels, int width, int edge)
+        {
+            (int left, int right) Bounds(int y)
+            {
+                int start = y * width, l = 0, r = width - 1;
+                while (l < r && (pixels[start + l] >>> 24) < 100) l++;
+                while (r > l && (pixels[start + r] >>> 24) < 100) r--;
+                return (l, r);
+            }
+            var (left, right) = Bounds(edge - 1);
+            if (right <= left) return;
+            var row = new int[width];
+            for (int n = 0; n < 36; n++)
+            {
+                int y = edge + n;
+                var (l,r) = Bounds(y);
+                if (r <= l) continue;
+                float t = n / 36f;
+                t *= t * (3 - 2*t);
+                float x0 = left + (l-left)*t, x1 = right + (r-right)*t;
+                Array.Copy(pixels, y*width, row, 0, width);
+                for (int x = 0; x < width; x++)
+                {
+                    float u = l + (x-x0)*(r-l)/(x1-x0);
+                    pixels[y*width+x] = u < l-1 || u > r+1 ? 0 : row[Math.Clamp((int)(u+.5f),0,width-1)];
+                }
+            }
         }
 
         private static int Byte(float value) => Math.Clamp((int)value, 0, 255);
@@ -354,6 +382,10 @@ internal static partial class SantaArt
                 var src = new int[w * h];
                 Marshal.Copy(data.Scan0, src, 0, src.Length);
                 var dst = new int[src.Length];
+                if (legs && i is 1 or 2 or 5)
+                    FitCuff(src, w, i == 2 && c.BootLength.HasValue
+                        ? 554 - 5 * Math.Clamp(c.BootLength.Value, 0, 100)
+                        : i == 1 ? 554 : i == 5 ? 166 : 68);
                 var hair = !legs ? StyleHair(src, w, h, i, c) : null;
                 int cuff = i switch { 0 => 329, 1 => 554, 2 => 68, 4 => 548, 5 => 166, 6 => 582, _ => 573 };
                 if (legs && i == 2 && c.BootLength.HasValue)

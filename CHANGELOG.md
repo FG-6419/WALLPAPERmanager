@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.072 · 2026-12-20 17:32
+
+- Schaftabschluss an die Beinkontur angepasst, offene High Heels mit Knöchelriemchen.
+- Die Überblendung gleicht versetzte Outfitmotive vor dem Mischen an.
+
 ## 1.0.071 · 2026-12-20 17:16
 
 - Der Beinabstand der Weihnachtsfrau bleibt beim Gehen stabil.
