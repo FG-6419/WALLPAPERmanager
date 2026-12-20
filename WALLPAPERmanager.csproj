@@ -15,7 +15,7 @@
     <RootNamespace>WALLPAPERmanager</RootNamespace>
     <!-- Versionierung: bei jeder Änderung zählt die letzte Stelle hoch (1.0.1 wird als 1.0.001 angezeigt).
          Der oberste Eintrag in CHANGELOG.md muss zu dieser Nummer passen, sonst bricht der Build ab. -->
-    <Version>1.0.57</Version>
+    <Version>1.0.58</Version>
     <Product>WALLPAPERmanager</Product>
     <AssemblyTitle>WALLPAPERmanager</AssemblyTitle>
     <Description>Videos und Bilder als Desktop-Hintergrund</Description>
@@ -58,4 +58,10 @@
     <Error Condition="'$(_ClTop)' != '$(_VDisplay)'" Text="Oberster Eintrag in CHANGELOG.md ($(_ClTop)) passt nicht zur Version im Projekt ($(_VDisplay))." />
   </Target>
 
+  <!-- Auch ein normaler Release-Build aktualisiert die feste Autostart-EXE. -->
+  <Target Name="PublishLocalRelease" AfterTargets="Build"
+          Condition="'$(Configuration)' == 'Release' and '$(DesignTimeBuild)' != 'true' and '$(_IsPublishing)' != 'true' and '$(NoBuild)' != 'true' and '$(AutoPublishRelease)' != 'false'">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Publish"
+             Properties="NoBuild=true;AutoPublishRelease=false;PublishSingleFile=true;PublishDir=$(MSBuildProjectDirectory)\publish\" />
+  </Target>
 </Project>

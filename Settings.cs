@@ -147,39 +147,42 @@ public sealed class Settings
     private const string RunName = "WALLPAPERmanager";
     private const string OldRunName = "VideoWallpaper";
 
-    /// <summary>
-    /// Übernimmt einen Autostart-Eintrag unter dem alten Namen und zieht einen vorhandenen Eintrag auf die
-    /// aktuelle Exe nach, falls er auf eine andere zeigt (z. B. einen alten Build-Ordner). Läuft die App selbst
-    /// aus einem Build-Ordner (bin\, bin-test\), bleibt der Eintrag unverändert, damit Test-Builds ihn nicht verbiegen.
-    /// </summary>
+    // Auch beim Start aus bin/… gehört nur die veröffentlichte EXE in den Autostart.
+    private static string? AutostartPath()
+    {
+        string? exe = Environment.ProcessPath;
+        if (exe == null) return null;
+        for (var dir = Directory.GetParent(exe); dir?.Parent != null; dir = dir.Parent)
+        {
+            if (!new[] { "bin", "bin-test", "obj" }.Contains(dir.Name, StringComparer.OrdinalIgnoreCase)) continue;
+            if (!File.Exists(Path.Combine(dir.Parent.FullName, "WALLPAPERmanager.csproj"))) continue;
+            string release = Path.Combine(dir.Parent.FullName, "publish", "WALLPAPERmanager.exe");
+            return File.Exists(release) ? release : null;
+        }
+        return exe;
+    }
+
     public static void MigrateAutostart()
     {
         try
         {
+            var path = AutostartPath();
+            if (path == null) return;
             using var k = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
             if (k == null) return;
-            string self = $"\"{Environment.ProcessPath}\"";
-            if (k.GetValue(OldRunName) is string)
+            bool legacy = k.GetValue(OldRunName) is string;
+            var current = k.GetValue(RunName) as string;
+            if (!legacy && current == null) return;
+            string command = $"\"{path}\"";
+            if (!string.Equals(current, command, StringComparison.OrdinalIgnoreCase))
             {
-                k.DeleteValue(OldRunName, false);
-                k.SetValue(RunName, self);
-                return;
+                k.SetValue(RunName, command);
+                Log.Write($"Autostart aktualisiert: {command}");
             }
-            if (k.GetValue(RunName) is not string current || IsBuildFolder(Environment.ProcessPath)) return;
-            if (!string.Equals(current.Trim().Trim('"'), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
-            {
-                k.SetValue(RunName, self);
-                Log.Write($"Autostart zeigte auf {current}, jetzt {self}");
-            }
+            if (legacy) k.DeleteValue(OldRunName, false);
         }
-        catch { }
+        catch (Exception ex) { Log.Write("Autostart konnte nicht aktualisiert werden: " + ex.Message); }
     }
-
-    private static bool IsBuildFolder(string? exe) =>
-        exe != null && (exe.Contains(@"\bin\", StringComparison.OrdinalIgnoreCase)
-                        || exe.Contains(@"\bin-test\", StringComparison.OrdinalIgnoreCase)
-                        || exe.Contains(@"\obj\", StringComparison.OrdinalIgnoreCase));
-
     public static bool Autostart
     {
         get
@@ -190,7 +193,11 @@ public sealed class Settings
         set
         {
             using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (value) k.SetValue(RunName, $"\"{Environment.ProcessPath}\"");
+            if (value)
+            {
+                var path = AutostartPath() ?? throw new InvalidOperationException("Bitte zuerst einen Release-Build erstellen.");
+                k.SetValue(RunName, $"\"{path}\"");
+            }
             else k.DeleteValue(RunName, false);
         }
     }

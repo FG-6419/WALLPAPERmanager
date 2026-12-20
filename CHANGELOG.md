@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.058 · 2026-12-19 21:03
+
+- Release-Builds aktualisieren automatisch die EXE in publish. Der Autostart verwendet bei lokalen Builds diesen festen Pfad.
+
 ## 1.0.057 · 2026-12-19 21:00
 
 - Breite, Volumen und Höhe der Oberweite sind unabhängig einstellbar. Das Volumen wird mit den Proportionen kopiert.
