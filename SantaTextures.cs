@@ -21,8 +21,15 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     // nutzt der Regler die zweite Hälfte des neuen Bereichs.
     public int BlendPercent() => Math.Clamp(OutfitBlend ?? (TwoPiece ? 0 : Transparency / 2), 0, 100);
     public bool MetallicShoes() => BootMetallic ?? BootMode is 2 or 3;
-    public int Hand(int id) => Accessory is >= 0 and <= 5 || Accessory == 6 && id < 2 ||
-        id == Wardrobe.Waitress && Accessory is >= 7 and <= 9 ? Accessory :
+    internal static bool SupportsItem(int id, int item) => item switch
+    {
+        >= 0 and <= 5 => true,
+        6 => id < 2,
+        >= 7 and <= 9 => id is Wardrobe.Waitress or Wardrobe.Stewardess,
+        >= 10 and <= 12 => id == Wardrobe.Nurse,
+        _ => false
+    };
+    public int Hand(int id) => SupportsItem(id, Accessory) ? Accessory :
         id switch { 0 => 6, 1 or 2 => 3, 3 => 1, 4 => 4, _ => 0 };
     // Alte Schuhnummern bleiben für gespeicherte Figuren und Vorlagen lesbar.
     public bool Boots(int id) => Footwear(id) is 0 or 1 or 4;

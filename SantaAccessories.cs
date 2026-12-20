@@ -17,7 +17,8 @@ internal static partial class SantaArt
         if (item is 0 or 6) return;
         var state = g.Save();
         g.TranslateTransform(x, y);
-        if (item >= 7) DrawTray(g, item);
+        if (item is >= 10 and <= 12) DrawNurseItem(g, item);
+        else if (item is >= 7 and <= 9) DrawTray(g, item);
         else if (item == 5)
         {
             if (pose.Mirror) g.ScaleTransform(-1, 1);

@@ -21,7 +21,10 @@ internal static partial class SantaArt
     {
         public Costume? Outfit;
         public Textures? Textures;
-        public float Extension => ((Outfit?.Legs ?? 100) - 100) * .34f;
+        // Zusätzliche Absatzhöhe oberhalb des bisherigen Maximums darf
+        // bei kurzen Beinen den Platz für die Kniebewegung nicht verkürzen.
+        public float Extension => ((Outfit?.Legs ?? 100) - 100) * .34f
+            + Math.Max(0, (Outfit?.Heel ?? 100) - 200) * (174 * .057f * .006f);
         public float CorsetFit => Outfit?.Corset == true ? 1 :
             Style + 2 < Wardrobe.Bunny ? Math.Clamp(Outfit?.Transparency ?? 0, 0, 100) / 100f : 0;
         public float Phase;      // Schrittphase (Bogenmaß)

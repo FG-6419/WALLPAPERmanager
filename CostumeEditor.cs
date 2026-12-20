@@ -192,14 +192,12 @@ internal sealed partial class CostumeEditor : Form
                         v => Current with { Burgundy = v == 1 });
                 }
                 if (!Wardrobe.Enabled(Index, group)) LabelFor("Dieser Typ ist unter „Figuren“ abgewählt.");
-                var props = List("Ohne", "Lolli", "Blumenstrauß", "Geschenk", "Kranz", "Hasenkopf · Pink");
-                if (Index < 2) props.Items.Add("Sack");
-                // ID 6 gehört dem Sack des Weihnachtsmanns.
-                if (Index == Wardrobe.Waitress)
-                    props.Items.AddRange(new object[] { "Tablett · Bier", "Tablett · Burger und Pommes", "Tablett · Kaffee und Kuchen" });
-                int item = c.Hand(Index);
-                Choice("Hand-Accessoire", props, item >= 7 ? item - 1 : item,
-                    v => Current with { Accessory = Index == Wardrobe.Waitress && v >= 6 ? v + 1 : v });
+                string[] items = { "Ohne", "Lolli", "Blumenstrauß", "Geschenk", "Kranz", "Hasenkopf · Pink", "Sack",
+                    "Tablett · Bier", "Tablett · Burger und Pommes", "Tablett · Kaffee und Kuchen",
+                    "Spritze", "Stethoskop", "Irrigator" };
+                var allowed = Enumerable.Range(0, items.Length).Where(i => Costume.SupportsItem(Index, i)).ToArray();
+                Choice("Hand-Accessoire", List(allowed.Select(i => items[i]).ToArray()),
+                    Array.IndexOf(allowed, c.Hand(Index)), v => Current with { Accessory = allowed[v] });
             }
             LabelFor("Größe auf dem Desktop");
             var size = List($"Vorgabe · {defaultSize} %");
@@ -251,12 +249,12 @@ internal sealed partial class CostumeEditor : Form
             {
                 Slider("Beinversatz X", c.LegOffset, -10, v => Current with { LegOffset = v }, 10);
                 if (Index != Wardrobe.Broom)
-                    Slider("Beinabstand", c.LegSpacing, -50, v => Current with { LegSpacing = v }, 50);
+                    Slider("Beinabstand", c.LegSpacing, -20, v => Current with { LegSpacing = v }, 20);
                 Slider("Beinlänge", c.Legs, 80, v => Current with { Legs = v });
                 Slider("Beindicke", c.Thickness, 60, v => Current with { Thickness = v });
                 if (Index == Wardrobe.Broom || Index < 2)
                     Slider("Stiefelschaft", c.Boot - 100, -100, v => Current with { Boot = v + 100 }, 100);
-                if (Index == Wardrobe.Broom) Slider("Absatzhöhe", c.Heel, 55, v => Current with { Heel = v });
+                if (Index == Wardrobe.Broom) Slider("Absatzhöhe", c.Heel, 55, v => Current with { Heel = v }, 300);
             }
             Slider("Taille", c.Waist, 60, v => Current with { Waist = v });
             Slider("Hüftbreite", c.Hips, 60, v => Current with { Hips = v });
@@ -294,7 +292,7 @@ internal sealed partial class CostumeEditor : Form
                     void UpdateShaft() => shaft.Enabled = caption.Enabled = shoes.SelectedIndex == 0;
                     shoes.SelectedIndexChanged += (_, _) => UpdateShaft();
                     UpdateShaft();
-                    Slider("Absatzhöhe", c.Heel, 55, v => Current with { Heel = v });
+                    Slider("Absatzhöhe", c.Heel, 55, v => Current with { Heel = v }, 300);
                 }
             }
             ComboBox? outfit = null;

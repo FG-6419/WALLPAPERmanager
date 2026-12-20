@@ -144,7 +144,7 @@ internal sealed class FigureCopyDialog : Form
                 dst = dst with { Shoe = to < 2 && src.Footwear(from) >= 2 ? 1 : src.Footwear(from),
                     HeelType = women ? src.HeelType : -1, BootLength = women ? src.BootLength : null,
                     Boot = src.Boot, Heel = women ? src.Heel : dst.Heel,
-                    Accessory = src.Hand(from) switch { 6 when to >= 2 => 0, >= 7 when to != Wardrobe.Waitress => 0, var item => item } };
+                    Accessory = Costume.SupportsItem(to, src.Hand(from)) ? src.Hand(from) : 0 };
             if (women) dst = dst with { TwoPiece = src.TwoPiece,
                 Bikini = Wardrobe.SupportsBikini(to) && src.Bikini,
                 OutfitBlend = Wardrobe.SupportsBikini(to) ? src.OutfitBlend : null };

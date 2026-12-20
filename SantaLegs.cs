@@ -65,7 +65,7 @@ internal static partial class SantaArt
             }
             // Den Abstand um die Körpermitte skalieren, danach beide Beine gemeinsam verschieben.
             float center = bunny ? 54 : 55;
-            float spacing = Math.Clamp(p.Outfit?.LegSpacing ?? 0, -50, 50) / 100f;
+            float spacing = Math.Clamp(p.Outfit?.LegSpacing ?? 0, -20, 20) / 100f;
             hip += (hip - center) * spacing;
             hip += Math.Clamp(p.Outfit?.LegOffset ?? 0, -10, 10) * (style == 0 ? .43f : .30f);
             float ankle = hip + stride * 10 - hop * 1.5f;

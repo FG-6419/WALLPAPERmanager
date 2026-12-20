@@ -15,7 +15,7 @@
     <RootNamespace>WALLPAPERmanager</RootNamespace>
     <!-- Versionierung: bei jeder Änderung zählt die letzte Stelle hoch (1.0.1 wird als 1.0.001 angezeigt).
          Der oberste Eintrag in CHANGELOG.md muss zu dieser Nummer passen, sonst bricht der Build ab. -->
-    <Version>1.0.72</Version>
+    <Version>1.0.73</Version>
     <Product>WALLPAPERmanager</Product>
     <AssemblyTitle>WALLPAPERmanager</AssemblyTitle>
     <Description>Videos und Bilder als Desktop-Hintergrund</Description>

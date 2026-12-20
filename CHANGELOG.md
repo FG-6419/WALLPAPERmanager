@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.073 · 2026-12-20 17:56
+
+- Absatzhöhe bis 300 %, Beinabstand von −20 bis +20 %.
+- Die Stewardess trägt auf Wunsch eines der drei Serviertabletts. Alle Krankenschwestern können Spritze, Stethoskop oder Irrigator in der Hand halten.
+
 ## 1.0.072 · 2026-12-20 17:32
 
 - Schaftabschluss an die Beinkontur angepasst, offene High Heels mit Knöchelriemchen.
