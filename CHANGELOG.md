@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.059 · 2026-12-20 10:21
+
+- Figuren mit vier kombinierbaren Typen, Bunny, separaten Hand-Accessoires und Schuhen.
+
 ## 1.0.058 · 2026-12-19 21:03
 
 - Release-Builds aktualisieren automatisch die EXE in publish. Der Autostart verwendet bei lokalen Builds diesen festen Pfad.

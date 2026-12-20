@@ -19,9 +19,9 @@ internal static partial class SantaArt
 
         var s = g.Save();
         g.TranslateTransform(0, -p.Hop);
-        DrawLegs(g, p, p.Style == Wardrobe.Witch - 2 ? 1 : style + 1, (p.Outfit?.Corset == true ? 69 : 72) + bob - p.Extension);
+        DrawLegs(g, p, style + 1, (p.Style == Wardrobe.Bunny - 2 || p.Outfit?.Corset == true ? 71 : 72) + bob - p.Extension);
 
-        DrawBody(g, p, p.Style == Wardrobe.Witch - 2 ? Wardrobe.Witch : style + 2, 80 + p.Flare * 2, bob - p.Extension);
+        DrawBody(g, p, p.Style + 2, 80 + p.Flare * 2, bob - p.Extension);
         g.Restore(s);
     }
 

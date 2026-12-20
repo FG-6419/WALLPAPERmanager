@@ -67,12 +67,14 @@ internal static partial class SantaArt
         float sway = MathF.Sin(p.Phase) * p.Walk;
         g.TranslateTransform(55, hem + bob);
         g.RotateTransform(sway * 1.4f + p.Wave * (4 + 2 * MathF.Sin(p.Time * 5)));
-        if (index == Wardrobe.Witch)
+        if (index is Wardrobe.Witch or Wardrobe.Bunny)
         {
             var witch = p.Textures!.Body(index, p.Outfit!);
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             float size = hem - 4;
             g.DrawImage(witch, new RectangleF(-.4f * size, -size, .75f * size, size));
+            if (index == Wardrobe.Bunny) DrawAccessory(g, p, index, 22, -19);
+            else DrawAccessory(g, p, index, -16, -16);
             g.Restore(state);
             return;
         }
@@ -81,12 +83,16 @@ internal static partial class SantaArt
         int slot = woman ? index + 1 : index;
         int width = p.Textures == null ? Cuts[slot + 1] - Cuts[slot] : sheet.Width;
         float center = woman ? index switch { 2 => 416, 3 => 1086, _ => 1775 } : Cuts[slot] + width / 2f;
+        bool free = p.Outfit != null && p.Outfit.Hand(index) != 6;
+        if (free) center = Cuts[slot] + (woman ? 400 : 350);
+        else if (!woman) center = Cuts[slot] + 240;
         float height = hem - 4;
         float scale = height / sheet.Height;
         float w = width * scale;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.DrawImage(sheet, new RectangleF((Cuts[slot] - center) * scale, -height, w, height),
             new RectangleF(p.Textures == null ? Cuts[slot] : 0, 0, width, sheet.Height), GraphicsUnit.Pixel);
+        if (free) DrawAccessory(g, p, index, woman ? 28 : 38, woman ? -27 : -34);
         if (p.Wave > 0)
             Sparkle(g, Gold, w / 2 + 3, -height * 0.7f, p.Wave * (4 + MathF.Sin(p.Time * 9)));
         if (index >= 2 && p.Outfit?.Hat != false && !string.IsNullOrEmpty(p.Name))

@@ -8,14 +8,19 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     int Thickness = 100, int ChestHeight = 100, bool Corset = false,
     int ClothMode = 0, int ClothColor = -16777216, int BootMode = 0, int BootColor = -16777216,
     int HairStyle = 0, int HairTone = 0, int HairColor = -12839896,
-    int HatMode = -1, int HatColor = -65536, int ChestVolume = 100);
+    int HatMode = -1, int HatColor = -65536, int ChestVolume = 100, int Accessory = -1, int Shoe = -1)
+{
+    public int Hand(int id) => Accessory is >= 0 and <= 5 || Accessory == 6 && id < 2 ? Accessory :
+        id switch { 0 => 6, 1 or 2 => 3, 3 => 1, 4 => 4, _ => 0 };
+    public int Footwear(int id) => Shoe is 0 or 1 || Shoe == 2 && id >= 2 ? Shoe : id < 2 || id == 3 ? 0 : 1;
+}
 
 public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costume? Red = null,
     Costume? Elf = null, Costume? Wreath = null, Costume? Driver = null,
     Dictionary<int, FigureSlot>? Slots = null)
 {
     public Costume Get(int i) => (i switch { 0 => Sack, 1 => Gift, 2 => Red, 3 => Elf, 4 => Wreath, DriverIndex => Driver, _ => null }) ?? new();
-    public const int DriverIndex = 5, Witch = 6, Broom = 7;
+    public const int DriverIndex = 5, Witch = 6, Broom = 7, Bunny = 8;
     public const int BroomSlot = Settings.MaxSantas + 1;
     public FigureSlot Slot(int number) => Slots?.GetValueOrDefault(number) ?? new();
 
@@ -28,29 +33,51 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
         return this with { Slots = next.Count == 0 ? null : next };
     }
 
+    // Bit 4 trennt die frei kombinierbare Auswahl von den alten Gruppenwerten 0–4.
+    public static int Mask(SantaFigures group) => ((int)group & 16) != 0 ? (int)group & 15 : group switch
+    {
+        SantaFigures.Men => 1, SantaFigures.Women => 2, SantaFigures.Witches => 4,
+        SantaFigures.WomenAndWitches => 6, _ => 3
+    };
+    public static int TypeOf(int id) => id switch { 1 => 0, 3 or 4 => 2, _ => id };
+    private static readonly int[] Types = { 0, 2, Witch, Bunny };
+    public static bool Enabled(int id, SantaFigures group)
+    {
+        int bit = Array.IndexOf(Types, TypeOf(id));
+        return bit >= 0 && (Mask(group) & (1 << bit)) != 0;
+    }
+
     public static int DefaultMotif(int number, SantaFigures group)
     {
         if (number == Settings.MaxSantas) return DriverIndex;
         if (number == BroomSlot) return Broom;
-        if (group == SantaFigures.Witches) return Witch;
-        if (group == SantaFigures.WomenAndWitches)
-            return number % 2 == 0 ? 2 + number / 2 % SantaArt.WomanStyles : Witch;
-        bool woman = group == SantaFigures.Women || group == SantaFigures.Mixed && number % 2 == 1;
-        int n = group == SantaFigures.Mixed ? number / 2 : number;
-        return woman ? 2 + n % SantaArt.WomanStyles : n % 2;
+        var active = Types.Where(id => Enabled(id, group)).ToArray();
+        return active.Length == 0 ? 0 : active[number % active.Length];
     }
 
-    public int Motif(int number, SantaFigures group)
+    public int Motif(int number, SantaFigures group, bool editing = false)
     {
         int selected = Slot(number).Motif;
-        if (group == SantaFigures.WomenAndWitches && selected is 0 or 1)
-            return DefaultMotif(number, group);
-        return number < Settings.MaxSantas && (selected is >= 0 and <= 4 or Witch)
+        return number < Settings.MaxSantas && Enabled(selected, editing ? (SantaFigures)31 : group)
             ? selected : DefaultMotif(number, group);
     }
 
-    public Costume Outfit(int number, int motif) => Slot(number).Outfits?.GetValueOrDefault(motif)
-        ?? (motif == Witch ? new Costume(Stockings: 1, Tint: Color.FromArgb(43, 35, 44).ToArgb()) : Get(motif));
+    public Costume Outfit(int number, int motif)
+    {
+        var saved = Slot(number).Outfits;
+        if (saved?.TryGetValue(motif, out var exact) == true) return exact;
+        // Vor 1.0.059 wurden auch automatische Plätze nach Handmotiv gespeichert.
+        if (saved != null && motif is 0 or 2)
+            foreach (var (old, outfit) in saved)
+                if (TypeOf(old) == motif)
+                    return outfit with { Accessory = outfit.Hand(old), Shoe = outfit.Footwear(old) };
+        return motif switch
+        {
+            Bunny => new Costume(Stockings: 2),
+            Witch => new Costume(Stockings: 1, Tint: Color.FromArgb(43, 35, 44).ToArgb()),
+            _ => Get(motif)
+        };
+    }
 
     public int Size(int number, int fallback) =>
         Settings.SantaPercent(Slot(number).Percent is >= 10 and <= Settings.MaxSantaPercent ? Slot(number).Percent : fallback);
@@ -100,13 +127,22 @@ internal static partial class SantaArt
         public Bitmap Body(int i, Costume c)
         {
             if (body != null && bodyKey == (i, c)) return body;
-            if (i is Wardrobe.Witch or Wardrobe.Broom)
+            if (i <= 4 && c.Hand(i) != 6)
             {
                 body?.Dispose();
-                body = i == Wardrobe.Broom ? BroomBody(c) : WitchBody(c);
+                body = FreeHand(i, c);
                 bodyKey = (i, c);
                 return body;
             }
+            if (i is Wardrobe.Witch or Wardrobe.Broom or Wardrobe.Bunny)
+            {
+                body?.Dispose();
+                body = i == Wardrobe.Broom ? BroomBody(c) : WitchBody(c, i == Wardrobe.Bunny);
+                bodyKey = (i, c);
+                return body;
+            }
+            int original = i;
+            if (i == 1 && c.Hand(i) == 6) i = 0;
             var source = i switch
             {
                 5 when c.Skin == 5 => c.Hat ? DarkDriver.Value : DarkDriverHair.Value,
@@ -140,7 +176,7 @@ internal static partial class SantaArt
                 canvas.DrawImageUnscaled(crop, 0, 0);
             }
             if (c.HairStyle != 0 || c.HairTone != 0 || c.HatMode > 0 || c.Corset || c.ClothMode != 0 || c.ChestVolume != 100 || c.ChestHeight != 100 || c.Chest != 100 || c.Skin != 0 || c.Fabric != 0) Customize(body, i, c, false);
-            bodyKey = (i, c);
+            bodyKey = (original, c);
             return body;
         }
 
@@ -148,8 +184,8 @@ internal static partial class SantaArt
         {
             if (leg != null && legKey == (style, c)) return leg;
             leg?.Dispose();
-            leg = Legs.Value.Clone(new Rectangle(style * 543, 0, 543, 724), PixelFormat.Format32bppArgb);
-            if (c.BootMode != 0 || c.ClothMode != 0 || c.Thickness != 100 || c.Boot != 100 || c.Stockings != 0 || c.Fabric != 0) Customize(leg, style, c, true);
+            leg = Shoes.Value.Clone(new Rectangle(style * 543, 0, 543, 724), PixelFormat.Format32bppArgb);
+            if (style == 0 || c.BootMode != 0 || c.ClothMode != 0 || c.Thickness != 100 || c.Boot != 100 || c.Stockings != 0 || c.Fabric != 0) Customize(leg, style, c, true);
             legKey = (style, c);
             return leg;
         }
@@ -217,8 +253,9 @@ internal static partial class SantaArt
                 Marshal.Copy(data.Scan0, src, 0, src.Length);
                 var dst = new int[src.Length];
                 var hair = !legs ? StyleHair(src, w, h, i, c) : null;
-                int cuff = i switch { 0 => 400, 2 => 529, _ => 286 };
-                int edge = Math.Clamp(cuff - (c.Boot - 100) * 2, 80, 565);
+                int cuff = i switch { 0 => 329, 1 => 554, 2 => 68, _ => 573 };
+                int edge = i == 3 ? cuff : Math.Clamp(cuff + (i == 0 && c.Footwear(0) == 0 ? 125 : 0)
+                    - (int)((c.Boot - 100) * (i == 2 ? .5f : 2f)), 16, 565);
                 var tint = Color.FromArgb(c.Tint);
                 var skin = c.Skin switch
                 {
@@ -272,8 +309,8 @@ internal static partial class SantaArt
                         if ((pixel >>> 24) == 0) continue;
                         float r = pixel >> 16 & 255, g = pixel >> 8 & 255, b = pixel & 255;
                         // Unter der Spitzenkante übernehmen die beweglichen Oberschenkel.
-                        if (c.Corset && !legs && i is >= 2 and <= 4 && sy > 641 && sx > center - 163 &&
-                            (i == 3 ? r > g : g > r * .29f && g > b)) continue;
+                        if (c.Corset && !legs && i == 2 && sy > 635 && sx > 230 &&
+                            r > g * 1.12f && g > r * .42f && g > b) continue;
                         bool sock = legs && i != 0 && sy < cuff;
                         if (hair != null && hair[sy * w + sx]) { /* Bereits eingefärbt. */ }
                         else if (!legs && c.Hat && HatCloth(i, sx, sy, r, g, b))
@@ -285,23 +322,22 @@ internal static partial class SantaArt
                         else if (sock && c.Stockings != 0)
                         {
                             // Eine durchgehende Rundung ersetzt die gemalten Zuckerstangenstreifen.
-                            float axis = i == 2 ? 218 - sy * .06f : 237 - sy * .09f;
+                            float axis = axisX;
                             float light = Math.Clamp(1.05f - .35f * Square((sx - axis - 12) / 75), .52f, 1.05f);
                             var color = c.Stockings == 2 ? skin : tint;
                             r = color.R * light; g = color.G * light; b = color.B * light;
                         }
-                        else if (!legs && c.Skin is > 0 and < 5 && r > g && g > b && g > r * .39f && b > g * .53f
-                            && (IsSkin(i, sx, sy, r, g, b) || c.Corset && sy > 240 &&
+                        else if (!legs && c.Skin is > 0 and <= 5 && (c.Skin != 5 || i == 2) && r > g && g > b && g > r * .39f && b > g * .53f
+                            && (i == 2 && sy > 260 || IsSkin(i, sx, sy, r, g, b) || c.Corset && sy > 240 &&
                                 (i == 5 ? sx is > 810 and < 1280 && sy < 630 : sy > 645 || sx < center || i == 3 && sx > 515)))
                         {
                             float light = (.55f * r + .45f * g) / 208;
                             r = skin.R * light; g = skin.G * light; b = skin.B * light;
                         }
-                        else if (legs && c.BootMode != 0 && sy >= (i == 0 ? 505 : cuff))
+                        else if (legs && c.BootMode != 0 && sy >= (i == 0 ? 405 : cuff))
                         {
                             float light = (r + g + b) / 3;
-                            light = i == 3 ? MathF.Pow(light / 255, 3) * 1.35f :
-                                MathF.Sqrt(light / (i == 2 ? 80 : 68));
+                            light = MathF.Sqrt(light / 68);
                             Dye(c.BootMode, c.BootColor, light, sx, sy, ref r, ref g, ref b);
                         }
                         else if ((c.Fabric != 0 || c.ClothMode != 0) && (!legs || i == 0 && sy < cuff)

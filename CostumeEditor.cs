@@ -5,7 +5,7 @@ namespace WALLPAPERmanager;
 internal sealed class CostumeEditor : Form
 {
     public Wardrobe Result { get; private set; }
-    private static readonly string[] Motifs = { "Mann · Sack", "Mann · Geschenk", "Frau · Geschenk", "Elfe · Lolli", "Frau · Kranz", "Schlittenfahrerin", "Hexe", "Hexe auf dem Besen" };
+    private static readonly string[] Motifs = { "Weihnachtsmann", "Weihnachtsmann", "Weihnachtsfrau", "Weihnachtsfrau", "Weihnachtsfrau", "Schlittenfahrerin", "Hexe", "Hexe auf dem Besen", "Bunny" };
     private readonly ComboBox figure = List();
     private readonly SantaFigures group;
     private readonly int defaultSize;
@@ -19,7 +19,7 @@ internal sealed class CostumeEditor : Form
     private readonly ComboBox section = List("Figur und Größe", "Aussehen", "Kleidung und Schuhe", "Proportionen");
     private float time;
     private int Number => figure.SelectedIndex;
-    private int Index => Result.Motif(Number, group);
+    private int Index => Result.Motif(Number, group, true);
     private FigureSlot Slot => Result.Slot(Number);
     private Costume Current => Result.Outfit(Number, Index);
     private bool Witch => Index is Wardrobe.Witch or Wardrobe.Broom;
@@ -44,7 +44,7 @@ internal sealed class CostumeEditor : Form
         figure.IntegralHeight = false;
         figure.DropDownHeight = 340;
         names = text.Split(new[] { ',', ';' }, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        Text = "Weihnachten · Figuren bearbeiten";
+        Text = "Figuren bearbeiten";
         Font = new Font("Segoe UI", 10);
         StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(820, 650);
@@ -97,7 +97,7 @@ internal sealed class CostumeEditor : Form
     {
         if (number == Wardrobe.BroomSlot) return Motifs[Wardrobe.Broom] + (broomEnabled ? "" : " (inaktiv)");
         if (number == Settings.MaxSantas) return Motifs[5] + (sleighEnabled ? "" : " (inaktiv)");
-        return $"{number + 1:00}   {Motifs[Result.Motif(number, group)]}" + (number < activeCount ? "" : " (inaktiv)");
+        return $"{number + 1:00}   {Motifs[Result.Motif(number, group, true)]}" + (number < activeCount && Wardrobe.Enabled(Result.Motif(number, group, true), group) ? "" : " (inaktiv)");
     }
 
     private void UpdateSlot(FigureSlot slot)
@@ -164,11 +164,9 @@ internal sealed class CostumeEditor : Form
             if (Number < Settings.MaxSantas)
             {
                 LabelFor("Motiv");
-                int[] ids = group == SantaFigures.WomenAndWitches
-                    ? new[] { -1, 2, 3, 4, Wardrobe.Witch }
-                    : new[] { -1, 0, 1, 2, 3, 4, Wardrobe.Witch };
+                int[] ids = { -1, 0, 2, Wardrobe.Witch, Wardrobe.Bunny };
                 var motif = List(ids.Select(id => id == -1 ? $"Vorgabe · {Motifs[Wardrobe.DefaultMotif(Number, group)]}" : Motifs[id]).ToArray());
-                motif.SelectedIndex = Math.Max(0, Array.IndexOf(ids, Slot.Motif));
+                motif.SelectedIndex = Math.Max(0, Array.IndexOf(ids, Wardrobe.TypeOf(Slot.Motif)));
                 motif.SelectedIndexChanged += (_, _) =>
                 {
                     if (motif.SelectedIndex < 0) return;
@@ -176,6 +174,10 @@ internal sealed class CostumeEditor : Form
                     Populate();
                 };
                 controls.Controls.Add(motif);
+                if (!Wardrobe.Enabled(Index, group)) LabelFor("Dieser Typ ist unter „Figuren“ abgewählt.");
+                var props = List("Ohne", "Lolli", "Blumenstrauß", "Geschenk", "Kranz", "Playmate-Schild");
+                if (Index < 2) props.Items.Add("Sack");
+                Choice("Hand-Accessoire", props, c.Hand(Index), v => Current with { Accessory = v });
             }
             LabelFor("Größe auf dem Desktop");
             var size = List($"Vorgabe · {defaultSize} %");
@@ -203,7 +205,7 @@ internal sealed class CostumeEditor : Form
             {
                 Skin = v, HairTone = Current.HairTone == 0 ? natural : Current.HairTone
             });
-            var styles = Witch || Index is 0 or 1 or 3 ? List("Original", "Schmal", "Voluminös") :
+            var styles = Witch || Index is Wardrobe.Bunny or 0 or 1 or 3 ? List("Original", "Schmal", "Voluminös") :
                 List("Original", "Kurz", "Voluminös", "Seitenzopf");
             Choice("Frisur", styles, c.HairStyle, v => Current with { HairStyle = v });
             var colors = List("Schwarz", "Braun", "Blond", "Kupfer", "Silbergrau", "Eigene Farbe");
@@ -214,12 +216,12 @@ internal sealed class CostumeEditor : Form
                 colors.SelectedIndex = 5;
                 return Current with { HairColor = value };
             });
-            var hat = new CheckBox { Text = Witch ? "Hexenhut anzeigen" : "Mütze anzeigen", Checked = c.Hat, AutoSize = true };
+            var hat = new CheckBox { Text = Index == Wardrobe.Bunny ? "Hasenohren anzeigen" : Witch ? "Hexenhut anzeigen" : "Mütze anzeigen", Checked = c.Hat, AutoSize = true };
             hat.CheckedChanged += (_, _) => Change(Current with { Hat = hat.Checked });
             controls.Controls.Add(hat);
-            int mode = c.HatMode < 0 ? (Index == 5 ? 0 : c.ClothMode) : c.HatMode;
+            int mode = c.HatMode < 0 ? (Index >= 5 ? 0 : c.ClothMode) : c.HatMode;
             int color = c.HatMode < 0 ? c.ClothColor : c.HatColor;
-            Palette(Witch ? "Hutfarbe" : "Mützenfarbe", mode, v => Current with { HatMode = v, HatColor = Current.HatMode < 0 ? color : Current.HatColor },
+            Palette(Index == Wardrobe.Bunny ? "Ohrenfarbe" : Witch ? "Hutfarbe" : "Mützenfarbe", mode, v => Current with { HatMode = v, HatColor = Current.HatMode < 0 ? color : Current.HatColor },
                 () => Current.HatMode < 0 ? color : Current.HatColor, v => Current with { HatMode = 1, HatColor = v });
         }
         else if (section.SelectedIndex == 3)
@@ -228,7 +230,7 @@ internal sealed class CostumeEditor : Form
             {
                 Slider("Beinlänge", c.Legs, 80, v => Current with { Legs = v });
                 Slider("Beindicke", c.Thickness, 60, v => Current with { Thickness = v });
-                Slider("Stiefelschaft", c.Boot, Index == 3 ? 85 : 65, v => Current with { Boot = v });
+                if (Index == Wardrobe.Broom || c.Footwear(Index) != 2) Slider("Stiefelschaft", c.Boot, Index == 3 ? 85 : 65, v => Current with { Boot = v });
                 if (Index >= 2) Slider("Absatzhöhe", c.Heel, 55, v => Current with { Heel = v });
             }
             Slider(Index < 2 ? "Brustbreite" : "Breite der Oberweite", c.Chest, 75, v => Current with { Chest = v });
@@ -241,21 +243,27 @@ internal sealed class CostumeEditor : Form
         }
         else
         {
-            if (Index >= 2)
-                Choice("Kleidung", List(Witch ? "Hexenkleid" : "Weihnachtskleid", "Dessous · Corsage und Shorts"), c.Corset ? 1 : 0,
+            if (Number < Settings.MaxSantas)
+            {
+                var shoes = List("Kurzer Stiefel", "Langer Stiefel");
+                if (Index >= 2) shoes.Items.Add("High Heel");
+                Choice("Schuhtyp", shoes, c.Footwear(Index), v => Current with { Shoe = v });
+            }
+            if (Index >= 2 && Index != Wardrobe.Bunny)
+                Choice("Kleidung", List(Witch ? "Hexenkleid" : "Festkleid", "Dessous · Corsage und Shorts"), c.Corset ? 1 : 0,
                     v => Current with { Corset = v == 1 });
             Palette("Kleidungsfarbe", c.ClothMode, v => Current with
             {
                 ClothMode = v,
-                HatMode = Current.HatMode < 0 ? (Index == 5 ? 0 : Current.ClothMode) : Current.HatMode,
+                HatMode = Current.HatMode < 0 ? (Index >= 5 ? 0 : Current.ClothMode) : Current.HatMode,
                 HatColor = Current.HatMode < 0 ? Current.ClothColor : Current.HatColor
-            }, () => Current.ClothColor, v => Current with { ClothColor = v, HatMode = Current.HatMode < 0 ? (Index == 5 ? 0 : Current.ClothMode) : Current.HatMode,
+            }, () => Current.ClothColor, v => Current with { ClothColor = v, HatMode = Current.HatMode < 0 ? (Index >= 5 ? 0 : Current.ClothMode) : Current.HatMode,
                     HatColor = Current.HatMode < 0 ? Current.ClothColor : Current.HatColor });
             Choice("Stoff", List("Original", "Matt", "Glänzend"), c.Fabric, v => Current with { Fabric = v });
-            if (Index != 5) Palette("Stiefelfarbe", c.BootMode, v => Current with { BootMode = v },
+            if (Index != 5) Palette("Schuhfarbe", c.BootMode, v => Current with { BootMode = v },
                 () => Current.BootColor, v => Current with { BootColor = v });
         }
-        if (section.SelectedIndex == 2 && (Index is >= 2 and <= 4 || Witch))
+        if (section.SelectedIndex == 2 && (Index is >= 2 and <= 4 || Witch || Index == Wardrobe.Bunny))
         {
             var socks = List("Original", "Einfarbig", "Ohne Strümpfe");
             Choice("Strümpfe", socks, c.Stockings, v => Current with { Stockings = v });

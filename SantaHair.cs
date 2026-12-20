@@ -7,7 +7,7 @@ internal static partial class SantaArt
 {
     internal sealed partial class Textures
     {
-        public static int NaturalTone(int i, int skin) => i < 2 ? 5 : i is Wardrobe.Witch or Wardrobe.Broom || skin == 5 ? 1 :
+        public static int NaturalTone(int i, int skin) => i < 2 ? 5 : i is Wardrobe.Witch or Wardrobe.Broom or Wardrobe.Bunny || skin == 5 ? 1 :
             i switch { 3 => 3, 4 => 4, _ => 2 };
 
         private static bool HatCloth(int i, int x, int y, float r, float g, float b)

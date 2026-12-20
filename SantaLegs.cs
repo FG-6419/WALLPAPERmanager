@@ -10,10 +10,10 @@ internal static partial class SantaArt
     private record struct Rig(int Hip, int Knee, int Ankle, float Scale);
     private static readonly Rig[] Rigs =
     {
-        new(249, 226, 216, .045f),
-        new(778, 760, 760, .057f),
-        new(1310, 1285, 1287, .057f),
-        new(1860, 1830, 1844, .057f)
+        new(278, 262, 265, .045f),
+        new(830, 778, 787, .057f),
+        new(1336, 1320, 1298, .057f),
+        new(1846, 1805, 1810, .057f)
     };
 
     private static readonly Lazy<ImageAttributes> FarLeg = new(() =>
@@ -27,6 +27,8 @@ internal static partial class SantaArt
     {
         var mode = g.InterpolationMode;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        if (p.Outfit != null && p.Textures != null)
+            style = style == 0 ? 0 : 1 + p.Outfit.Footwear(p.Style + 2);
         var rig = Rigs[style];
         var image = p.Textures?.Leg(style, p.Outfit!) ?? Legs.Value;
         int sourceX = p.Textures == null ? style * 543 : 0;
@@ -40,8 +42,8 @@ internal static partial class SantaArt
             float lift = MathF.Max(0, -side * MathF.Cos(p.Phase)) * p.Walk;
             float hop = MathF.Min(5, p.Hop) * (side > 0 ? 1 : .2f);
             float hip = 55 + side * spread;
-            if (style != 0 && p.Outfit?.Corset == true)
-                hip = 55 + side * 4.8f * Math.Min(1.45f, thickness);
+            if (style != 0 && (p.Outfit?.Corset == true || p.Style == Wardrobe.Bunny - 2))
+                hip = 55 + side * 7.3f * Math.Min(1.45f, thickness);
             float ankle = hip + stride * 10 - hop * 1.5f;
             float ankleY = 114 - foot - lift * 5 - hop;
             float knee = (hip + ankle) / 2 + lift * 5 + hop;

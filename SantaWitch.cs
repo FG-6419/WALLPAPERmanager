@@ -31,15 +31,23 @@ internal static partial class SantaArt
 
     internal sealed partial class Textures
     {
-        private static Bitmap WitchBody(Costume c)
+        private static Bitmap WitchBody(Costume c, bool bunny)
         {
             // Der Kopf des zweiten Motivs liegt 28 Pixel weiter links.
             var result = new Bitmap(768, 1024);
             using (var g = Graphics.FromImage(result))
             {
-                g.SetClip(new Rectangle(c.Hat ? 0 : 28, 0, c.Hat ? 768 : 740, 1024));
-                var sheet = c.Corset ? WitchCorset : WitchSheet;
-                g.DrawImageUnscaled(sheet.Value, c.Hat ? 0 : -740, 0);
+                if (bunny)
+                {
+                    int left = c.Hat ? 80 : 741;
+                    g.DrawImage(BunnySheet.Value, new Rectangle(55, 0, 670, 1024), left, 0, 670, 980, GraphicsUnit.Pixel);
+                }
+                else
+                {
+                    g.SetClip(new Rectangle(c.Hat ? 0 : 28, 0, c.Hat ? 768 : 740, 1024));
+                    var sheet = c.Corset ? WitchCorset : WitchSheet;
+                    g.DrawImageUnscaled(sheet.Value, c.Hat ? 0 : -740, 0);
+                }
             }
             if (c.ChestVolume == 100 && c.Chest == 100 && c.ChestHeight == 100 && c.HairStyle == 0 && c.HairTone <= 1 &&
                 c.ClothMode == 0 && c.HatMode <= 0 && c.Skin == 0 && c.Fabric == 0) return result;
@@ -58,15 +66,17 @@ internal static partial class SantaArt
                 for (int y = 0; y < 1024; y++)
                 for (int x = 0; x < 768; x++)
                 {
-                    float band = Math.Max(0, 1 - Square((y - 563) / 179f));
-                    float weight = band * Math.Clamp((x - 295) / 90f, 0, 1) * Math.Clamp((743 - x) / 123f, 0, 1);
+                    float band = Math.Max(0, 1 - Square((y - (bunny ? 613 : 563)) / 179f));
+                    float weight = band * Math.Clamp((x - (bunny ? 240 : 295)) / 90f, 0, 1) * Math.Clamp(((bunny ? 606 : 743) - x) / 123f, 0, 1);
                     int sy = y + (int)(weight * (c.ChestHeight - 100) * .43f);
-                    int sx = (int)MathF.Round(x - weight * (x - 475) * (c.Chest - 100) * .0036f);
+                    int sx = (int)MathF.Round(x - weight * (x - (bunny ? 415 : 475)) * (c.Chest - 100) * .0036f);
                     if (c.ChestVolume != 100)
-                        ShapeVolume(ref sx, ref sy, c.ChestVolume, 516, 565, 238, 164);
-                    bool hat = c.Hat && (y < 202 || y < 250 && x > 350 && y < 208 + (x - 350) * .45f ||
+                        ShapeVolume(ref sx, ref sy, c.ChestVolume, bunny ? 420 : 516, bunny ? 613 : 565, bunny ? 155 : 238, 164);
+                    bool hat = bunny ? c.Hat && y < 202 : c.Hat && (y < 202 || y < 250 && x > 350 && y < 208 + (x - 350) * .45f ||
                         y < 384 && (x < 350 - (y - 200) * .45f || x > 528 + (y - 230) * .35f));
-                    if (!hat && c.HairStyle != 0 && y > 235 && y < 479 && x < 361)
+                    if (bunny && !hat && c.HairStyle != 0 && y is > 175 and < 300)
+                        sx += (int)((x - 400) * (c.HairStyle == 1 ? .13f : -.13f) * (1 - Square((y - 238) / 63f)));
+                    if (!bunny && !hat && c.HairStyle != 0 && y > 235 && y < 479 && x < 361)
                     {
                         float blend = 1 - Square((y - 357) / 122f);
                         sx += (int)((361 - x) * blend * (c.HairStyle == 1 ? -.23f : .23f));
@@ -88,7 +98,7 @@ internal static partial class SantaArt
                             r = tone.R * shade; g = tone.G * shade; b = tone.B * shade;
                         }
                     }
-                    else if (sy < 425 || sy < 810 && sx is > 240 and < 360 && b < g * 1.27f ||
+                    else if (bunny ? sy < 287 : sy < 425 || sy < 810 && sx is > 240 and < 360 && b < g * 1.27f ||
                         sy < 563 && sx is > 480 and < 668 && b < g * 1.3f)
                     {
                         dst[y * 768 + x] = HairShade(pixel, 1, c);

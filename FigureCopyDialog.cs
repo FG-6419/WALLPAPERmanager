@@ -5,7 +5,7 @@ internal sealed class FigureCopyDialog : Form
     private readonly CheckedListBox targets = new() { Dock = DockStyle.Fill, CheckOnClick = true, IntegralHeight = false };
     private readonly CheckBox size = Option("Größe");
     private readonly CheckBox appearance = Option("Aussehen");
-    private readonly CheckBox clothing = Option("Kleidung und Schuhe");
+    private readonly CheckBox clothing = Option("Kleidung, Schuhe und Accessoires");
     private readonly CheckBox proportions = Option("Proportionen");
     private readonly CheckBox motif = Option("Laufmotiv ersetzen", false);
     private readonly Button apply = new() { AutoSize = true, Enabled = false };
@@ -41,7 +41,7 @@ internal sealed class FigureCopyDialog : Form
         CancelButton = cancel;
         Controls.AddRange(new Control[] { targets, shortcuts, choices, heading, footer });
 
-        int from = initial.Motif(source, group);
+        int from = initial.Motif(source, group, true);
         for (int n = 0; n <= Wardrobe.BroomSlot; n++)
             if (n != source) targets.Items.Add(new Target(n, title(n)));
         void Shortcut(string caption, Func<int, bool> match)
@@ -61,7 +61,7 @@ internal sealed class FigureCopyDialog : Form
         }
         Shortcut("Aktive Läufer", n => n < count);
         Shortcut("Alle Läufer", n => n < Settings.MaxSantas);
-        Shortcut("Gleiches Motiv", n => initial.Motif(n, group) == from);
+        Shortcut("Gleiches Motiv", n => Wardrobe.TypeOf(initial.Motif(n, group, true)) == Wardrobe.TypeOf(from));
         Shortcut("Keine", _ => false);
 
         choices.Controls.Add(new Label { Text = "Was übernehmen?", AutoSize = true, Height = 30 });
@@ -98,7 +98,7 @@ internal sealed class FigureCopyDialog : Form
                 int n = target.Number;
                 var slot = initial.Slot(n);
                 bool replace = motif.Checked && source < Settings.MaxSantas && n < Settings.MaxSantas;
-                int to = replace ? from : initial.Motif(n, group);
+                int to = replace ? from : initial.Motif(n, group, true);
                 if (replace) slot = slot with { Motif = from };
                 if (size.Checked) slot = slot with { Percent = initial.Slot(source).Percent };
                 if (appearance.Checked || clothing.Checked || proportions.Checked)
@@ -138,7 +138,10 @@ internal sealed class FigureCopyDialog : Form
         if (clothing.Checked)
         {
             dst = dst with { Fabric = src.Fabric, ClothMode = src.ClothMode, ClothColor = src.ClothColor };
-            if (women) dst = dst with { Corset = src.Corset };
+            if (from is not (5 or 7) && to is not (5 or 7))
+                dst = dst with { Shoe = to < 2 && src.Footwear(from) == 2 ? 1 : src.Footwear(from),
+                    Accessory = to >= 2 && src.Hand(from) == 6 ? 0 : src.Hand(from) };
+            if (women && to != Wardrobe.Bunny) dst = dst with { Corset = src.Corset };
             if (legs) dst = dst with { BootMode = src.BootMode, BootColor = src.BootColor };
             if (women && legs) dst = dst with { Stockings = src.Stockings, Tint = src.Tint };
         }

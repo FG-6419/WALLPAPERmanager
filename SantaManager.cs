@@ -7,7 +7,7 @@ using Timer = System.Windows.Forms.Timer;
 namespace WALLPAPERmanager;
 
 /// <summary>
-/// Kleine Weihnachtsmänner, die zufällig über den Desktop wandern, und ein Schlitten, der ab und zu vorbeifliegt.
+/// Kleine Figuren, die zufällig über den Desktop wandern, und ein Schlitten, der ab und zu vorbeifliegt.
 /// Läuft im UI-Thread, unabhängig vom gewählten Hintergrund. Steht still, solange der Desktop nicht zu sehen ist.
 /// </summary>
 internal sealed class SantaManager : IDisposable
@@ -29,14 +29,14 @@ internal sealed class SantaManager : IDisposable
     {
         if ((!s.SantaEnabled && !s.FlyingWitch) || s.DesktopInactive) { Clear(); return; }
         var owner = DesktopOwner();
-        if (owner == IntPtr.Zero) { Clear(); Log.Write("Weihnachtsmänner: Desktop nicht gefunden"); return; }
+        if (owner == IntPtr.Zero) { Clear(); Log.Write("Figuren: Desktop nicht gefunden"); return; }
         var areas = (s.AllMonitors ? Screen.AllScreens : new[] { Screen.PrimaryScreen! }).Select(x => x.WorkingArea).ToArray();
         var costumes = s.Costumes ?? new();
         string key = $"{System.Text.Json.JsonSerializer.Serialize(costumes)}|{owner}|{s.SantaEnabled}|{s.FlyingWitch}|{s.SantaCount}|{s.SantaSleigh}|{s.SantaSize}|{s.SantaFigures}|{s.SantaNames}|{string.Join(";", areas)}";
         if (key == _key && _figures.All(f => f.Alive)) return;
         Clear();
         _key = key;
-        int count = s.SantaEnabled ? Math.Clamp(s.SantaCount, 1, Settings.MaxSantas) : 0;
+        int count = s.SantaEnabled && Wardrobe.Mask(s.SantaFigures) != 0 ? Math.Clamp(s.SantaCount, 1, Settings.MaxSantas) : 0;
         var names = (s.SantaNames ?? "").Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         // Nur identische Motive mit gleichem Outfit teilen sich die vorbereiteten Bilder.
         for (int number = 0; number <= Wardrobe.BroomSlot; number++)
@@ -61,7 +61,7 @@ internal sealed class SantaManager : IDisposable
         void Add(Figure f)
         {
             if (f.Create(owner)) _figures.Add(f);
-            else { Log.Write("Weihnachtsmann-Fenster konnte nicht angelegt werden"); f.Dispose(); }
+            else { Log.Write("Figur-Fenster konnte nicht angelegt werden"); f.Dispose(); }
         }
     }
 
@@ -92,7 +92,7 @@ internal sealed class SantaManager : IDisposable
         float dt = (float)Math.Min(0.1, now - _last);   // nach Aussetzern nicht springen
         _last = now;
         try { foreach (var f in _figures) f.Step(dt); }
-        catch (Exception ex) { Log.Write("Weihnachtsmänner angehalten: " + ex); Clear(); }
+        catch (Exception ex) { Log.Write("Figuren angehalten: " + ex); Clear(); }
     }
 
     private void Clear()
@@ -163,7 +163,7 @@ internal sealed class SantaManager : IDisposable
         {
             CreateHandle(new CreateParams
             {
-                Caption = "WALLPAPERmanager Weihnachtsmann",
+                Caption = "WALLPAPERmanager Figur",
                 Parent = owner,   // bei WS_POPUP: Besitzer
                 Style = unchecked((int)0x80000000) /*WS_POPUP*/,
                 // durchklickbar, ohne Taskleisten-Eintrag, nie aktiv

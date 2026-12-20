@@ -1070,7 +1070,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         menu.Items.Add(new ToolStripSeparator());
 
         // Weihnachtsmänner: unabhängig vom Hintergrund
-        var miSanta = new ToolStripMenuItem("Weihnachtsfiguren auf dem Desktop", null, (_, _) => SetSantaEnabled(!_s.SantaEnabled));
+        var miSanta = new ToolStripMenuItem("Figuren auf dem Desktop", null, (_, _) => SetSantaEnabled(!_s.SantaEnabled));
         menu.Opening += (_, _) => miSanta.Checked = _s.SantaEnabled;
 
         // Notizen: unabhängig vom Hintergrund, eigene Datei

@@ -61,11 +61,12 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _chkPerDesktop = Check("Für jeden Windows-Desktop eigene Auswahl merken");
     private readonly TableLayoutPanel _tblDesktops = new() { AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 4, 0, 4) };
     private readonly List<(Guid Desktop, ComboBox Combo, int Initial, List<DesktopChoice> Choices)> _desktopRows = new();
-    private readonly CheckBox _chkSanta = Check("Weihnachtsfiguren über den Desktop wandern lassen");
+    private readonly CheckBox _chkSanta = Check("Figuren über den Desktop wandern lassen");
     private readonly CheckBox _chkFlyingWitch = Check("Hexe auf dem Besen vorbeifliegen lassen");
     private readonly CheckBox _chkSleigh = Check("Ab und zu fliegt ein Schlitten mit Rentieren vorbei");
     private readonly NumericUpDown _numSantas = new() { Minimum = 1, Maximum = Settings.MaxSantas, Width = 70 };
-    private readonly ComboBox _cmbSantaFigures = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 310 };
+    private readonly CheckBox[] _types = { Check("Weihnachtsmann"), Check("Weihnachtsfrau"), Check("Hexe"), Check("Bunny") };
+    private SantaFigures SelectedTypes => (SantaFigures)(16 | _types.Select((box, i) => box.Checked ? 1 << i : 0).Sum());
     private readonly TextBox _txtSantaNames = new() { Width = 240, MaxLength = 200 };
     private readonly ComboBox _cmbSantaSize = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
     private readonly CheckBox _chkSound = Check("Ton abspielen");
@@ -97,7 +98,7 @@ internal sealed class SettingsForm : Form
         AddPage("", "Darstellung", PageDisplay());
         AddPage("", "Pinwand", PagePinboard());
         AddPage("", "Szenen", PageScenes());
-        AddPage("\uE734", "Weihnachten", PageChristmas());
+        AddPage("\uE734", "Figuren", PageFigures());
         AddPage("", "Ton", PageSound());
         AddPage("", "Energie sparen", PageEnergy());
         AddPage("", "Info", PageInfo());
@@ -215,11 +216,11 @@ internal sealed class SettingsForm : Form
     {
         var p = Page("Desktops");
         p.Controls.Add(_chkPerDesktop);
-        p.Controls.Add(Hint("Gemeint sind die virtuellen Desktops von Windows (Win + Tab). Wechselst du den Desktop, zeigt die App, was du dort zuletzt gewählt hast – Hintergrund, Notizen an oder aus, Weihnachtsfiguren, angehaltene Rahmen und Zeitlupe. " +
+        p.Controls.Add(Hint("Gemeint sind die virtuellen Desktops von Windows (Win + Tab). Wechselst du den Desktop, zeigt die App, was du dort zuletzt gewählt hast – Hintergrund, Notizen an oder aus, Figuren, angehaltene Rahmen und Zeitlupe. " +
                             "Alles, was du über Tray-Menü, Wallpaper-Sammlung oder Einstellungen wählst, gilt dann nur für den gerade aktiven Desktop. Ton, Bildrate, Monitore und Energie sparen gelten überall. Aus: überall dasselbe."));
         p.Controls.Add(Section("Was läuft wo?"));
         p.Controls.Add(_tblDesktops);
-        p.Controls.Add(Hint("Zur Wahl stehen die Konfigurationen aus der Wallpaper-Sammlung, der normale Windows-Hintergrund oder „App hier nicht aktiv“ – dann gibt es auf diesem Desktop auch keine Notizen und keine Weihnachtsfiguren.\n" +
+        p.Controls.Add(Hint("Zur Wahl stehen die Konfigurationen aus der Wallpaper-Sammlung, der normale Windows-Hintergrund oder „App hier nicht aktiv“ – dann gibt es auf diesem Desktop auch keine Notizen und keine Figuren.\n" +
                             "Ein neuer Desktop übernimmt beim ersten Besuch den gerade laufenden Hintergrund."));
         return p;
     }
@@ -342,14 +343,14 @@ internal sealed class SettingsForm : Form
         return p;
     }
 
-    private Control PageChristmas()
+    private Control PageFigures()
     {
-        var p = Page("Weihnachten");
+        var p = Page("Figuren");
         p.Controls.Add(_chkSanta);
-        p.Controls.Add(Hint("Weihnachtsmänner, Weihnachtsfrauen und Hexen kommen vom Bildschirmrand, spazieren kreuz und quer über den Desktop, bleiben stehen und grüßen. " +
+        p.Controls.Add(Hint("Die Figuren kommen vom Bildschirmrand, spazieren kreuz und quer über den Desktop, bleiben stehen und grüßen. " +
                             "Sie laufen über jedem Hintergrund, hinter deinen Fenstern und lassen sich durchklicken. Schnell ein- und ausschalten geht auch im Tray-Menü."));
-        _cmbSantaFigures.Items.AddRange(new object[] { "Gemischt", "Nur Weihnachtsmänner", "Nur Weihnachtsfrauen", "Nur Hexen", "Nur Weihnachtsfrauen und Hexen" });
-        p.Controls.Add(Row(new Label { Text = "Vorgabe:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _cmbSantaFigures));
+        p.Controls.Add(Row(new Label { Text = "Aktive Typen", AutoSize = true }, _types[0], _types[1]));
+        p.Controls.Add(Row(_types[2], _types[3]));
         p.Controls.Add(Row(new Label { Text = "Anzahl:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _numSantas));
         _cmbSantaSize.Format += (_, e) => e.Value = $"{e.ListItem} %";
         _cmbSantaSize.FormattingEnabled = true;
@@ -362,14 +363,14 @@ internal sealed class SettingsForm : Form
         edit.Click += (_, _) =>
         {
             using var editor = new CostumeEditor(_s.Costumes ?? new(), _txtSantaNames.Text,
-                (SantaFigures)_cmbSantaFigures.SelectedIndex, _chkSanta.Checked ? (int)_numSantas.Value : 0,
+                SelectedTypes, _chkSanta.Checked && Wardrobe.Mask(SelectedTypes) != 0 ? (int)_numSantas.Value : 0,
                 (int)(_cmbSantaSize.SelectedItem ?? 100), _chkSanta.Checked && _chkSleigh.Checked, _chkFlyingWitch.Checked);
             if (editor.ShowDialog(this) != DialogResult.OK) return;
             _s.Costumes = editor.Result;
             Changed();
         };
         p.Controls.Add(edit);
-        p.Controls.Add(Hint("Die ersten Plätze bis zur gewählten Anzahl sind aktiv. Eigene Größen bleiben erhalten. Bei „Nur Weihnachtsfrauen und Hexen“ werden männliche Motive vorübergehend ersetzt."));
+        p.Controls.Add(Hint("Die ersten Plätze bis zur gewählten Anzahl sind aktiv. Eigene Größen bleiben erhalten. Abgewählte Typen werden vorübergehend ersetzt. Ohne Auswahl laufen keine Figuren."));
         p.Controls.Add(Hint("Ist der Desktop verdeckt, der PC gesperrt oder „Pause“ gewählt, bleiben die Figuren stehen. Mit „Auf allen Monitoren anzeigen“ (Allgemein) sind sie auf allen Bildschirmen unterwegs."));
         return p;
     }
@@ -446,7 +447,7 @@ internal sealed class SettingsForm : Form
         _chkSanta.Checked = _s.SantaEnabled;
         _chkSleigh.Checked = _s.SantaSleigh;
         _chkFlyingWitch.Checked = _s.FlyingWitch;
-        _cmbSantaFigures.SelectedIndex = Math.Clamp((int)_s.SantaFigures, 0, _cmbSantaFigures.Items.Count - 1);
+        for (int i = 0; i < _types.Length; i++) _types[i].Checked = (Wardrobe.Mask(_s.SantaFigures) & (1 << i)) != 0;
         _txtSantaNames.Text = _s.SantaNames;
         _numSantas.Value = Math.Clamp(_s.SantaCount, 1, Settings.MaxSantas);
         int percent = Settings.SantaPercent(_s.SantaSize);
@@ -487,7 +488,7 @@ internal sealed class SettingsForm : Form
         _s.SantaEnabled = _chkSanta.Checked;
         _s.SantaSleigh = _chkSleigh.Checked;
         _s.FlyingWitch = _chkFlyingWitch.Checked;
-        _s.SantaFigures = (SantaFigures)Math.Max(0, _cmbSantaFigures.SelectedIndex);
+        _s.SantaFigures = SelectedTypes;
         _s.SantaNames = _txtSantaNames.Text.Trim();
         _s.SantaCount = (int)_numSantas.Value;
         if (_cmbSantaSize.SelectedItem is int size && size != Settings.SantaPercent(_s.SantaSize))
@@ -509,7 +510,7 @@ internal sealed class SettingsForm : Form
         }
         _cmbTiles.SelectedIndexChanged += (_, _) => Changed();
         _numSantas.ValueChanged += (_, _) => Changed();
-        _cmbSantaFigures.SelectedIndexChanged += (_, _) => Changed();
+        foreach (var box in _types) box.CheckedChanged += (_, _) => Changed();
         _txtSantaNames.TextChanged += (_, _) => Changed();
         _cmbSantaSize.SelectedIndexChanged += (_, _) => Changed();
         _trkFps.ValueChanged += (_, _) => Changed();
@@ -541,7 +542,8 @@ internal sealed class SettingsForm : Form
         _lblGeneralHint.Visible = !classic;
         _trkVolume.Enabled = _chkSound.Checked;
         _txtSantaNames.Enabled = _chkSanta.Checked;
-        _cmbSantaFigures.Enabled = _numSantas.Enabled = _chkSleigh.Enabled = _chkSanta.Checked;
+        foreach (var box in _types) box.Enabled = _chkSanta.Checked;
+        _numSantas.Enabled = _chkSleigh.Enabled = _chkSanta.Checked;
         _cmbSantaSize.Enabled = _chkSanta.Checked || _chkFlyingWitch.Checked;
         _lblFps.Text = $"{_trkFps.Value} Bilder/s";
         _lblVolume.Text = $"{_trkVolume.Value} %";
