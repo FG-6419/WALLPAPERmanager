@@ -69,11 +69,11 @@ internal static partial class SantaArt
         g.RotateTransform(sway * 1.4f + p.Wave * (4 + 2 * MathF.Sin(p.Time * 5)));
         if (index >= Wardrobe.Nurse)
         {
-            float left = index == Wardrobe.Nurse ? -31 : -37;
+            float left = -38;
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.DrawImage(p.Textures!.Body(index, p.Outfit!), new RectangleF(left, -76, 76, 76));
             float reach = (p.Outfit!.Arms - 100) * .045f;
-            DrawAccessory(g, p, index, 34 + reach, -22 + reach);
+            DrawAccessory(g, p, index, 30 + reach, (index == Wardrobe.Nurse ? -18 : -9) + reach);
             g.Restore(state);
             return;
         }

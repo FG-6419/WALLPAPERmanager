@@ -6,29 +6,48 @@ namespace WALLPAPERmanager;
 
 internal static partial class SantaArt
 {
-    private static readonly Lazy<Bitmap> Uniforms = new(() => LoadSheet("Uniforms.png"));
+    private static readonly Lazy<Bitmap> Nurse = new(() => LoadSheet("Nurse.png"));
+    private static readonly Lazy<Bitmap> Blonde = new(() => LoadSheet("Blonde.png"));
+    private static readonly Lazy<Bitmap> Closed = new(() => LoadSheet("NurseClosed.png"));
+    private static readonly Lazy<Bitmap> Cat = new(() => LoadSheet("Cat.png"));
 
     internal sealed partial class Textures
     {
-        private static void Material(int type, int x, int y, ref float r, ref float g, ref float b)
+        // Die gemalte Beleuchtung bleibt auch nach dem Einfärben die Grundlage.
+        // Lokale Helligkeitsspitzen markieren Falten und Kanten der Oberfläche.
+        private static void Material(int type, int[] pixels, int width, int x, int y,
+            ref float r, ref float g, ref float b)
         {
-            if (type < 3) return;
-            float light = (r + g + b) / 765;
-            float wave = MathF.Cos(x * .042f + MathF.Sin(y * .037f) * 2 + light);
-            float grain = MathF.Sin(x * 127 + y * 31);
+            if (type < 2) return;
+            int k = y * width + x;
+            static float Luma(int p) => ((p >> 16 & 255) * .33f + (p >> 8 & 255) * .5f + (p & 255) * .17f) / 255;
+            float light = Luma(pixels[k]);
+            float Sample(int dx, int dy)
+            {
+                int i = k + dx + dy * width;
+                return (uint)(x + dx) >= width || (uint)i >= pixels.Length || (pixels[i] >>> 24) < 120
+                    ? light : Luma(pixels[i]);
+            }
+            float local = (Sample(-13,0) + Sample(13,0) + Sample(0,-13) + Sample(0,13)) * .25f;
+            float ridge = Math.Clamp((light - local) * 3.4f, 0, 1);
+            float highlight = Math.Clamp((light - .88f) * 5 + ridge, 0, 1);
+            if (local < .6f) highlight = Math.Max(highlight, ridge);
             float gain = type switch
             {
-                3 => .85f + grain * .09f, 4 => .72f, 5 => .68f + grain * .05f,
+                2 => 1, 3 => .85f + MathF.Sin(x * 127 + y * 31) * .07f,
+                4 => .55f + .46f * light, 5 => .68f,
                 6 => .54f + .46f * MathF.Abs(MathF.Sin(x * .21f) * MathF.Cos(y * .21f)),
-                7 => .9f + wave * .2f, _ => .77f + wave * .3f
+                7 => .78f + .25f * local, _ => .43f + .65f * light
             };
             float shine = type switch
             {
-                3 => 32 * light, 4 => 154 * MathF.Pow(Math.Max(0, wave), 16),
+                2 => 66 * highlight, 3 => 42 * highlight,
+                4 => 191 * Square(highlight) + 32 * ridge,
                 5 => 15 * (1 - light), 6 => MathF.Abs(MathF.Cos(x * .21f) + MathF.Sin(y * .21f)) < .16f ? 65 : 0,
-                7 => 56 * Square(Math.Max(0, wave)), _ => 126 * MathF.Pow(MathF.Abs(wave), 6)
+                7 => 70 * local * light, _ => 146 * highlight + 58 * ridge
             };
-            r = r * gain + shine; g = g * gain + shine; b = b * gain + shine;
+            float sky = type == 8 ? 38 * Math.Max(0, Sample(0,-22) - light) : 0;
+            r = r * gain + shine; g = g * gain + shine + sky*.6f; b = b * gain + shine + sky;
         }
 
         private static Color Hosiery(Costume c, Color skin, int x, int y)
@@ -48,9 +67,21 @@ internal static partial class SantaArt
         private static Bitmap Uniform(int id, Costume c)
         {
             bool nurse = id == Wardrobe.Nurse;
-            const int w = 887;
-            int center = nurse ? 354 : 433;
-            var image = Uniforms.Value.Clone(new Rectangle(nurse ? 0 : w, 0, w, w), PixelFormat.Format32bppArgb);
+            const int w = 724;
+            int style = Math.Clamp(c.OutfitStyle, 0, 2);
+            var image = new Bitmap(w, w, PixelFormat.Format32bppArgb);
+            using (var canvas = Graphics.FromImage(image))
+            {
+                if (nurse && c.BlueNurse)
+                {
+                    var sheet = Blonde.Value;
+                    int width = sheet.Width / 3;
+                    canvas.DrawImage(sheet, new Rectangle(0,0,w,w), new Rectangle(style*width,0,width,sheet.Height), GraphicsUnit.Pixel);
+                }
+                else if (nurse && style == 0) canvas.DrawImage(Closed.Value, new Rectangle(0,0,w,w));
+                else canvas.DrawImage((nurse ? Nurse : Cat).Value, new Rectangle(0,0,w,w),
+                    new Rectangle(style*w,0,w,w), GraphicsUnit.Pixel);
+            }
             var data = image.LockBits(new Rectangle(0, 0, w, w), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
             try
             {
@@ -62,44 +93,59 @@ internal static partial class SantaArt
                 for (int y = 0; y < w; y++)
                 for (int x = 0; x < w; x++)
                 {
-                    int dx = x - center;
-                    float weight = Math.Max(0, 1 - Square((y - 465) / 157f)) * Math.Clamp((260 - Math.Abs(dx)) / 85f, 0, 1);
-                    int sx = center + (int)Math.Round(dx / (1 + weight * (c.Chest - 100) * .003f));
-                    int sy = y + (int)(weight * (c.ChestHeight - 100) * .4f);
-                    ShapeVolume(ref sx, ref sy, c.ChestVolume, center, 465, 190, 137);
-                    if (y is > 105 and < 282 && Math.Abs(dx) > 85 && c.HairStyle != 0)
-                        sx += (int)((c.HairStyle == 1 ? .17 : -.15) * dx * (1 - Square((y-193)/89f)));
-                    if ((uint)sx >= w) continue;
-                    bool hat = nurse ? y < 65 + Square(dx / 14f) && y < 107 : y < 97 && Math.Abs(dx) > 40 && y < Math.Abs(dx) - 13;
+                    int dx = x - 417;
+                    float weight = Math.Max(0, 1 - Square((y - 394) / 132f)) * Math.Clamp((x - 243) / 103f, 0, 1)
+                        * Math.Clamp((708 - x) / 128f, 0, 1);
+                    int sx = 417 + (int)Math.Round(dx / (1 + weight * (c.Chest - 100) * .004f));
+                    int sy = y + (int)(weight * (c.ChestHeight - 100) * .36f);
+                    if (y > 575 && x is > 135 and < 574)
+                    {
+                        float blend = Square((y-575)/139f) * Math.Clamp((574-x)/62f,0,1);
+                        sx += (int)((x-362) * blend * (nurse ? .24f : .07f));
+                    }
+                    ShapeVolume(ref sx, ref sy, c.ChestVolume, 445, 392, 156, 125);
+                    if (c.HairStyle != 0 && x < 298 && y < 388)
+                        sx += (int)((c.HairStyle == 1 ? -.22 : .18) * (298-x) * Math.Max(0,1-Square((y-224)/164f)));
+                    if ((uint)sx >= w || y >= 714) continue;
+                    if (nurse && style == 2 && sy > 643 && sx > 185 &&
+                        (sx < 421 && sy > 651 + Square((sx-283)/17f) ||
+                         sx > 448 && sy > 653 + Square((sx-555)/14f))) continue;
+                    bool hat = nurse ? sy < 83 - (sx-315)*.24f && sx > 251 && sx < 420 && sy < 82 :
+                        sy < 46 || sy < 99 && sx is > 293 and < 356 && sx < 392-sy;
                     if (!c.Hat && hat)
                     {
-                        if (y < 43 + Square(dx / 14f) || Math.Abs(dx) > 99) continue;
-                        sy = 93; sx = center - 60 + dx / 4;
+                        if (sy < 38 + Square((sx-356)/16f)) continue;
+                        sy = 166 - sy;
+                        sx = 301 + (sx-356)/2;
                     }
                     int px = src[sy*w+sx];
-                    if ((px >>> 24) < 135) continue;
+                    if ((px >>> 24) < 138) continue;
                     float r = px >> 16 & 255, g = px >> 8 & 255, b = px & 255;
                     float light = (r + g + b) / 3;
-                    bool skin = r > g * 1.12f && g > b && g > r * .42f && (y < 293 || nurse && y > 459);
+                    bool skin = r > g*1.11f && g > b*1.025f && g > r*.41f;
+                    bool hair = !c.Hat && hat || sy < 263 && (sx < 318 || sx > 447 || sy < 74 || sx < 371 && (nurse ? b > g : !skin)) ||
+                        sx < 330 && sy > 250 && (nurse ? b > g && r-b > 13 && r-g < 106 && (sx < 230 || sy > 437) : light > 87 && b < r);
+                    if (nurse && c.BlueNurse && !hat)
+                        hair = sy < 260 && (sx < 290 || sx > 431 || sy < 67 || sx < 320 && g > 139) ||
+                            sx < 310 && sy >= 260 && r > b && g > r*.59f && (sx < 130 || sy > 420);
                     if (hat && c.Hat)
                     {
-                        if (c.HatMode > 0) Dye(c.HatMode, c.HatColor, light / (nurse ? 210 : 62), x,y,ref r,ref g,ref b);
+                        if (c.HatMode > 0) Dye(c.HatMode,c.HatColor,light/(nurse ? 220 : 62),x,y,ref r,ref g,ref b);
+                    }
+                    else if (hair)
+                    {
+                        dst[y*w+x] = HairShade(px, nurse ? c.BlueNurse ? 3 : 8 : 5, c);
+                        continue;
                     }
                     else if (skin)
                     {
                         if (c.Skin > 0) { r = tone.R * light/176; g = tone.G * light/176; b = tone.B * light/176; }
                     }
-                    else if (nurse ? y < 299 && b > r : y < 283 && (Math.Abs(dx) > 73 || y < 120) || y < 557 && dx < -77 && dx > -181)
+                    else if (sy > 236)
                     {
-                        dst[y*w+x] = HairShade(px, nurse ? 7 : 1, c);
-                        continue;
-                    }
-                    else if (y > 283)
-                    {
-                        if (c.ClothMode > 0) Dye(c.ClothMode,c.ClothColor,light/(nurse ? 218 : 65),x,y,ref r,ref g,ref b);
-                        float gain = c.Fabric == 1 ? .8f : c.Fabric == 2 ? 1.28f : 1;
-                        r *= gain; g *= gain; b *= gain;
-                        Material(c.Fabric,x,y,ref r,ref g,ref b);
+                        if (c.ClothMode > 0) Dye(c.ClothMode,c.ClothColor,light/(nurse ? 226 : 66),x,y,ref r,ref g,ref b);
+                        if (c.Fabric == 1) { r *= .8f; g *= .8f; b *= .8f; }
+                        Material(c.Fabric,src,w,sx,sy,ref r,ref g,ref b);
                     }
                     dst[y*w+x] = (px & unchecked((int)0xff000000)) | Byte(r)<<16 | Byte(g)<<8 | Byte(b);
                 }
@@ -119,8 +165,9 @@ internal static partial class SantaArt
                 c.Waist == 100 && c.Hips == 100 && c.Shoulders == 100 && c.Arms == 100) return;
             Landmarks p = id switch
             {
-                Wardrobe.Nurse => new(354,175,35,354,350,662,831,693,648),
-                Wardrobe.Cat => new(433,179,35,433,350,662,831,779,659),
+                Wardrobe.Nurse when c.BlueNurse => new(391,128,22,360,264,545,685,585,552),
+                Wardrobe.Nurse => new(406,124,23,377,266,551,685,589,555),
+                Wardrobe.Cat => new(410,136,23,381,280,550,680,600,632),
                 Wardrobe.Bunny => new(405,321,32,395,465,790,933,603,813),
                 Wardrobe.Witch => new(425,280,32,405,463,762,919,602,865),
                 Wardrobe.Broom => new(981,196,23,963,292,480,555,1160,610),
@@ -141,7 +188,15 @@ internal static partial class SantaArt
                     float alpha = Math.Clamp((1-Square(dx/2)-Square((dy-.66f)/2.37f))*3,0,1);
                     if (alpha == 0) continue;
                     Color before = image.GetPixel(x,y);
-                    if (id == Wardrobe.Cat && dy < 1.1f && Square((Math.Abs(dx)-1)/.61f)+Square(dy/.28f)>1) continue;
+                    if (id >= Wardrobe.Nurse)
+                    {
+                        // Die seitliche Ansicht behält Maskenrand und Profil.
+                        float eye = Square((Math.Abs(dx)-.87f)/.72f)+Square(dy/.39f);
+                        float mouth = Square((dx-.55f)/.85f)+Square((dy-2)/.52f);
+                        alpha *= Math.Clamp((1-Math.Min(eye,mouth))*2,0,1);
+                        if (alpha == 0) continue;
+                        if (mouth < 1) dx -= .55f;
+                    }
                     Color face = sheet.GetPixel(mid+(int)(dx*130), 266+(int)(dy*144));
                     alpha *= face.A/255f;
                     int Blend(byte a, byte b) => Byte(a*(1-alpha)+b*shade*alpha);
@@ -198,7 +253,7 @@ internal static partial class SantaArt
                             Tint(c.Eyes switch {1=>Color.SteelBlue,2=>Color.SeaGreen,3=>Color.SaddleBrown,_=>Color.SlateGray},.58f);
                         if(c.Makeup!=0 && r>g*1.15f)
                         {
-                            float lips=Math.Clamp(1-Square(dx/.93f)-Square((dy-1.98f)/.36f),0,1);
+                            float lips=Math.Clamp(1-Square((dx-(id >= Wardrobe.Nurse ? .55f : 0))/.93f)-Square((dy-1.98f)/.36f),0,1);
                             float blush=Math.Max(0,1-Square((Math.Abs(dx)-1.3f)/.8f)-Square((dy-.94f)/.64f));
                             Tint(c.Makeup switch {1=>Color.PaleVioletRed,2=>Color.Crimson,_=>Color.Purple},lips*.64f+blush*.2f);
                         }

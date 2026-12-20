@@ -47,7 +47,7 @@ internal static partial class SantaArt
             float hop = MathF.Min(5, p.Hop) * (side > 0 ? 1 : .2f);
             float hip = 55 + side * spread;
             if (p.Style >= Wardrobe.Nurse - 2)
-                hip = 55 + side * 6;
+                hip = 55 + side * 7.3f;
             else if (bunny)
                 hip = 54 + side * 5.5f;
             else if (style != 0 && p.Outfit?.Corset == true)

@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.063 · 2026-12-20 12:17
+
+- Materialglanz folgt den Falten und Lichtkanten des Motivs.
+- Krankenschwester und Catwoman in Dreiviertelansicht mit drei Kleidungsvarianten. Die Krankenschwester hat eine zweite, blonde Unterfigur mit blauem Make-up.
+
 ## 1.0.062 · 2026-12-20 11:45
 
 - Galerie für alle 20 Plätze, animierte Vorschau, aufklappbare Bereiche und benannte Figurenvorlagen.

@@ -180,6 +180,11 @@ internal sealed partial class CostumeEditor : Form
                     Populate();
                 };
                 controls.Controls.Add(motif);
+                if (Index == Wardrobe.Nurse)
+                {
+                    var variant = List("Rosa · Klassisch", "Blond · Blaues Make-up");
+                    Choice("Unterfigur", variant, c.BlueNurse ? 1 : 0, v => Current with { BlueNurse = v == 1 });
+                }
                 if (!Wardrobe.Enabled(Index, group)) LabelFor("Dieser Typ ist unter „Figuren“ abgewählt.");
                 var props = List("Ohne", "Lolli", "Blumenstrauß", "Geschenk", "Kranz", "Hasenkopf · Pink");
                 if (Index < 2) props.Items.Add("Sack");
@@ -205,7 +210,7 @@ internal sealed partial class CostumeEditor : Form
         {
             var tones = List("Original", "Hell", "Mittel", "Braun", "Dunkel");
             if (Index >= 2) tones.Items.Add("Dunkelbraun");
-            int natural = SantaArt.Textures.NaturalTone(Index, c.Skin);
+            int natural = Index == Wardrobe.Nurse && c.BlueNurse ? 3 : SantaArt.Textures.NaturalTone(Index, c.Skin);
             Choice("Hautton", tones, c.Skin, v => Current with
             {
                 Skin = v, HairTone = Current.HairTone == 0 ? natural : Current.HairTone
@@ -213,7 +218,7 @@ internal sealed partial class CostumeEditor : Form
             var styles = Witch || Index >= Wardrobe.Bunny || Index is 0 or 1 or 3 ? List("Original", "Schmal", "Voluminös") :
                 List("Original", "Kurz", "Voluminös", "Seitenzopf");
             Choice("Frisur", styles, c.HairStyle, v => Current with { HairStyle = v });
-            var colors = List("Schwarz", "Braun", "Blond", "Kupfer", "Silbergrau", "Eigene Farbe", "Türkis");
+            var colors = List("Schwarz", "Braun", "Blond", "Kupfer", "Silbergrau", "Eigene Farbe", "Türkis", "Rosa");
             Choice(Index < 2 ? "Haar- und Bartfarbe" : "Haarfarbe", colors,
                 (c.HairTone == 0 ? natural : c.HairTone) - 1, v => Current with { HairTone = v + 1 });
             ColorButton(() => Current.HairColor, value =>
@@ -277,7 +282,10 @@ internal sealed partial class CostumeEditor : Form
                 if (Index >= 2) shoes.Items.AddRange(new object[] { "High Heel", "Plateau", "Overknees", "Pumps" });
                 Choice("Schuhtyp", shoes, c.Footwear(Index), v => Current with { Shoe = v });
             }
-            if (Index >= 2 && Index < Wardrobe.Bunny)
+            if (Index >= Wardrobe.Nurse)
+                Choice("Kleidung", List("Voll bekleidet", "Mit Dekolleté", "Dessous"), c.OutfitStyle,
+                    v => Current with { OutfitStyle = v });
+            else if (Index >= 2 && Index < Wardrobe.Bunny)
                 Choice("Kleidung", List(Witch ? "Hexenkleid" : "Festkleid", "Dessous · Corsage und Shorts"), c.Corset ? 1 : 0,
                     v => Current with { Corset = v == 1 });
             Palette("Kleidungsfarbe", c.ClothMode, v => Current with

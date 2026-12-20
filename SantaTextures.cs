@@ -11,7 +11,7 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     int HatMode = -1, int HatColor = -65536, int ChestVolume = 100, int Accessory = -1, int Shoe = -1,
     int Waist = 100, int Hips = 100, int Shoulders = 100, int Arms = 100,
     int Face = 0, int Eyes = 0, int Makeup = 0, int Necklace = 0, bool Earrings = false, bool Bracelet = false,
-    int Portrait = 0)
+    int Portrait = 0, int OutfitStyle = 0, bool BlueNurse = false)
 {
     public int Hand(int id) => Accessory is >= 0 and <= 5 || Accessory == 6 && id < 2 ? Accessory :
         id switch { 0 => 6, 1 or 2 => 3, 3 => 1, 4 => 4, _ => 0 };
@@ -245,9 +245,9 @@ internal static partial class SantaArt
             float reflection = 0;
             if (mode is 2 or 3)
             {
-                float wave = MathF.Cos(x * .067f + 1.4f * MathF.Sin(y * .035f) + light * 2);
-                reflection = 180 * MathF.Pow(Math.Max(0, wave), 10) + 115 * Math.Max(0, light - .85f);
-                light = .12f + light * .93f + wave * .19f;
+                float peak = Math.Clamp((light - .72f) * 1.7f, 0, 1);
+                reflection = 148 * Square(peak);
+                light = .08f + .91f * light * light;
             }
             else reflection = 150 * Math.Max(0, light - .84f);
             r = color.R * light + reflection;
@@ -373,11 +373,8 @@ internal static partial class SantaArt
                                 float light = i == 3 && !legs ? g / 95 : r / 168;
                                 Dye(c.ClothMode, c.ClothColor, light, sx, sy, ref r, ref g, ref b);
                             }
-                            float shine = c.Fabric != 2 ? 0 : 96 * MathF.Pow(MathF.Max(0,
-                                MathF.Cos((sy + .0018f * Square(sx - center) - 388) * .046f)), 12);
-                            float gain = c.Fabric switch { 1 => .78f, 2 => 1.18f, _ => 1 };
-                            r = r * gain + shine; g = g * gain + shine * .78f; b = b * gain + shine * .86f;
-                            Material(c.Fabric,x,y,ref r,ref g,ref b);
+                            if (c.Fabric == 1) { r *= .78f; g *= .78f; b *= .78f; }
+                            Material(c.Fabric,src,w,sx,sy,ref r,ref g,ref b);
                         }
                         dst[y * w + x] = (pixel & unchecked((int)0xff000000)) | Byte(r) << 16 | Byte(g) << 8 | Byte(b);
                     }

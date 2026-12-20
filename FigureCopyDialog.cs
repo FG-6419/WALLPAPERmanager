@@ -126,6 +126,7 @@ internal sealed class FigureCopyDialog : Form
         }
         if (appearance.Checked)
         {
+            if (from == Wardrobe.Nurse && to == Wardrobe.Nurse) dst = dst with { BlueNurse = src.BlueNurse };
             dst = dst with
             {
                 Face = src.Face, Eyes = src.Eyes, Makeup = src.Makeup, Portrait = women ? src.Portrait : dst.Portrait,
@@ -133,7 +134,7 @@ internal sealed class FigureCopyDialog : Form
                 Hat = src.Hat, HatColor = src.HatColor, HatMode = src.HatMode,
                 HairColor = src.HairColor,
                 HairStyle = src.HairStyle == 3 && to is not (2 or 4 or 5) ? dst.HairStyle : src.HairStyle,
-                HairTone = src.HairTone == 0 && from != to ? SantaArt.Textures.NaturalTone(from, src.Skin) : src.HairTone,
+                HairTone = src.HairTone == 0 && from != to ? (from == Wardrobe.Nurse && src.BlueNurse ? 3 : SantaArt.Textures.NaturalTone(from, src.Skin)) : src.HairTone,
                 Skin = src.Skin == 5 && to < 2 ? 4 : src.Skin
             };
         }
@@ -143,7 +144,9 @@ internal sealed class FigureCopyDialog : Form
             if (from is not (5 or 7) && to is not (5 or 7))
                 dst = dst with { Shoe = to < 2 && src.Footwear(from) >= 2 ? 1 : src.Footwear(from),
                     Accessory = to >= 2 && src.Hand(from) == 6 ? 0 : src.Hand(from) };
-            if (women && to < Wardrobe.Bunny) dst = dst with { Corset = src.Corset };
+            if (women && to < Wardrobe.Bunny) dst = dst with { Corset = from >= Wardrobe.Nurse ? src.OutfitStyle == 2 : src.Corset };
+            if (women && to >= Wardrobe.Nurse)
+                dst = dst with { OutfitStyle = from >= Wardrobe.Nurse ? src.OutfitStyle : src.Corset ? 2 : 0 };
             if (legs) dst = dst with { BootMode = src.BootMode, BootColor = src.BootColor };
             if (women && legs) dst = dst with { Stockings = src.Stockings, Tint = src.Tint };
         }
