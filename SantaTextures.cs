@@ -11,8 +11,9 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     int HatMode = -1, int HatColor = -65536, int ChestVolume = 100, int Accessory = -1, int Shoe = -1,
     int Waist = 100, int Hips = 100, int Shoulders = 100, int Arms = 100,
     int Face = 0, int Eyes = 0, int Makeup = 0, int Necklace = 0, bool Earrings = false, bool Bracelet = false,
-    int Portrait = 0, int OutfitStyle = 0, bool BlueNurse = false, int Transparency = 0)
+    int Portrait = 0, int OutfitStyle = 0, bool BlueNurse = false, int Transparency = 0, bool? BootMetallic = null)
 {
+    public bool MetallicShoes() => BootMetallic ?? BootMode is 2 or 3;
     public int Hand(int id) => Accessory is >= 0 and <= 5 || Accessory == 6 && id < 2 ? Accessory :
         id switch { 0 => 6, 1 or 2 => 3, 3 => 1, 4 => 4, _ => 0 };
     public int Footwear(int id) => Shoe is 0 or 1 || Shoe is >= 2 and <= 5 && id >= 2 ? Shoe : id < 2 || id == 3 ? 0 : 1;
@@ -197,7 +198,7 @@ internal static partial class SantaArt
             leg?.Dispose();
             int column = style switch { 4 => 0, 5 => 2, 6 => 1, _ => style };
             leg = (style >= 4 ? FootwearSheet : Shoes).Value.Clone(new Rectangle(column * 543, 0, 543, 724), PixelFormat.Format32bppArgb);
-            if (bunny || style is 0 or 5 || c.BootMode != 0 || c.ClothMode != 0 || c.Thickness != 100 || c.Boot != 100 || c.Stockings != 0 || c.Fabric != 0) Customize(leg, style, c, true, bunny);
+            if (bunny || style is 0 or 5 || c.BootMode != 0 || c.MetallicShoes() || c.ClothMode != 0 || c.Thickness != 100 || c.Boot != 100 || c.Stockings != 0 || c.Fabric != 0) Customize(leg, style, c, true, bunny);
             legKey = (style, c, bunny);
             return leg;
         }
@@ -355,11 +356,9 @@ internal static partial class SantaArt
                             float light = (.55f * r + .45f * g) / 208;
                             r = skin.R * light; g = skin.G * light; b = skin.B * light;
                         }
-                        else if (legs && c.BootMode != 0 && sy >= (i == 0 ? 405 : cuff))
+                        else if (legs && (c.BootMode != 0 || c.MetallicShoes()) && sy >= (i == 0 ? 405 : cuff))
                         {
-                            float light = (r + g + b) / 3;
-                            light = MathF.Sqrt(light / 68);
-                            Dye(c.BootMode, c.BootColor, light, sx, sy, ref r, ref g, ref b);
+                            ShoeColor(c, ref r, ref g, ref b);
                         }
                         else if ((c.Fabric != 0 || c.ClothMode != 0 || c.Transparency != 0) && (!legs || i == 0 && sy < cuff)
                             && (i == 3 && !legs ? g > r * 1.4f && g > b * 1.12f :
@@ -375,7 +374,7 @@ internal static partial class SantaArt
                             }
                             if (c.Fabric == 1) { r *= .78f; g *= .78f; b *= .78f; }
                             Material(c.Fabric,src,w,sx,sy,ref r,ref g,ref b);
-                            pixel = ClothAlpha(pixel, c);
+                            Sheer(pixel, c, ref r, ref g, ref b);
                         }
                         dst[y * w + x] = (pixel & unchecked((int)0xff000000)) | Byte(r) << 16 | Byte(g) << 8 | Byte(b);
                     }

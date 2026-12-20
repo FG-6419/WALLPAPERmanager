@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.065 · 2026-12-20 12:36
+
+- Transparenz mit schattiertem Futter und sichtbaren Stoffdetails. Schuhfarbe und Metallic separat wählbar.
+
 ## 1.0.064 · 2026-12-20 12:22
 
 - Transparenz der Kleidung pro Figur von 0 bis 100 % einstellen, kopieren und in Vorlagen sichern.

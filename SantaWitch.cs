@@ -120,7 +120,7 @@ internal static partial class SantaArt
                         float gain = c.Fabric switch { 1 => .77f, _ => 1 };
                         r *= gain; g *= gain; b *= gain;
                         Material(c.Fabric,src,768,sx,sy,ref r,ref g,ref b);
-                        pixel = ClothAlpha(pixel, c);
+                        Sheer(pixel, c, ref r, ref g, ref b);
                     }
                     dst[y * 768 + x] = pixel & unchecked((int)0xff000000) | Byte(r) << 16 | Byte(g) << 8 | Byte(b);
                 }

@@ -131,7 +131,7 @@ internal static partial class SantaArt
                     }
                     else if (sy > 702 && sx < 887 && (b >= r || light < 19))
                     {
-                        if (c.BootMode > 0) Dye(c.BootMode, c.BootColor, MathF.Sqrt(light / 78), sy, sx, ref r, ref g, ref b);
+                        if (c.BootMode > 0 || c.MetallicShoes()) ShoeColor(c, ref r, ref g, ref b);
                     }
                     else if (sy > (c.Corset ? 574 : 592) && sx > (c.Corset ? 690 : 721) && sx < 1095 && r >= b && b > g * .84f)
                     {
@@ -148,7 +148,7 @@ internal static partial class SantaArt
                         float gain = c.Fabric switch { 1 => .77f, _ => 1 };
                         r *= gain; g *= gain; b *= gain;
                         Material(c.Fabric,src,w,sx,sy,ref r,ref g,ref b);
-                        pixel = ClothAlpha(pixel, c);
+                        Sheer(pixel, c, ref r, ref g, ref b);
                     }
                     dst[k] = pixel & unchecked((int)0xff000000) | Byte(r) << 16 | Byte(g) << 8 | Byte(b);
                 }

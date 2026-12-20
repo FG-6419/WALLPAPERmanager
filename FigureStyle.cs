@@ -13,12 +13,52 @@ internal static partial class SantaArt
 
     internal sealed partial class Textures
     {
-        // Nur den Alphakanal des Stoffes skalieren. Die weichen Außenkanten bleiben erhalten.
-        private static int ClothAlpha(int pixel, Costume c)
+        // Stoff über einer schattierten Unterlage mischen. Die Silhouette bleibt
+        // deckend, auch wenn sich der Desktop hinter der Figur bewegt.
+        private static void Sheer(int pixel, Costume c, ref float r, ref float g, ref float b)
         {
-            int opacity = 100 - Math.Clamp(c.Transparency, 0, 100);
-            int alpha = ((pixel >>> 24) * opacity + 50) / 100;
-            return (pixel & 0x00ffffff) | (alpha << 24);
+            if (c.Transparency <= 0) return;
+            var lining = c.Skin switch
+            {
+                1 => Color.FromArgb(255,222,204), 2 => Color.FromArgb(209,146,109),
+                3 => Color.FromArgb(150,90,67), 4 => Color.FromArgb(94,57,48),
+                5 => Color.FromArgb(137,77,59), _ => c.BlueNurse ? Color.FromArgb(199,114,89) : Color.FromArgb(237,172,140)
+            };
+            float red = pixel >> 16 & 255, green = pixel >> 8 & 255, blue = pixel & 255;
+            float light = (red + 2 * green + blue) / 1020;
+            float saturation = (Math.Max(red, Math.Max(green,blue)) - Math.Min(red, Math.Min(green,blue))) / 255;
+            float shade = .43f + .64f * MathF.Sqrt(light);
+            // Farbsäume und Glanzlichter bleiben dichter als die Grundfläche.
+            float transmission = Math.Min(1, c.Transparency / 100f) *
+                (.92f - .42f * saturation - .52f * MathF.Pow(light, 16))
+                * (.72f + .28f * Math.Min(1, light * 3));
+            r += (lining.R * shade - r) * transmission;
+            g += (lining.G * shade - g) * transmission;
+            b += (lining.B * shade - b) * transmission;
+        }
+
+        private static void ShoeColor(Costume c, ref float r, ref float g, ref float b)
+        {
+            float light = (r + g + b) / 3;
+            var color = c.BootMode switch
+            {
+                0 => Color.FromArgb(37,34,40),
+                2 => Color.FromArgb(255,192,52),
+                3 => Color.FromArgb(216,226,242),
+                _ => Color.FromArgb(c.BootColor)
+            };
+            // Die schwarzen Ausgangstexturen enthalten bereits harte Reflexe.
+            // Bei normaler Farbe den Tonwertumfang stark komprimieren.
+            float shade = .76f + .24f * light / (light + 23);
+            float highlight = 8 * Math.Min(1, light / 150);
+            if (c.MetallicShoes())
+            {
+                shade = .16f + .86f * Math.Min(1, light / 77);
+                highlight = 184 * Square(Math.Clamp((light - 42) / 104, 0, 1));
+            }
+            r = color.R * shade + highlight;
+            g = color.G * shade + highlight;
+            b = color.B * shade + highlight;
         }
 
         // Die gemalte Beleuchtung bleibt auch nach dem Einfärben die Grundlage.
@@ -131,6 +171,20 @@ internal static partial class SantaArt
                     float r = px >> 16 & 255, g = px >> 8 & 255, b = px & 255;
                     float light = (r + g + b) / 3;
                     bool skin = r > g*1.11f && g > b*1.025f && g > r*.41f;
+                    // Helle Hautreflexe verlieren ihre Eigenfarbe. Die Umgebung
+                    // trennt sie von weißen Stoffflächen und glänzenden Nähten.
+                    if (!skin && light > 202 && sy is > 240 and < 650 && sx is > 15 and < 708)
+                    {
+                        static bool Warm(int sample) =>
+                            (sample >> 16 & 255) > (sample >> 8 & 255) * 1.12f &&
+                            (sample >> 8 & 255) > (sample & 255) * 1.05f;
+                        int k = sy*w+sx;
+                        if (Warm(src[k-14]) && Warm(src[k+14]) && Warm(src[k-14*w]) && Warm(src[k+14*w]))
+                        {
+                            dst[y*w+x] = px;
+                            continue;
+                        }
+                    }
                     bool hair = !c.Hat && hat || sy < 263 && (sx < 318 || sx > 447 || sy < 74 || sx < 371 && (nurse ? b > g : !skin)) ||
                         sx < 330 && sy > 250 && (nurse ? b > g && r-b > 13 && r-g < 106 && (sx < 230 || sy > 437) : light > 87 && b < r);
                     if (nurse && c.BlueNurse && !hat)
@@ -154,7 +208,7 @@ internal static partial class SantaArt
                         if (c.ClothMode > 0) Dye(c.ClothMode,c.ClothColor,light/(nurse ? 226 : 66),x,y,ref r,ref g,ref b);
                         if (c.Fabric == 1) { r *= .8f; g *= .8f; b *= .8f; }
                         Material(c.Fabric,src,w,sx,sy,ref r,ref g,ref b);
-                        px = ClothAlpha(px, c);
+                        Sheer(px, c, ref r, ref g, ref b);
                     }
                     dst[y*w+x] = (px & unchecked((int)0xff000000)) | Byte(r)<<16 | Byte(g)<<8 | Byte(b);
                 }

@@ -147,7 +147,7 @@ internal sealed class FigureCopyDialog : Form
             if (women && to < Wardrobe.Bunny) dst = dst with { Corset = from >= Wardrobe.Nurse ? src.OutfitStyle == 2 : src.Corset };
             if (women && to >= Wardrobe.Nurse)
                 dst = dst with { OutfitStyle = from >= Wardrobe.Nurse ? src.OutfitStyle : src.Corset ? 2 : 0 };
-            if (legs) dst = dst with { BootMode = src.BootMode, BootColor = src.BootColor };
+            if (legs) dst = dst with { BootMode = src.BootMode, BootColor = src.BootColor, BootMetallic = src.BootMetallic };
             if (women && legs) dst = dst with { Stockings = src.Stockings, Tint = src.Tint };
         }
         if (proportions.Checked)

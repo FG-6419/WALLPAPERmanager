@@ -297,8 +297,19 @@ internal sealed partial class CostumeEditor : Form
                     HatColor = Current.HatMode < 0 ? Current.ClothColor : Current.HatColor });
             Choice("Stoff", List("Original", "Matt", "Glänzend", "Leder", "Latex", "Samt", "Spitze", "Satin", "Metallic"), c.Fabric, v => Current with { Fabric = v });
             Slider("Transparenz der Kleidung", c.Transparency, 0, v => Current with { Transparency = v }, 100);
-            if (Index != 5) Palette("Schuhfarbe", c.BootMode, v => Current with { BootMode = v },
-                () => Current.BootColor, v => Current with { BootColor = v });
+            if (Index != 5)
+            {
+                var metallic = new CheckBox { Text = "Metallic für Schuhe", AutoSize = true, Checked = c.MetallicShoes() };
+                var shoes = List("Original", "Eigene Farbe", "Gold", "Silber");
+                Choice("Schuhfarbe", shoes, c.BootMode, v => Current with { BootMode = v, BootMetallic = metallic.Checked });
+                ColorButton(() => Current.BootColor, color =>
+                {
+                    shoes.SelectedIndex = 1;
+                    return Current with { BootColor = color };
+                });
+                metallic.CheckedChanged += (_, _) => Change(Current with { BootMetallic = metallic.Checked });
+                controls.Controls.Add(metallic);
+            }
         }
         if (section.SelectedIndex == 2 && (Index is >= 2 and <= 4 || Witch || Index >= Wardrobe.Bunny))
         {
