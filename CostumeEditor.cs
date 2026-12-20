@@ -117,13 +117,14 @@ internal sealed class CostumeEditor : Form
         controls.SuspendLayout();
         while (controls.Controls.Count > 0) controls.Controls[0].Dispose();
         void LabelFor(string title) => controls.Controls.Add(new Label { Text = title, AutoSize = true });
-        void Slider(string title, int value, int min, Func<int, Costume> update)
+        void Slider(string title, int value, int min, Func<int, Costume> update, int max = 200)
         {
             var label = new Label { AutoSize = true };
-            var bar = new TrackBar { Width = 290, Minimum = min, Maximum = 200, TickStyle = TickStyle.None,
-                AutoSize = false, Height = 22, Value = Math.Clamp(value, min, 200) };
-            label.Text = $"{title}   {bar.Value} %";
-            bar.ValueChanged += (_, _) => { label.Text = $"{title}   {bar.Value} %"; Change(update(bar.Value)); };
+            var bar = new TrackBar { Width = 290, Minimum = min, Maximum = max, TickStyle = TickStyle.None,
+                AutoSize = false, Height = 22, Value = Math.Clamp(value, min, max) };
+            string Caption() => min < 0 ? $"{title}   {bar.Value:+0;-0;0} %" : $"{title}   {bar.Value} %";
+            label.Text = Caption();
+            bar.ValueChanged += (_, _) => { label.Text = Caption(); Change(update(bar.Value)); };
             controls.Controls.Add(label);
             controls.Controls.Add(bar);
         }
@@ -175,7 +176,7 @@ internal sealed class CostumeEditor : Form
                 };
                 controls.Controls.Add(motif);
                 if (!Wardrobe.Enabled(Index, group)) LabelFor("Dieser Typ ist unter „Figuren“ abgewählt.");
-                var props = List("Ohne", "Lolli", "Blumenstrauß", "Geschenk", "Kranz", "Playmate-Schild");
+                var props = List("Ohne", "Lolli", "Blumenstrauß", "Geschenk", "Kranz", "Hasenkopf · Pink");
                 if (Index < 2) props.Items.Add("Sack");
                 Choice("Hand-Accessoire", props, c.Hand(Index), v => Current with { Accessory = v });
             }
@@ -238,7 +239,7 @@ internal sealed class CostumeEditor : Form
             {
                 Slider("Volumen der Oberweite", c.ChestVolume, 50, v => Current with { ChestVolume = v });
                 // In gespeicherten Outfits entspricht 100 der neutralen Höhe.
-                Slider("Höhe der Oberweite", c.ChestHeight, 50, v => Current with { ChestHeight = v });
+                Slider("Höhe der Oberweite", c.ChestHeight - 100, -100, v => Current with { ChestHeight = v + 100 }, 100);
             }
         }
         else

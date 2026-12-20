@@ -121,7 +121,8 @@ internal static partial class SantaArt
     internal sealed partial class Textures : IDisposable
     {
         private Bitmap? body, leg;
-        private (int, Costume?) bodyKey, legKey;
+        private (int, Costume?) bodyKey;
+        private (int, Costume?, bool) legKey;
         public void Dispose() { body?.Dispose(); leg?.Dispose(); }
 
         public Bitmap Body(int i, Costume c)
@@ -180,13 +181,13 @@ internal static partial class SantaArt
             return body;
         }
 
-        public Bitmap Leg(int style, Costume c)
+        public Bitmap Leg(int style, Costume c, bool bunny)
         {
-            if (leg != null && legKey == (style, c)) return leg;
+            if (leg != null && legKey == (style, c, bunny)) return leg;
             leg?.Dispose();
             leg = Shoes.Value.Clone(new Rectangle(style * 543, 0, 543, 724), PixelFormat.Format32bppArgb);
-            if (style == 0 || c.BootMode != 0 || c.ClothMode != 0 || c.Thickness != 100 || c.Boot != 100 || c.Stockings != 0 || c.Fabric != 0) Customize(leg, style, c, true);
-            legKey = (style, c);
+            if (bunny || style == 0 || c.BootMode != 0 || c.ClothMode != 0 || c.Thickness != 100 || c.Boot != 100 || c.Stockings != 0 || c.Fabric != 0) Customize(leg, style, c, true, bunny);
+            legKey = (style, c, bunny);
             return leg;
         }
 
@@ -243,7 +244,7 @@ internal static partial class SantaArt
             b = color.B * light + reflection;
         }
 
-        private static void Customize(Bitmap image, int i, Costume c, bool legs)
+        private static void Customize(Bitmap image, int i, Costume c, bool legs, bool bunny = false)
         {
             int w = image.Width, h = image.Height;
             var data = image.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
@@ -266,7 +267,7 @@ internal static partial class SantaArt
                 // Koordinaten der Taille und des Ausschnitts im jeweiligen Motiv.
                 int center = i switch { 2 => 427, 3 => 367, 4 => 385, 5 => 926, _ => w / 2 };
                 float stretch = Math.Clamp(c.Chest - 100, -25, 100) / 100f;
-                float raise = !legs && i >= 2 ? Math.Clamp(c.ChestHeight - 100, -50, 100) * .32f : 0;
+                float raise = !legs && i >= 2 ? Math.Clamp(c.ChestHeight - 100, -100, 100) * .32f : 0;
                 float thickness = Math.Clamp(c.Thickness - 100, -40, 100) / 100f;
                 for (int y = 0; y < h; y++)
                 {
@@ -275,6 +276,13 @@ internal static partial class SantaArt
                         sy = y < edge ? y * cuff / edge : cuff + (y - edge) * (600 - cuff) / (600 - edge);
                     // Schaft und Wade verlaufen zum Schuh hin schmaler. Die Fußlänge bleibt unverändert.
                     float legWidth = 1 + thickness * Math.Clamp((600 - sy) / 280f, 0, 1);
+                    // Am Body bleibt der Ansatz gleich breit, darunter greift die Beindicke.
+                    if (bunny)
+                    {
+                        float t = Math.Min(1, y / 240f);
+                        float gain = thickness > 0 ? .68f : 1;
+                        legWidth = 1 + (legWidth - 1) * gain * t * t * (3 - 2 * t);
+                    }
                     float axisX = legs ? Rigs[i].Hip - i * 543 + (Rigs[i].Ankle - Rigs[i].Hip) * Math.Min(sy / 550f, 1) : 0;
                     float target = (i == 5 ? 341 : 370) - raise;
                     float radius = y < target ? target - (i == 5 ? 220 : 248) : 152;

@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.060 · 2026-12-20 10:41
+
+- Bunny-Beinansatz angepasst, Oberweitenhöhe von −100 bis +100 %, ausgerichtete Typauswahl und freigestellter pinker Hasenkopf.
+
 ## 1.0.059 · 2026-12-20 10:21
 
 - Figuren mit vier kombinierbaren Typen, Bunny, separaten Hand-Accessoires und Schuhen.

@@ -349,8 +349,15 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(_chkSanta);
         p.Controls.Add(Hint("Die Figuren kommen vom Bildschirmrand, spazieren kreuz und quer über den Desktop, bleiben stehen und grüßen. " +
                             "Sie laufen über jedem Hintergrund, hinter deinen Fenstern und lassen sich durchklicken. Schnell ein- und ausschalten geht auch im Tray-Menü."));
-        p.Controls.Add(Row(new Label { Text = "Aktive Typen", AutoSize = true }, _types[0], _types[1]));
-        p.Controls.Add(Row(_types[2], _types[3]));
+        p.Controls.Add(Section("Aktive Typen"));
+        var types = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 2,
+            Margin = new Padding(0, 0, 0, 10) };
+        for (int i = 0; i < _types.Length; i++)
+        {
+            _types[i].Margin = new Padding(3, 4, 24, 4);
+            types.Controls.Add(_types[i], i % 2, i / 2);
+        }
+        p.Controls.Add(types);
         p.Controls.Add(Row(new Label { Text = "Anzahl:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _numSantas));
         _cmbSantaSize.Format += (_, e) => e.Value = $"{e.ListItem} %";
         _cmbSantaSize.FormattingEnabled = true;
