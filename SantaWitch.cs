@@ -60,7 +60,7 @@ internal static partial class SantaArt
                 }
             }
             if (c.ChestVolume == 100 && c.Chest == 100 && c.ChestHeight == 100 && c.HairStyle == 0 && c.HairTone <= 1 &&
-                c.ClothMode == 0 && c.HatMode <= 0 && c.Skin == 0 && c.Fabric == 0) return result;
+                c.ClothMode == 0 && c.HatMode <= 0 && c.Skin == 0 && c.Fabric == 0 && c.Transparency == 0) return result;
 
             var data = result.LockBits(new Rectangle(0, 0, 768, 1024), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
             try
@@ -120,6 +120,7 @@ internal static partial class SantaArt
                         float gain = c.Fabric switch { 1 => .77f, _ => 1 };
                         r *= gain; g *= gain; b *= gain;
                         Material(c.Fabric,src,768,sx,sy,ref r,ref g,ref b);
+                        pixel = ClothAlpha(pixel, c);
                     }
                     dst[y * 768 + x] = pixel & unchecked((int)0xff000000) | Byte(r) << 16 | Byte(g) << 8 | Byte(b);
                 }

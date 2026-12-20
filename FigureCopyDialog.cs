@@ -140,7 +140,7 @@ internal sealed class FigureCopyDialog : Form
         }
         if (clothing.Checked)
         {
-            dst = dst with { Fabric = src.Fabric, ClothMode = src.ClothMode, ClothColor = src.ClothColor };
+            dst = dst with { Fabric = src.Fabric, Transparency = src.Transparency, ClothMode = src.ClothMode, ClothColor = src.ClothColor };
             if (from is not (5 or 7) && to is not (5 or 7))
                 dst = dst with { Shoe = to < 2 && src.Footwear(from) >= 2 ? 1 : src.Footwear(from),
                     Accessory = to >= 2 && src.Hand(from) == 6 ? 0 : src.Hand(from) };

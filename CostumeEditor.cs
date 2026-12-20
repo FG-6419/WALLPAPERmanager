@@ -296,6 +296,7 @@ internal sealed partial class CostumeEditor : Form
             }, () => Current.ClothColor, v => Current with { ClothColor = v, HatMode = Current.HatMode < 0 ? (Index >= 5 ? 0 : Current.ClothMode) : Current.HatMode,
                     HatColor = Current.HatMode < 0 ? Current.ClothColor : Current.HatColor });
             Choice("Stoff", List("Original", "Matt", "Glänzend", "Leder", "Latex", "Samt", "Spitze", "Satin", "Metallic"), c.Fabric, v => Current with { Fabric = v });
+            Slider("Transparenz der Kleidung", c.Transparency, 0, v => Current with { Transparency = v }, 100);
             if (Index != 5) Palette("Schuhfarbe", c.BootMode, v => Current with { BootMode = v },
                 () => Current.BootColor, v => Current with { BootColor = v });
         }

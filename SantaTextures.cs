@@ -11,7 +11,7 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     int HatMode = -1, int HatColor = -65536, int ChestVolume = 100, int Accessory = -1, int Shoe = -1,
     int Waist = 100, int Hips = 100, int Shoulders = 100, int Arms = 100,
     int Face = 0, int Eyes = 0, int Makeup = 0, int Necklace = 0, bool Earrings = false, bool Bracelet = false,
-    int Portrait = 0, int OutfitStyle = 0, bool BlueNurse = false)
+    int Portrait = 0, int OutfitStyle = 0, bool BlueNurse = false, int Transparency = 0)
 {
     public int Hand(int id) => Accessory is >= 0 and <= 5 || Accessory == 6 && id < 2 ? Accessory :
         id switch { 0 => 6, 1 or 2 => 3, 3 => 1, 4 => 4, _ => 0 };
@@ -185,7 +185,7 @@ internal static partial class SantaArt
                 using var canvas = Graphics.FromImage(body);
                 canvas.DrawImageUnscaled(crop, 0, 0);
             }
-            if (c.HairStyle != 0 || c.HairTone != 0 || c.HatMode > 0 || c.Corset || c.ClothMode != 0 || c.ChestVolume != 100 || c.ChestHeight != 100 || c.Chest != 100 || c.Skin != 0 || c.Fabric != 0) Customize(body, i, c, false);
+            if (c.HairStyle != 0 || c.HairTone != 0 || c.HatMode > 0 || c.Corset || c.ClothMode != 0 || c.ChestVolume != 100 || c.ChestHeight != 100 || c.Chest != 100 || c.Skin != 0 || c.Fabric != 0 || c.Transparency != 0) Customize(body, i, c, false);
             FinishBody(body, original, c);
             bodyKey = (original, c);
             return body;
@@ -361,7 +361,7 @@ internal static partial class SantaArt
                             light = MathF.Sqrt(light / 68);
                             Dye(c.BootMode, c.BootColor, light, sx, sy, ref r, ref g, ref b);
                         }
-                        else if ((c.Fabric != 0 || c.ClothMode != 0) && (!legs || i == 0 && sy < cuff)
+                        else if ((c.Fabric != 0 || c.ClothMode != 0 || c.Transparency != 0) && (!legs || i == 0 && sy < cuff)
                             && (i == 3 && !legs ? g > r * 1.4f && g > b * 1.12f :
                                 r > g * 2.3f && r > b * 1.35f && (b >= g * .8f || g < r * .19f))
                             && (legs || i < 2 || sy > 252 || sy < 155 || sy < 205 && sx < center - 67)
@@ -375,6 +375,7 @@ internal static partial class SantaArt
                             }
                             if (c.Fabric == 1) { r *= .78f; g *= .78f; b *= .78f; }
                             Material(c.Fabric,src,w,sx,sy,ref r,ref g,ref b);
+                            pixel = ClothAlpha(pixel, c);
                         }
                         dst[y * w + x] = (pixel & unchecked((int)0xff000000)) | Byte(r) << 16 | Byte(g) << 8 | Byte(b);
                     }

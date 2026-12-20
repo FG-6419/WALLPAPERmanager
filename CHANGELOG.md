@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.064 · 2026-12-20 12:22
+
+- Transparenz der Kleidung pro Figur von 0 bis 100 % einstellen, kopieren und in Vorlagen sichern.
+
 ## 1.0.063 · 2026-12-20 12:17
 
 - Materialglanz folgt den Falten und Lichtkanten des Motivs.

@@ -13,6 +13,14 @@ internal static partial class SantaArt
 
     internal sealed partial class Textures
     {
+        // Nur den Alphakanal des Stoffes skalieren. Die weichen Außenkanten bleiben erhalten.
+        private static int ClothAlpha(int pixel, Costume c)
+        {
+            int opacity = 100 - Math.Clamp(c.Transparency, 0, 100);
+            int alpha = ((pixel >>> 24) * opacity + 50) / 100;
+            return (pixel & 0x00ffffff) | (alpha << 24);
+        }
+
         // Die gemalte Beleuchtung bleibt auch nach dem Einfärben die Grundlage.
         // Lokale Helligkeitsspitzen markieren Falten und Kanten der Oberfläche.
         private static void Material(int type, int[] pixels, int width, int x, int y,
@@ -146,6 +154,7 @@ internal static partial class SantaArt
                         if (c.ClothMode > 0) Dye(c.ClothMode,c.ClothColor,light/(nurse ? 226 : 66),x,y,ref r,ref g,ref b);
                         if (c.Fabric == 1) { r *= .8f; g *= .8f; b *= .8f; }
                         Material(c.Fabric,src,w,sx,sy,ref r,ref g,ref b);
+                        px = ClothAlpha(px, c);
                     }
                     dst[y*w+x] = (px & unchecked((int)0xff000000)) | Byte(r)<<16 | Byte(g)<<8 | Byte(b);
                 }
