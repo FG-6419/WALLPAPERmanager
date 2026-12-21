@@ -580,7 +580,15 @@ internal sealed class App : ApplicationContext, IProfileHost
         _tray.ContextMenuStrip = BuildMenu();
         _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) TogglePause(); };
 
-        _watchTimer.Tick += (_, _) => { CheckDesktop(); KeepInFront(); CheckVisibility(); _notes.KeepAbove(); _santas.KeepBelow(); };
+        _watchTimer.Tick += (_, _) =>
+        {
+            CheckDesktop();
+            KeepInFront();
+            _santas.EnsureReady(_s);
+            CheckVisibility();
+            _notes.KeepAbove();
+            _santas.KeepBelow();
+        };
         _frontTimer.Tick += (_, _) => { KeepInFront(); if (Environment.TickCount64 > _frontUntil) _frontTimer.Stop(); };
         _rebuildTimer.Tick += (_, _) => { _rebuildTimer.Stop(); RebuildWindows(); };
 
@@ -759,6 +767,8 @@ internal sealed class App : ApplicationContext, IProfileHost
         {
             // Der Explorer holt sein Hintergrundbild erst im Lauf des Wechsels nach vorn: kurz in dichter Folge prüfen
             _shownDesktop = cur;
+            // Auch bei identischer Konfiguration gehören Popups zum bisherigen Desktop.
+            if (!starting) _santas.DesktopChanged();
             _frontUntil = Environment.TickCount64 + 2000;
             if (!starting) _frontTimer.Start();
         }
@@ -963,7 +973,8 @@ internal sealed class App : ApplicationContext, IProfileHost
         if (_santas.Active)
         {
             var screens = _s.AllMonitors ? Screen.AllScreens : new[] { Screen.PrimaryScreen! };
-            _santas.SetPaused(globalPause || _s.Paused || screens.All(x => Covered(x.Bounds)));
+            bool covered = !globalPause && !_s.Paused && screens.All(x => Covered(x.Bounds));
+            _santas.SetPaused(globalPause || _s.Paused || covered, covered);
         }
     }
 

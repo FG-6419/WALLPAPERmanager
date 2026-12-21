@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.074 · 2026-12-21 10:23
+
+- Die erste laufende Figur steht beim Start auch hinter einem maximierten Fenster bereit. Die automatische Pause bleibt erhalten.
+- Figurenfenster werden nach verspätetem Explorer-Start, Desktopwechsel oder Fensterverlust automatisch wiederhergestellt.
+
 ## 1.0.073 · 2026-12-20 17:56
 
 - Absatzhöhe bis 300 %, Beinabstand von −20 bis +20 %.

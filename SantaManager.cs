@@ -18,25 +18,59 @@ internal sealed class SantaManager : IDisposable
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private double _last;
     private bool _paused;
+    private IntPtr _owner;
+    private long _retryAfter;
     private string _key = "";   // wofür die Figuren gerade angelegt sind
 
     public SantaManager() { _timer.Tick += (_, _) => Tick(); }
 
     public bool Active => _figures.Count > 0;
 
+    private static int Walkers(Settings s) => s.SantaEnabled && Wardrobe.Mask(s.SantaFigures) != 0
+        ? Math.Clamp(s.SantaCount, 1, Settings.MaxSantas) : 0;
+
+    private static int Expected(Settings s) => s.DesktopInactive ? 0 :
+        Walkers(s) + (s.SantaEnabled && s.SantaSleigh ? 1 : 0) + (s.FlyingWitch ? 1 : 0);
+
+    public void DesktopChanged()
+    {
+        Clear();
+        _retryAfter = 0;
+    }
+
+    // Der Explorer kann beim Autostart erst nach der App bereit sein oder
+    // seinen Desktop-Host austauschen, ohne dass der Bildschirm wechselt.
+    public void EnsureReady(Settings s)
+    {
+        int expected = Expected(s);
+        if (expected == 0)
+        {
+            if (Active) Clear();
+            return;
+        }
+        if (Environment.TickCount64 < _retryAfter) return;
+        if (_figures.Count == expected && _figures.All(f => f.Alive) &&
+            Native.IsWindow(_owner) &&
+            Native.FindWindowEx(_owner, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero)
+            return;
+        Apply(s);
+    }
+
     /// <summary>Figuren passend zu den Einstellungen und Bildschirmen anlegen; ohne Änderung passiert nichts.</summary>
     public void Apply(Settings s)
     {
-        if ((!s.SantaEnabled && !s.FlyingWitch) || s.DesktopInactive) { Clear(); return; }
+        int expected = Expected(s);
+        if (expected == 0) { Clear(); return; }
         var owner = DesktopOwner();
         if (owner == IntPtr.Zero) { Clear(); Log.Write("Figuren: Desktop nicht gefunden"); return; }
         var areas = (s.AllMonitors ? Screen.AllScreens : new[] { Screen.PrimaryScreen! }).Select(x => x.WorkingArea).ToArray();
         var costumes = s.Costumes ?? new();
         string key = $"{System.Text.Json.JsonSerializer.Serialize(costumes)}|{owner}|{s.SantaEnabled}|{s.FlyingWitch}|{s.SantaCount}|{s.SantaSleigh}|{s.SantaSize}|{s.SantaFigures}|{s.SantaNames}|{string.Join(";", areas)}";
-        if (key == _key && _figures.All(f => f.Alive)) return;
+        if (key == _key && _figures.Count == expected && _figures.All(f => f.Alive)) return;
         Clear();
+        _owner = owner;
         _key = key;
-        int count = s.SantaEnabled && Wardrobe.Mask(s.SantaFigures) != 0 ? Math.Clamp(s.SantaCount, 1, Settings.MaxSantas) : 0;
+        int count = Walkers(s);
         var names = (s.SantaNames ?? "").Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         // Nur identische Motive mit gleichem Outfit teilen sich die vorbereiteten Bilder.
         for (int number = 0; number <= Wardrobe.BroomSlot; number++)
@@ -53,9 +87,10 @@ internal sealed class SantaManager : IDisposable
                 Add(new Flight(areas, size, motif == Wardrobe.Broom) { Outfit = outfit, Textures = images });
             else
                 Add(new Walker(areas, size, motif < 2 ? -1 : motif - 2, motif == 1,
-                    costumes.Name(number, s.SantaFigures, names), delay: 0.5f + number * Math.Min(3f, 18f / count))
+                    costumes.Name(number, s.SantaFigures, names), delay: number == 0 ? 0 : 0.5f + number * Math.Min(3f, 18f / count))
                     { Outfit = outfit, Textures = images });
         }
+        _retryAfter = _figures.Count == expected ? 0 : Environment.TickCount64 + 5000;
         UpdateTimer();
 
         void Add(Figure f)
@@ -65,8 +100,15 @@ internal sealed class SantaManager : IDisposable
         }
     }
 
-    public void SetPaused(bool paused)
+    public void SetPaused(bool paused, bool covered = false)
     {
+        // Auch beim Start hinter einem maximierten Fenster ein erstes Bild
+        // bereitstellen, ohne dafür die Animation im Hintergrund laufen zu lassen.
+        if (covered && _figures.FirstOrDefault() is Walker { FirstFrame: true } first)
+        {
+            try { first.Step(0); }
+            catch (Exception ex) { DrawingFailed(ex); }
+        }
         if (_paused == paused) return;
         _paused = paused;
         UpdateTimer();
@@ -92,7 +134,14 @@ internal sealed class SantaManager : IDisposable
         float dt = (float)Math.Min(0.1, now - _last);   // nach Aussetzern nicht springen
         _last = now;
         try { foreach (var f in _figures) f.Step(dt); }
-        catch (Exception ex) { Log.Write("Figuren angehalten: " + ex); Clear(); }
+        catch (Exception ex) { DrawingFailed(ex); }
+    }
+
+    private void DrawingFailed(Exception ex)
+    {
+        Log.Write("Figuren: Zeichenfehler, neuer Versuch in 10 Sekunden: " + ex);
+        Clear();
+        _retryAfter = Environment.TickCount64 + 10000;
     }
 
     private void Clear()
@@ -102,6 +151,7 @@ internal sealed class SantaManager : IDisposable
         _figures.Clear();
         foreach (var images in _textures.Values) images.Dispose();
         _textures.Clear();
+        _owner = IntPtr.Zero;
         _key = "";
     }
 
@@ -267,7 +317,11 @@ internal sealed class SantaManager : IDisposable
 
         public void KeepBelow()
         {
-            if (_shown && Alive) Native.SetWindowPos(Handle, HWND_BOTTOM, 0, 0, 0, 0, Below);
+            if (!_shown || !Alive) return;
+            // Nur vom Explorer versteckte Fenster wieder einblenden. Bei
+            // planmäßigen Pausen außerhalb des Bildschirms ist _shown false.
+            uint flags = Native.IsWindowVisible(Handle) ? Below : Below | Native.SWP_SHOWWINDOW;
+            Native.SetWindowPos(Handle, HWND_BOTTOM, 0, 0, 0, 0, flags);
         }
 
         public void Dispose()
@@ -291,6 +345,7 @@ internal sealed class SantaManager : IDisposable
         private enum Show { None, Wave, Spin, Hop }
         private Show _show;                // was beim Stehenbleiben passiert
         private float _wait, _rest, _restLen;
+        public bool FirstFrame { get; private set; }
         private bool _leaving;
         private int _stops;
         private PointF _pos, _target;   // Füße
@@ -303,6 +358,7 @@ internal sealed class SantaManager : IDisposable
             _name = name;
             _gift = gift;
             _wait = delay;
+            FirstFrame = delay == 0;
         }
 
         private float HalfW => SantaArt.WalkerSize.Width * K / 2;
@@ -333,7 +389,9 @@ internal sealed class SantaManager : IDisposable
                     if ((_wait -= dt) > 0) return;
                     PickArea();
                     bool left = Rnd.Next(2) == 0;
-                    _pos = new PointF(left ? Area.Left - HalfW : Area.Right + HalfW, RandomY());
+                    float inset = FirstFrame ? Math.Min(HalfW, Area.Width / 2f) : -HalfW;
+                    FirstFrame = false;
+                    _pos = new PointF(left ? Area.Left + inset : Area.Right - inset, RandomY());
                     _facing = left ? 1 : -1;
                     _speed = 38 + Rnd.NextSingle() * 22;
                     _stops = Rnd.Next(3, 8);
