@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.078 · 2026-12-21 13:54
+
+- Detaillierte Schlossfassade und Dreimaster mit tageszeitabhängiger Beleuchtung. Das Schiff fährt langsam an der Küste vorbei, mit Bugwelle, Kielwasser und Spiegelung.
+
 ## 1.0.077 · 2026-12-21 13:47
 
 - Küstenschloss links im Meer mit beleuchteten Fenstern in der Dämmerung und bei Nacht. Ein Piratendreimaster mit wehender Flagge und bewegter Spiegelung ersetzt das Segelboot.

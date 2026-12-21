@@ -90,6 +90,8 @@ internal sealed class SceneRenderer : IDisposable
     private ID3D11RenderTargetView? _rtv;
     private ID3D11VertexShader? _vs;
     private ID3D11PixelShader? _ps;
+    private ID3D11ShaderResourceView? _castle, _ship;
+    private ID3D11SamplerState? _seaSampler;
     private SceneKind _psKind;
     private ID3D11Buffer? _cb;
     private int _w, _h;
@@ -103,6 +105,31 @@ internal sealed class SceneRenderer : IDisposable
     public ID3D11Texture2D? Texture => _tex;
     public int Width => _w;
     public int Height => _h;
+
+    // Vormultipliziertes Alpha hält Takelage und Baumkronen beim Verkleinern sauber.
+    private ID3D11ShaderResourceView SeaTexture(string name)
+    {
+        using var stream = typeof(SceneRenderer).Assembly.GetManifestResourceStream(name)!;
+        using var bitmap = new Bitmap(stream);
+        var desc = new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)bitmap.Width,
+            (uint)bitmap.Height, 1, 0, BindFlags.ShaderResource | BindFlags.RenderTarget)
+            { MiscFlags = ResourceOptionFlags.GenerateMips };
+        using var tex = _dev.CreateTexture2D(desc);
+        var data = bitmap.LockBits(new Rectangle(Point.Empty, bitmap.Size),
+            System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        try { _ctx.UpdateSubresource(tex, 0, null, data.Scan0, (uint)data.Stride, 0); }
+        finally { bitmap.UnlockBits(data); }
+        var view = _dev.CreateShaderResourceView(tex);
+        _ctx.GenerateMips(view);
+        return view;
+    }
+
+    private void ReleaseSea()
+    {
+        _castle?.Dispose(); _castle = null;
+        _ship?.Dispose(); _ship = null;
+        _seaSampler?.Dispose(); _seaSampler = null;
+    }
 
     /// <summary>Größe der Szene für einen Bildschirm: höchstens 1080 Zeilen.</summary>
     public static Size RenderSize(Size screen)
@@ -162,7 +189,23 @@ internal sealed class SceneRenderer : IDisposable
         _ctx.VSSetShader(_vs);
         _ctx.PSSetShader(_ps);
         _ctx.PSSetConstantBuffer(0, _cb);
+        if (kind == SceneKind.Ocean)
+        {
+            _castle ??= SeaTexture("SeaCastle.png");
+            _ship ??= SeaTexture("SeaShip.png");
+            _seaSampler ??= _dev.CreateSamplerState(SamplerDescription.LinearClamp);
+            _ctx.PSSetShaderResource(0, _castle);
+            _ctx.PSSetShaderResource(1, _ship);
+            _ctx.PSSetSampler(0, _seaSampler);
+        }
+        else if (_castle != null) ReleaseSea();
         _ctx.Draw(3, 0);
+        if (kind == SceneKind.Ocean)
+        {
+            _ctx.PSSetShaderResource(0, null!);
+            _ctx.PSSetShaderResource(1, null!);
+            _ctx.PSSetSampler(0, null);
+        }
         _ctx.OMSetRenderTargets((ID3D11RenderTargetView)null!);   // Textur für Direct2D freigeben
         return true;
     }
@@ -191,6 +234,7 @@ internal sealed class SceneRenderer : IDisposable
 
     public void Dispose()
     {
+        ReleaseSea();
         _ps?.Dispose(); _vs?.Dispose(); _cb?.Dispose();
         _rtv?.Dispose(); _tex?.Dispose();
         _ps = null; _vs = null; _cb = null; _rtv = null; _tex = null;
@@ -541,217 +585,86 @@ float4 PS_Mountains(V2P i) : SV_Target
     return Out(c,i.pos);
 }
 
-// Lokale Entwurfskoordinaten, y nach oben. Kanten auf Bildschirmauflösung filtern.
-float EdgeMask(float distance, float aa)
-{
-    return 1-smoothstep(-aa,aa,distance);
-}
+Texture2D Chateau : register(t0);
+Texture2D Frigate : register(t1);
+SamplerState SeaFilter : register(s0);
 
-float Rope(float2 p,float2 a,float2 b,float width,float aa)
+// Die bernsteinfarbenen Scheiben sind Lichtquellen, unabhängig von
+// der Helligkeit des Mauerwerks oder der Schiffsplanken.
+float3 SeaLight(float4 pixel,float2 uv,float distanceFade,float windowZone)
 {
-    float2 v=b-a;
-    return EdgeMask(length(p-a-v*saturate(dot(p-a,v)/dot(v,v)))-width,aa);
-}
-
-float Lanterns()
-{
-    return 1-smoothstep(3,10,SunElev);
-}
-
-// Schlossflügel mit Schieferdach, Gesimsen und einzelnen Rundbogenfenstern.
-void Wing(inout float3 c,float2 p,float cx,float width,float height,float rise,float tower,float aa)
-{
-    float x=p.x-cx;
-    float u=abs(x)/width;
-    float y=p.y;
-    if(abs(x)>width+6 || y>height+rise+10 || y<0) return;
-    float n=NightF();
-    float lamps=Lanterns();
-    float3 light=float3(1,.63,.235);
-    float3 stone=Palette(float3(.14,.164,.22),float3(.74,.705,.637),float3(.72,.57,.45),float3(.61,.47,.379));
-    float3 slate=Palette(float3(.045,.054,.096),float3(.18,.216,.269),float3(.237,.164,.18),float3(.162,.11,.119));
-    float facet=tower>.5 ? .52+.24*step(-.46,x/width)+.32*step(.42,x/width) : .81;
-    float grain=hash12(floor(p*float2(.26,.46)));
-    float3 wall=stone*facet*(.92+.10*grain);
-    float pitch=2*width/max(1,floor(width/7));
-    float2 cell=float2((x+width)/pitch,y/24);
-    float2 f=frac(cell)-.5;
-    float band=abs(f.y);
-    wall*=1-.41*smoothstep(.376,.415,band)+.57*smoothstep(.45,.48,band);
-    wall*=1-.24*step(.396,abs(f.x));
-    float arch=max(abs(f.x)-.185,max(-f.y-.275,length(float2(f.x,max(f.y-.115,0)))-.185));
-    float lit=lamps*(.18+.82*step(.21,hash12(floor(cell)+cx)));
-    wall=lerp(wall,stone*1.25,EdgeMask(arch-.068,aa/pitch));
-    float3 glass=float3(.044,.067,.101)+light*lit*1.24;
-    glass*=.58+.42*step(.024,abs(f.x))*step(.02,abs(f.y-.031));
-    wall=lerp(wall,glass,EdgeMask(arch,aa/pitch));
-    wall+=light*lit*.34*exp(-dot(f,f)*9);
-    wall*=1-.35*step(height-4,y);
-    c=lerp(c,wall,EdgeMask(max(abs(x)-width,y-height),aa));
-
-    float v=(y-height)/rise;
-    float roofWidth=width*(1.09-v*(tower>.5 ? 1.09 : .25));
-    float roofEdge=max(abs(x)-roofWidth,max(height-y,y-height-rise));
-    float3 roof=slate*(.78+.46*step(.15,x/width)+.17*grain+.13*frac(y*.32));
-    roof+=stone*.32*EdgeMask(abs(abs(x)-roofWidth*.46)-.6,aa);
-    roof+=stone*.56*EdgeMask(abs(y-height)-1.4,aa);
-    c=lerp(c,roof,EdgeMask(roofEdge,aa));
-    if(tower>.5)
-    {
-        float spike=max(abs(x)-.85,abs(y-height-rise)-8);
-        c=lerp(c,slate,EdgeMask(spike,aa));
-        c+=light*.44*EdgeMask(length(float2(x,y-height-rise-6))-1.4,aa);
-    }
-    else if(v>.02 && v<.78 && u<.8)
-    {
-        float dormer=max(abs(f.x)-.255,v-.69+abs(f.x)*1.21);
-        c=lerp(c,stone*.86,EdgeMask(dormer,.046));
-        c=lerp(c,glass,EdgeMask(max(abs(f.x)-.12,abs(v-.235)-.152),.042));
-    }
+    float3 rgb=pixel.rgb/max(.001,pixel.a);
+    float amber=smoothstep(.15,.43,rgb.r-rgb.b)*smoothstep(.41,.78,rgb.r)
+        *smoothstep(.08,.27,rgb.g-rgb.b)*windowZone;
+    float lamps=1-smoothstep(3,10,SunElev);
+    float3 ambient=Palette(float3(.21,.32,.54),float3(1.05,1.08,1.12),
+        float3(.92,.85,.85),float3(.88,.74,.72));
+    float3 c=rgb*ambient*(1-.64*amber);
+    c+=float3(1,.54,.127)*lamps*amber*1.35;
+    c+=Lamp()*GoldF()*.125*pow(saturate(uv.x),3)*rgb;
+    return lerp(c,SkyColor(.14),distanceFade);
 }
 
 float3 Castle(float3 c,float2 p,float aspect)
 {
-    float scale=min(1.0,aspect/1.72);
-    float2 q=(p-float2(0,.285))*540/scale;
-    if(q.x>334 || q.y>245) return c;
-    float aa=.67*540/(scale*Res.y);
-    float3 dark=lerp(float3(.023,.026,.048),float3(.127,.133,.14),DayF());
-    float3 lamp=float3(1,.59,.22);
-    float cliff=286-.73*max(-q.y,0)+32*(fbm(q*.038)-.5)+13*(vnoise(q*.17)-.5);
-    float coast=cliff-q.x;
-    float waves=fbm3(float2(q.x*.094,q.y*.48+Time*.89));
-    if(q.y<0)
-    {
-        float tide=Bell((coast+9+waves*10)/14)*smoothstep(.26,.71,waves);
-        c=lerp(c,SkyColor(.06),tide*.78);
-        c+=lamp*Lanterns()*.44*Bell((coast+24)/24)*smoothstep(.36,.79,waves);
-    }
-    float ledge=min(coast,2-q.y+.072*(280-q.x));
-    if(ledge>-aa)
-    {
-        float cracks=ridged(float2(q.x*.054-q.y*.018,q.y*.029));
-        float strata=fbm(q*float2(.067,.153)+cracks*.46);
-        float3 rock=dark*(.44+strata)+SkyColor(.44)*.49*cracks*strata;
-        rock*=.62+.77*strata+.16*hash12(floor(q));
-        rock+=Lamp()*.22*exp(-abs(coast)*.15)*cracks;
-        rock=lerp(rock,dark*float3(.45,.73,.46),smoothstep(-9,9,q.y+9*vnoise(q*.12)));
-        c=lerp(c,rock,EdgeMask(-ledge,aa));
-    }
-    if(q.y<0 || q.x>300) return c;
-    // Perspektivisch versetzter Hauptturm und Seitenflügel.
-    q.y-=q.x*.055;
-    Wing(c,q,158,37,156,56,1,aa);
-    Wing(c,q,133,12,123,37,1,aa);
-    Wing(c,q,183,12,123,37,1,aa);
-    Wing(c,q,156,62,107,33,0,aa);
-    Wing(c,q,88,17,100,46,1,aa);
-    Wing(c,q,225,17,94,44,1,aa);
-    Wing(c,q,163,105,73,28,0,aa);
-    Wing(c,q,64,15,85,38,1,aa);
-    Wing(c,q,257,14,81,39,1,aa);
-    Wing(c,q,158,23,93,43,1,aa);
-    // Mauer mit Balustrade und Laternen.
-    if(q.y<24 && q.y>-10 && q.x<282)
-    {
-        float arch=length(float2(frac(q.x/19)-.5,max(q.y-10,0)/24));
-        c=dark*(.84+.32*hash12(floor(q/3)))+SkyColor(.19)*.22*step(.32,arch);
-        c+=.23*step(21,q.y)*SkyColor(.05);
-    }
-    if(q.x<282 && q.y>=24 && q.y<30 && (q.y>28 || frac(q.x/4)<.36)) c=dark;
-    float2 bulbs=float2(frac(q.x/31)-.5,(q.y-31)/31);
-    c+=lamp*Lanterns()*(1.6*Bell(length(bulbs)*20)+.23*Bell(length(bulbs)*4))*step(q.x,280);
-    // Fahne am westlichen Turm.
-    c=lerp(c,dark,Rope(q,float2(64,117),float2(64,163),.72,aa));
-    float dx=64-q.x;
-    float flagY=q.y-155+sin(dx*.31-Time*3)*dx*.068;
-    if(dx>0 && dx<23 && abs(flagY)<5) c=float3(.52,.082,.062)*(.8+.18*cos(dx*.31-Time*3));
-    if(q.x<115 && q.y<91)
-    {
-        float canopy=63-.6*q.x+32*(fbm(q*.075)-.5);
-        float leaves=ridged(q*.32);
-        c=lerp(c,dark*float3(.56,.87,.61)*(.44+leaves),EdgeMask(q.y-canopy-4*leaves,aa));
-    }
-    return c;
+    float size=min(.697,aspect*.426);
+    // Bei Hochformat bleibt die Klippe am Wasser, ohne das Schloss zu strecken.
+    float baseY=max(-.013,.355-.54*size);
+    float2 uv=float2(p.x/size+.125,1-(p.y-baseY)/size);
+    float lod=max(0,log2(1254/(size*Res.y)));
+    if(uv.x>1.13 || uv.y<0 || uv.y>1.035) return c;
+    float waves=fbm3(float2(p.x*46,p.y*315+Time*1.1));
+    float wet=smoothstep(.74,.97,uv.y);
+    float shore=uv.x+.012*(waves-.5)-.99+.50*max(0,uv.y-.86);
+    float foam=Bell((shore-.029)*28)*wet*smoothstep(.31,.73,waves);
+    c=lerp(c,SkyColor(.09),.85*foam);
+    c+=float3(1,.49,.13)*wet*Bell((shore-.052)*15)*smoothstep(.52,.78,waves)
+        *(1-smoothstep(3,10,SunElev))*.53;
+    if(uv.x>=1 || uv.y>=1) return c;
+    float4 img=Chateau.SampleLevel(SeaFilter,uv,lod);
+    float3 stone=SeaLight(img,uv,.026,1-smoothstep(.64,.74,uv.y));
+    float3 blur=Chateau.SampleLevel(SeaFilter,uv,lod+2.35).rgb;
+    stone+=float3(1,.47,.12)*smoothstep(.24,.56,blur.r-blur.b)*.29*
+        (1-smoothstep(3,10,SunElev))*(1-smoothstep(.65,.72,uv.y));
+    return lerp(c,stone,img.a);
 }
 
-void SquareSails(inout float3 c,float2 p,float x,float height,float width,float aa)
-{
-    float3 wood=float3(.065,.037,.036);
-    float3 canvas=Palette(float3(.09,.132,.193),float3(.455,.166,.116),float3(.45,.135,.086),float3(.33,.073,.052));
-    float2 head=float2(x,height);
-    float rig=Rope(p,float2(x,13),head,1.14,aa);
-    rig=max(rig,Rope(p,float2(x-width*.8,18),float2(x,54),.55,aa));
-    rig=max(rig,Rope(p,float2(x+width*.8,18),float2(x,54),.55,aa));
-    rig=max(rig,Rope(p,float2(x-width,24),head-float2(0,12),.44,aa));
-    rig=max(rig,Rope(p,float2(x+width,24),head-float2(0,12),.44,aa));
-    c=lerp(c,wood,rig);
-    float span=(height-43)/3;
-    float level=(height-13-p.y)/span;
-    if(level<0 || level>3) return;
-    float k=floor(level);
-    float v=frac(level);
-    float u=(p.x-x)/(width*(.63+.18*k));
-    u+=.066*sin(v*3.14)*sin(Time*1.64+x);
-    float edge=max((abs(u)-.89-.11*sin(v*3.14))*width,
-                   max(.11-v,v-.81-.12*u*u)*span);
-    float fabric=.58+.28*cos(u*3.2)+.18*sin(v*4)+.09*cos(u*17)+.06*frac(u*5);
-    float3 sail=canvas*fabric+Lamp()*.12*smoothstep(.7,1,u);
-    sail+=float3(.26,.17,.082)*step(.81,abs(u));
-    c=lerp(c,sail,EdgeMask(edge,aa));
-    c=lerp(c,wood,EdgeMask(max(abs(u)-1.12,abs(v-.1)-.047)*span,aa));
-}
-
+// Die Periode teilt den Zeitzyklus der Szene. Der Rücksprung liegt
+// hinter dem rechten Rand, der Neubeginn links hinter dem Schloss.
 float3 Privateer(float3 sea,float2 p,float aspect)
 {
-    float scale=min(1.0,aspect/1.72);
-    float2 q=(p-float2(aspect*(.432+.042*sin(Time*.024)),.361+.0028*sin(Time*1.55)))*540/scale;
-    if(abs(q.x)>120 || abs(q.y)>155) return sea;
-    float aa=.61*540/(scale*Res.y);
-    float reflectY=q.y;
-    if(q.y<0)
-    {
-        q.x+=(vnoise(float2(q.x*.034,q.y*.66+Time*1.3))-.5)*(.46*abs(q.y)+7);
-        q.y=-q.y*1.22;
-    }
-    q.y+=q.x*.023*sin(Time*1.33);
-    float3 c=sea;
-    float3 wood=float3(.079,.042,.032);
-    float3 brass=float3(.86,.56,.23);
-    float rig=Rope(q,float2(-77,27),float2(0,130),.5,aa);
-    rig=max(rig,Rope(q,float2(0,130),float2(100,43),.48,aa));
-    rig=max(rig,Rope(q,float2(42,105),float2(100,43),.52,aa));
-    rig=max(rig,Rope(q,float2(52,21),float2(103,45),1.3,aa));
-    c=lerp(c,wood,rig);
-    SquareSails(c,q,-44,99,19,aa);
-    SquareSails(c,q,41,113,21,aa);
-    SquareSails(c,q,0,137,24,aa);
-    // Schwarze Flagge mit Totenkopf und gekreuzten Knochen.
-    float2 f=float2(q.x+15,q.y-128);
-    f.y+=sin(q.x*.31-Time*3.4)*q.x*.073;
-    if(abs(f.x)<15 && abs(f.y)<9)
-    {
-        float skull=max(length(f-float2(0,2.4))-4,1.05-length(float2(abs(f.x)-1.55,f.y-2.4)));
-        float bones=max(abs(abs(f.y+4)-abs(f.x)*.44)-.89,abs(f.x)-5.9);
-        c=lerp(float3(.022,.023,.04),float3(.96,.88,.72),EdgeMask(min(skull,bones),aa));
-    }
-    float y=q.y-.00153*q.x*q.x;
-    if(abs(q.x)<65 && q.y>=0 && y<5) c=wood*.74;
-    float side=max(-q.x-66-y*.28,q.x-64-y*.86);
-    float rail=19+7*step(q.x,-39)+6*step(q.x,-55);
-    if(side<0 && y>0 && y<rail)
-    {
-        c=wood*(.69+.38*frac(y*.37)+.46*saturate(y/rail));
-        float trim=min(abs(y-6),abs(y-rail+1));
-        c=lerp(c,brass*.72,EdgeMask(trim-.88,aa));
-        float port=max(abs(frac(q.x/11)-.5)*11,abs(y-12));
-        c=lerp(c,brass*(.2+Lanterns()),EdgeMask(port-1.6,aa));
-        if(q.x<-43 && y>20 && y<24 && frac(q.x/5)>.35) c=brass*(.5+Lanterns());
-    }
-    if(reflectY<0) c=lerp(sea,c,.54*exp(reflectY*.013));
-    float wake=vnoise(float2(q.x*.21+Time,reflectY*.8+Time*.5));
-    c=lerp(c,SkyColor(.06),Bell((reflectY+1+2*wake)/2.5)*Bell(q.x/77)*wake);
-    return c;
+    float size=min(.38,aspect*.244);
+    float phase=frac(Time/100+.064);
+    float x=lerp(-size*.59,aspect+size*.99,phase);
+    float swell=sin(Time*1.16+1.4*x);
+    float heave=.006*swell+.002*sin(Time*2.07);
+    float pitch=.023*cos(Time*1.16+1.4*x)+.009*sin(Time*.71);
+    float2 q=(p-float2(x,.351))/size;
+    if(q.x< -1.65 || q.x>.59 || q.y>1.04) return sea;
+    float water=fbm3(float2(p.x*42-Time*.87,p.y*353+Time*.95));
+    float stern=saturate((-q.x-.26)*.76);
+    float trail=Bell((q.y+.023+.035*stern)/(.018+.072*stern))*stern*(1-stern)*3.9;
+    trail*=1-smoothstep(.935,.995,phase);
+    float bow=Bell((q.x-.33)*12)*Bell((q.y-.002)*39);
+    float3 foam=lerp(SkyColor(.08),Lamp(),.42);
+    sea=lerp(sea,foam,saturate((trail+bow)*smoothstep(.29,.76,water)));
+    if(abs(q.x)>.57) return sea;
+    float waterline=q.y+.022*(water-.45);
+    float depth=max(0,-waterline);
+    float2 reflected=float2(q.x+(water-.44)*(.035+depth*.7),abs(waterline)+depth*.54);
+    float2 local=lerp(q,reflected,1-smoothstep(-.006,.002,waterline));
+    local.y-=heave;
+    local=mul(float2x2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch)),local);
+    float2 uv=float2(.5+local.x,.914-local.y);
+    if(any(uv<0) || any(uv>1)) return sea;
+    float lod=max(0,log2(1254/(size*Res.y)));
+    float4 img=Frigate.SampleLevel(SeaFilter,uv,lod+depth*3);
+    float windows=(1-smoothstep(.15,.245,uv.x))*smoothstep(.54,.65,uv.y);
+    float3 ship=SeaLight(img,uv,.092,windows);
+    float reflection=(.5+.19*water)*exp(-depth*4.6);
+    float coverage=lerp(reflection,1,smoothstep(-.009,.004,waterline));
+    float3 c=lerp(sea,ship,img.a*coverage);
+    return lerp(c,foam,.56*Bell(waterline*85)*smoothstep(.36,.79,water)*img.a);
 }
 
 // Meer: Bewegte Wellenkämme und Küstenlandschaft.
