@@ -336,9 +336,9 @@ float3 Palette(float3 night, float3 day, float3 dawn, float3 dusk)
 }
 float3 SkyColor(float h)
 {
-    float3 zen=Palette(float3(.018,.031,.105),float3(.025,.25,.56),float3(.16,.27,.54),float3(.09,.064,.26));
-    float3 mid=Palette(float3(.065,.13,.255),float3(.17,.61,.86),float3(.71,.55,.72),float3(.60,.24,.46));
-    float3 low=Palette(float3(.25,.36,.49),float3(.88,.946,.985),float3(1,.84,.59),float3(1,.48,.19));
+    float3 zen=Palette(float3(.018,.031,.105),float3(.045,.28,.54),float3(.27,.44,.67),float3(.32,.39,.56));
+    float3 mid=Palette(float3(.065,.13,.255),float3(.29,.62,.84),float3(.81,.71,.75),float3(.87,.57,.40));
+    float3 low=Palette(float3(.25,.36,.49),float3(.88,.946,.985),float3(1,.84,.67),float3(.97,.64,.44));
     return lerp(lerp(low,mid,smoothstep(-.09,.45,h)),zen,smoothstep(.22,1.08,h));
 }
 float3 Lamp()
@@ -348,7 +348,7 @@ float3 Lamp()
 float2 LightPos(float aspect,float horizon)
 {
     float y=horizon+(1-horizon)*(.128+clamp(SunElev,-15,60)*.013);
-    return lerp(float2(SunX*aspect,y),float2(.728*aspect,.789),NightF());
+    return lerp(float2(lerp(SunX,.5,.26*GoldF())*aspect,y+.035*GoldF()),float2(.728*aspect,.789),NightF());
 }
 float Stars(float2 p, float scale)
 {
@@ -367,8 +367,8 @@ float3 Sky(float2 p,float2 light,float horizon)
     float r=length(delta);
     float n=NightF(), g=GoldF();
     float halo=exp(-r*4.4)*.36+exp(-r*13)*.48+exp(-r*43)*.35;
-    c+=Lamp()*halo*(.7+.35*g-.49*n);
-    c+=float3(1,.51,.15)*g*Bell(delta.x*2.7)*Bell(h*5)*.49;
+    c+=Lamp()*halo*(.53-.32*n);
+    c+=float3(1,.51,.22)*g*Bell(delta.x*2.7)*Bell(h*5)*.22;
     if(n>.001)
     {
         float gas=fbm(p*float2(2.5,4.0)+Seed);
@@ -376,7 +376,7 @@ float3 Sky(float2 p,float2 light,float horizon)
         c+=n*(float3(.19,.13,.27)*gas*gas*dust+
             (.75*Stars(p,60)+.43*Stars(p+2.7,124))*smoothstep(.04,.5,h));
     }
-    float disc=1-smoothstep(.029,.031,r);
+    float disc=1-smoothstep(.013+.015*n,.019+.015*n,r);
     float3 moon=float3(.82,.92,1)*(.89+.17*fbm(delta*105));
     return lerp(c,lerp(float3(1,.995,.86),moon,n),disc);
 }
@@ -388,16 +388,47 @@ float4 Out(float3 c,float4 pos)
     return float4(saturate(c+(hash12(pos.xy)-.5)/180),1);
 }
 
-// Federwolken vor der Lichtquelle, mit feinem Saum im Gegenlicht.
+// Zwei Driftgeschwindigkeiten für die großen Wolken und ihre feinen Ausläufer.
+float CloudField(float2 q)
+{
+    float warp=fbm3(q*.61+float2(0,Time*.014));
+    q+=warp*.81;
+    return fbm(q)+.13*fbm3(q*6.3+Time*.025)+.17*warp;
+}
+
+// Winkelabhängige Lichtdurchlässigkeit: die Strahlen bleiben an die
+// Lichtquelle gebunden, während sich das Wolkenfeld davor bewegt.
+float3 ScatteredLight(float2 v,float cover)
+{
+    float r=length(v);
+    float2 dir=v/max(r,.0001);
+    float beams=fbm3(dir*3.3+float2(Time*.069,Seed));
+    beams+=.11*vnoise(dir*18+Time*.08);
+    float spread=exp(-r*3.6)*smoothstep(.012,.085,r);
+    float rays=spread*smoothstep(.38,.86,beams)*(.36+.64*saturate(-dir.y+.21));
+    float bloom=exp(-r*18)*.62+exp(-r*47)*1.23;
+    float streak=Bell(v.y*140)*exp(-abs(v.x)*13)*.24;
+    return lerp(float3(1,.69,.43),float3(.92,.97,1),DayF())*
+        (bloom*.79+streak+rays*(.19+.23*GoldF()))*(1-.88*cover)*(1-NightF());
+}
+
 float3 Cirrus(float3 sky,float2 p,float2 light,float horizon)
 {
     float h=p.y-horizon;
-    float2 q=float2(p.x*2.1+Time*.019+Seed,h*11);
-    q.y+=1.2*fbm3(q*.45);
-    float v=fbm(q);
-    float cov=smoothstep(.43,.76,v)*smoothstep(.02,.16,h);
-    float3 tint=lerp(SkyColor(.22),Lamp(),.44+.5*exp(-length(light-p)*5));
-    return lerp(sky,tint,cov*(.52-.26*NightF()));
+    float2 v=p-light;
+    float r=length(v);
+    float2 q=float2(p.x*3.7+Time*.038+Seed,log(1+max(h,0)*5)*2.65);
+    float field=CloudField(q);
+    float density=field-.64-.14*exp(-r*10);
+    float cov=smoothstep(-.044,.045,density)*smoothstep(.013,.109,h);
+    float edge=Bell((density-.016)*24)*(.25+.75*exp(-r*3));
+    float3 shade=Palette(float3(.033,.06,.114),float3(.42,.56,.71),float3(.52,.39,.44),float3(.32,.245,.245));
+    float3 lit=lerp(SkyColor(.08),float3(1,.97,.89),.37*(1-NightF()));
+    float3 tint=lerp(shade,lit,saturate(.51-1.94*density+.22*sin(q.y*4)+.32*edge));
+    tint+=Lamp()*exp(-r*4)*(.36+.89*edge)*(1-.75*NightF());
+    float3 c=lerp(sky,tint,cov*(.94-.49*NightF()));
+    c+=ScatteredLight(v,cov);
+    return lerp(c,SkyColor(.045),.28*exp(-max(h,0)*19));
 }
 
 // Ein Baum pro Zelle. Die Kronen wachsen in überlappenden Astquirlen.
@@ -521,8 +552,8 @@ float4 PS_Ocean(V2P i) : SV_Target
     if(p.y>=h)
     {
         c=Cirrus(Sky(p,sun,h),p,sun,h);
-        float island=h+.13*fbm(float2(7*p.x+Seed,1.9))-.15*min(p.x,aspect-p.x);
-        c=lerp(c,SkyColor(.48),.82*(1-smoothstep(island-.001,island+.001,p.y)));
+        float island=h+.078*fbm(float2(7*p.x+Seed,1.9))-.15*min(p.x,aspect-p.x);
+        c=lerp(c,SkyColor(.57)*.74,.47*(1-smoothstep(island-.002,island+.002,p.y)));
     }
     else
     {
@@ -532,16 +563,20 @@ float4 PS_Ocean(V2P i) : SV_Target
         float t=Time*.65;
         float swell=fbm3(w*float2(2.6,6)+float2(.33*t,-t));
         float detail=fbm3(w*float2(6,23)+float2(-t,1.3*t)+swell);
-        float slope=(swell-.44)*.9+(detail-.43)*.65;
+        float chop=vnoise(w*float2(17,58)+float2(t,-t*2.4)+detail*2);
+        float slope=(swell-.44)*.9+(detail-.43)*.65+(chop-.5)*.25;
         float3 deep=Palette(float3(.003,.028,.088),float3(.008,.20,.267),float3(.052,.15,.295),float3(.066,.044,.185));
         float3 surf=lerp(deep,SkyColor(.18),.44)+float3(0,.15,.14)*DayF();
         c=lerp(deep,surf,saturate(.31+slope*1.6));
         c=lerp(c,SkyColor(.09),saturate(.34-d*.85+slope*.53));
-        float path=(p.x-sun.x+.09*slope)/(.042+d*.43);
-        float sparkle=smoothstep(.15,.43,slope);
-        c+=Lamp()*(.31*Bell(path*.66)+2.5*sparkle*Bell(path));
-        c+=float3(.55,.84,.91)*smoothstep(.31,.52,slope)*(.18+.37*DayF());
-        c=lerp(c,SkyColor(0),.38*exp(-d*72));
+        float path=(p.x-sun.x+.12*slope)/(.036+d*.49);
+        float sparkle=smoothstep(.18,.47,slope+.18*(chop-.5));
+        float3 steel=lerp(float3(.13,.16,.22),float3(.55,.61,.69),saturate(.43+1.6*slope));
+        c=lerp(c,steel,.74*GoldF());
+        c+=lerp(Lamp(),float3(1,.86,.71),GoldF())*(.28*Bell(path*.58)+2.3*sparkle*Bell(path));
+        c+=float3(.65,.84,.94)*smoothstep(.29,.49,slope)*(.24+.37*DayF());
+        c=lerp(c,SkyColor(0),.49*exp(-d*23));
+        c+=ScatteredLight(p-sun,0)*exp(-d*15);
     }
     float2 boat=p-float2(aspect*(.337+.084*sin(Time*.028)),h-.047+.002*sin(Time*1.65));
     if(abs(boat.x)<.065 && abs(boat.y)<.132)
@@ -564,6 +599,33 @@ float4 PS_Ocean(V2P i) : SV_Target
         }
         c=lerp(c,lerp(linen,float3(.035,.05,.106),hull),max(sail,hull)*(y<0?.29:1));
     }
+    // Warmes Streulicht im Dunst über dem Horizont.
+    c=lerp(c,SkyColor(.08)+Lamp()*.12,Bell((p.y-h)*17)*.38*GoldF());
+    // Zwei zerklüftete Klippen mit bewegtem Schaum am Fuß.
+    [unroll] for(int k=0;k<2;k++)
+    {
+        float2 local=(p-float2(aspect*(.665-.133*k),.224-.047*k))/(1-.43*k);
+        if(abs(local.x)<.22 && abs(local.y)<.17)
+        {
+            float rough=ridged(local*float2(20,15)+k);
+            float coast=length(local*float2(1,3))-.124+.03*rough;
+            float spray=fbm3(local*float2(27,88)+float2(Time*.36,-Time*.78));
+            float foam=Bell((coast+.028*(spray-.5))*37)*smoothstep(.24,.69,spray);
+            c=lerp(c,lerp(SkyColor(.08),Lamp(),.36),foam*.86);
+            float ridge=k==0 ? .086-4.9*local.x*local.x+.021*sin(local.x*43)
+                             : .084-.59*abs(local.x+.04)-.27*local.x;
+            ridge+=.046*(rough-.45)+.012*(vnoise(local*123)-.5);
+            float foot=local.y+.019+.021*spray-.17*abs(local.x);
+            float rock=smoothstep(-.003,.003,min(min(ridge-local.y,foot),.142-abs(local.x)+.041*(rough-.45)));
+            float vein=ridged(float2(local.x*43-local.y*25,local.y*18));
+            float gleam=saturate(.4+local.x*3+rough-.64*vein+local.y*3);
+            float3 stone=lerp(float3(.065,.067,.088),SkyColor(.59)*.54,gleam);
+            stone+=Lamp()*.17*Bell((ridge-local.y)*91);
+            stone+=SkyColor(.07)*smoothstep(.42,.79,vein)*.32;
+            stone=lerp(stone,SkyColor(.09),.63*Bell(foot*74)*spray);
+            c=lerp(c,stone,rock);
+        }
+    }
     return Out(c,i.pos);
 }
 
@@ -573,7 +635,8 @@ float4 PS_Clouds(V2P i) : SV_Target
     float aspect=Res.x/Res.y;
     float2 p=float2(i.uv.x*aspect,i.uv.y);
     float2 sun=LightPos(aspect,.23);
-    float3 c=Cirrus(Sky(p,sun,.03),p,sun,.02);
+    float3 c=Sky(p,sun,.03);
+    float cover=0;
     float3 shadow=Palette(float3(.026,.046,.115),float3(.32,.54,.79),float3(.38,.29,.55),float3(.23,.095,.34));
     float glow=exp(-length(p-sun)*3.2)*(.91-.48*NightF());
     [unroll] for(int k=0;k<3;k++)
@@ -581,10 +644,11 @@ float4 PS_Clouds(V2P i) : SV_Target
         float2 q=float2(p.x*2.7+Seed+Time*(.017+.012*k)+k*17,p.y*3.4-Time*.009);
         float warp=fbm3(q*.83);
         q+=.47*warp;
-        float density=fbm(q)+.15*warp;
+        float density=fbm(q)+.15*warp+.11*(fbm3(q*8)-.44);
         float level=.50-.19*k;
         float edge=density+(level-p.y)*1.07-.52;
         float cloud=smoothstep(-.032,.055,edge);
+        cover=max(cover,cloud);
         float shade=saturate(.57-.98*edge+.38*(warp-.5)+.22*glow);
         float3 tint=lerp(shadow,SkyColor(.08),shade);
         float3 lit=lerp(tint,Lamp(),.82-.24*NightF());
@@ -593,7 +657,7 @@ float4 PS_Clouds(V2P i) : SV_Target
         bank+=Lamp()*glow*(.21+bright*.56);
         c=lerp(c,bank*(1.06-k*.115),cloud);
     }
-    return Out(c,i.pos);
+    return Out(c+ScatteredLight(p-sun,cover),i.pos);
 }
 
 // Transluzente Seidenbänder mit Kantenlicht und feinen Fäden.

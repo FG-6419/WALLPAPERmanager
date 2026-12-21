@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.076 · 2026-12-21 10:51
+
+- Landschaften mit wandernden Lichtschächten, beleuchteten Wolkenrändern und atmosphärischem Dunst. Das Meer erhält feinere Wellen, glitzernde Reflexe und Brandung an den Felsen.
+
 ## 1.0.075 · 2026-12-21 10:36
 
 - Alle fünf animierten Szenen mit überarbeitetem Tageslicht, feineren Bewegungen und mehr räumlicher Tiefe. Polarlicht mit Spiegelungen, bewaldete Bergketten, Meer mit Segelboot, Wolkenbänke und fließende Lichtbänder.
