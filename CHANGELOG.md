@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.075 · 2026-12-21 10:36
+
+- Alle fünf animierten Szenen mit überarbeitetem Tageslicht, feineren Bewegungen und mehr räumlicher Tiefe. Polarlicht mit Spiegelungen, bewaldete Bergketten, Meer mit Segelboot, Wolkenbänke und fließende Lichtbänder.
+
 ## 1.0.074 · 2026-12-21 10:23
 
 - Die erste laufende Figur steht beim Start auch hinter einem maximierten Fenster bereit. Die automatische Pause bleibt erhalten.

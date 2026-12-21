@@ -327,271 +327,300 @@ float ridged(float2 p)
 // ---------------------------------------------------------------- Licht nach Tageszeit
 float DayF()   { return smoothstep(-4.0, 10.0, SunElev); }
 float NightF() { return 1.0 - smoothstep(-14.0, -3.0, SunElev); }
-float GoldF()  { return exp(-pow((SunElev - 1.5) / 7.0, 2.0)); }
+float Bell(float x) { return exp(-x*x); }
+float GoldF() { return Bell((SunElev-1.5)/8.0); }
 
-// h: 0 = Horizont, 1 = oben
+float3 Palette(float3 night, float3 day, float3 dawn, float3 dusk)
+{
+    return lerp(lerp(night,day,DayF()),lerp(dusk,dawn,Morning),GoldF());
+}
 float3 SkyColor(float h)
 {
-    float d = DayF(), g = GoldF();
-    float3 zen = lerp(float3(0.010, 0.016, 0.045), float3(0.13, 0.32, 0.66), d);
-    float3 hor = lerp(float3(0.030, 0.045, 0.100), float3(0.60, 0.76, 0.92), d);
-    float3 gz = lerp(float3(0.22, 0.20, 0.42), float3(0.20, 0.26, 0.50), Morning);
-    float3 gh = lerp(float3(1.00, 0.46, 0.20), float3(1.00, 0.66, 0.45), Morning);
-    zen = lerp(zen, gz, g * 0.6);
-    hor = lerp(hor, gh, g * 0.85);
-    return lerp(hor, zen, pow(saturate(h), 0.55));
+    float3 zen=Palette(float3(.018,.031,.105),float3(.025,.25,.56),float3(.16,.27,.54),float3(.09,.064,.26));
+    float3 mid=Palette(float3(.065,.13,.255),float3(.17,.61,.86),float3(.71,.55,.72),float3(.60,.24,.46));
+    float3 low=Palette(float3(.25,.36,.49),float3(.88,.946,.985),float3(1,.84,.59),float3(1,.48,.19));
+    return lerp(lerp(low,mid,smoothstep(-.09,.45,h)),zen,smoothstep(.22,1.08,h));
 }
-
-float3 SunColor()
+float3 Lamp()
 {
-    return lerp(float3(1.0, 0.42, 0.15), float3(1.0, 0.96, 0.88), smoothstep(0.0, 25.0, SunElev));
+    return Palette(float3(.65,.84,1),float3(1,.99,.86),float3(1,.83,.57),float3(1,.57,.23));
 }
-
-float2 SunPos(float aspect, float horizon)
+float2 LightPos(float aspect,float horizon)
 {
-    return float2(SunX * aspect, horizon + SunElev / 55.0 * (0.95 - horizon));
+    float y=horizon+(1-horizon)*(.128+clamp(SunElev,-15,60)*.013);
+    return lerp(float2(SunX*aspect,y),float2(.728*aspect,.789),NightF());
 }
-
-float3 SunGlow(float2 p, float2 sp)
+float Stars(float2 p, float scale)
 {
-    float d = length(p - sp);
-    float vis = smoothstep(-8.0, 0.0, SunElev);
-    float disc = smoothstep(0.034, 0.030, d);
-    float glow = exp(-d * 7.0) * 0.55 + exp(-d * 1.8) * 0.22 * (0.4 + GoldF());
-    return SunColor() * (disc * 1.4 + glow) * vis;
+    float2 g=p*scale, cell=floor(g);
+    float h=hash12(cell+Seed);
+    float2 o=.2+.6*float2(hash12(cell+17.3),hash12(cell+41.9));
+    float r=length(frac(g)-o);
+    float bright=smoothstep(.944,1,h);
+    return bright*(1-smoothstep(.012,.065+.095*bright,r))*(.78+.22*sin(Time*(1+h)+h*376));
 }
-
-float3 Moon(float2 p, float2 mp)
+float3 Sky(float2 p,float2 light,float horizon)
 {
-    float d = length(p - mp);
-    float disc = smoothstep(0.026, 0.022, d);
-    float shade = 0.82 + 0.18 * vnoise((p - mp) * 70.0);
-    return NightF() * (float3(0.90, 0.92, 1.0) * disc * shade * 0.9 + float3(0.35, 0.45, 0.75) * exp(-d * 10.0) * 0.22);
+    float h=saturate((p.y-horizon)/(1-horizon));
+    float3 c=SkyColor(h);
+    float2 delta=p-light;
+    float r=length(delta);
+    float n=NightF(), g=GoldF();
+    float halo=exp(-r*4.4)*.36+exp(-r*13)*.48+exp(-r*43)*.35;
+    c+=Lamp()*halo*(.7+.35*g-.49*n);
+    c+=float3(1,.51,.15)*g*Bell(delta.x*2.7)*Bell(h*5)*.49;
+    if(n>.001)
+    {
+        float gas=fbm(p*float2(2.5,4.0)+Seed);
+        float dust=Bell((p.y-.53-.35*sin(p.x*1.6)+.25*gas)*6);
+        c+=n*(float3(.19,.13,.27)*gas*gas*dust+
+            (.75*Stars(p,60)+.43*Stars(p+2.7,124))*smoothstep(.04,.5,h));
+    }
+    float disc=1-smoothstep(.029,.031,r);
+    float3 moon=float3(.82,.92,1)*(.89+.17*fbm(delta*105));
+    return lerp(c,lerp(float3(1,.995,.86),moon,n),disc);
 }
 
-float Stars(float2 p)
+float4 Out(float3 c,float4 pos)
 {
-    float2 g = p * 90.0;
-    float2 i = floor(g);
-    float h = hash12(i + Seed);
-    float2 o = float2(hash12(i + 17.3), hash12(i + 41.9)) * 0.6 + 0.2;
-    float d = length(frac(g) - o);
-    float tw = 0.55 + 0.45 * sin(Time * (0.8 + h * 4.0) + h * 80.0);
-    return step(0.975, h) * smoothstep(0.24, 0.0, d) * tw * saturate((h - 0.975) * 40.0);
+    float2 uv=pos.xy/Res-.5;
+    c*=1.028-.36*dot(uv,uv);
+    return float4(saturate(c+(hash12(pos.xy)-.5)/180),1);
 }
 
-float Dither(float2 pos) { return (hash12(pos) - 0.5) / 160.0; }
+// Federwolken vor der Lichtquelle, mit feinem Saum im Gegenlicht.
+float3 Cirrus(float3 sky,float2 p,float2 light,float horizon)
+{
+    float h=p.y-horizon;
+    float2 q=float2(p.x*2.1+Time*.019+Seed,h*11);
+    q.y+=1.2*fbm3(q*.45);
+    float v=fbm(q);
+    float cov=smoothstep(.43,.76,v)*smoothstep(.02,.16,h);
+    float3 tint=lerp(SkyColor(.22),Lamp(),.44+.5*exp(-length(light-p)*5));
+    return lerp(sky,tint,cov*(.52-.26*NightF()));
+}
 
-float4 Out(float3 c, float4 pos) { return float4(saturate(c) + Dither(pos.xy), 1.0); }
+// Ein Baum pro Zelle. Die Kronen wachsen in überlappenden Astquirlen.
+float Pines(float2 p,float root,float size,float seed)
+{
+    float x=p.x/size*3.2+seed;
+    float rnd=hash12(float2(floor(x),seed));
+    float h=(p.y-root)/(size*(.35+.65*rnd));
+    float width=abs(frac(x)-.5+.24*(rnd-.5));
+    float whorl=frac((8+4*rnd)*h+rnd+.75*width);
+    float crown=(1-h)*(.36+.35*(1-whorl)+.075*sin(h*127+rnd*43));
+    crown+=.023*sin(253*h+width*15);
+    crown=max(crown,.022);
+    float aa=min(.15,1.25/(size*Res.y));
+    return max(1-smoothstep(-.07,.06,h),(1-smoothstep(crown-aa,crown+aa,width))*step(h,1));
+}
 
-// ---------------------------------------------------------------- Polarlicht über dem See
 float3 AuroraLight(float2 p)
 {
-    float3 acc = 0;
-    [unroll] for (int i = 0; i < 3; i++)
+    float3 sum=0;
+    [unroll] for(int k=0;k<3;k++)
     {
-        float fi = i;
-        float x = p.x * (0.9 + fi * 0.25) + fi * 3.7 + Seed;
-        float base = 0.55 + fi * 0.07 + 0.10 * sin(x * 1.3 + fi * 1.7 + Time * 0.015)
-                   + 0.30 * (fbm3(float2(x * 0.55 + Time * 0.010, fi * 5.0)) - 0.5);
-        float dy = p.y - base;
-        float curtain = smoothstep(-0.045, 0.015, dy) * exp(-max(dy, 0.0) * (3.5 + fi * 1.5))
-                      + exp(-abs(dy) * 30.0) * 0.35;
-        float rays = 0.45 + 0.55 * vnoise(float2(x * 26.0 + fbm3(float2(x * 2.0, Time * 0.04)) * 5.0, Time * 0.12 + fi * 7.0));
-        float fade = smoothstep(0.25, 0.65, vnoise(float2(x * 1.1 - Time * 0.015, fi * 9.0)));
-        float3 col = lerp(float3(0.10, 1.00, 0.55), float3(0.60, 0.25, 0.95), saturate(dy * 3.0 + fi * 0.2));
-        acc += col * curtain * rays * fade * (1.0 - fi * 0.25);
+        float t=Time*.095+k*2.13;
+        float x=p.x+.13*p.y+Seed+k*3.8;
+        float fold=sin(4.5*x+t)+.36*sin(10*x-t*.76)+.13*sin(21*x+t*.5);
+        float y=p.y-(.53+k*.078+.092*fold+.055*sin(x*2-t));
+        float a=smoothstep(-.026,.018,y)*exp(-max(0,y)*(6+k))+.24*Bell(y*61);
+        float u=x*75+8*fold+Time*.35;
+        float shafts=.32+.5*vnoise(float2(u,t))+.18*vnoise(float2(u*4,t));
+        float3 hue=lerp(float3(.03,1,.65),float3(.23,.48,1),saturate(.24*k+2*y));
+        hue=lerp(hue,float3(.64,.15,.95),smoothstep(.07,.29,y));
+        sum+=hue*a*shafts*(.69+.27*sin(x*6-t))*(1-.18*k);
     }
-    return acc;
-}
-
-float ShoreRidge(float x, float horizon)
-{
-    return horizon + 0.012 + 0.07 * pow(fbm(float2(x * 1.4 + 7.0 + Seed, 1.0)), 1.6);
-}
-
-float3 AuroraAbove(float2 p, float aspect, float horizon)
-{
-    float3 c = SkyColor((p.y - horizon) / (1.0 - horizon));
-    float n = NightF();
-    c += Stars(p) * n * 0.9;
-    c += Moon(p, float2(aspect * 0.80, 0.84));
-    c += SunGlow(p, SunPos(aspect, horizon));
-    c += AuroraLight(p) * n * 0.85;   // nur im Dunkeln
-    if (p.y < ShoreRidge(p.x, horizon))
-    {
-        float3 hill = lerp(float3(0.006, 0.010, 0.020), float3(0.10, 0.15, 0.18), DayF());
-        hill = lerp(hill, float3(0.12, 0.07, 0.12), GoldF() * 0.5);
-        c = hill;
-    }
-    return c;
+    return sum;
 }
 
 float4 PS_Aurora(V2P i) : SV_Target
 {
-    float aspect = Res.x / Res.y;
-    float2 p = float2(i.uv.x * aspect, i.uv.y);
-    float horizon = 0.30;
-    float3 col;
-    if (p.y >= horizon)
-        col = AuroraAbove(p, aspect, horizon);
-    else
+    float aspect=Res.x/Res.y;
+    float2 p=float2(i.uv.x*aspect,i.uv.y);
+    float horizon=.355;
+    float2 sun=LightPos(aspect,horizon);
+    float d=max(0,horizon-p.y);
+    float2 q=float2(p.x,horizon+abs(p.y-horizon));
+    float ripple=0;
+    if(d>0)
     {
-        float d = horizon - p.y;
-        float ripple = vnoise(float2(p.x * 4.0, p.y * 90.0 / (d * 6.0 + 0.3) - Time * 0.5)) - 0.5;
-        float2 q = float2(p.x + ripple * 0.01 * (d * 8.0 + 0.2), horizon + d);
-        float3 refl = AuroraAbove(q, aspect, horizon);
-        float3 water = lerp(float3(0.004, 0.008, 0.016), float3(0.05, 0.10, 0.13), DayF());
-        col = lerp(water, refl, 0.62 - d * 0.6);
-        col += float3(0.6, 0.8, 1.0) * smoothstep(0.42, 0.5, ripple) * 0.015;
+        float2 w=float2(p.x*8,log(d+.04)*69-Time*.83);
+        ripple=fbm3(w)-.44;
+        q+=float2(.14*ripple,d*(.63+.59*ripple));
     }
-    return Out(col, i.pos);
+    float3 c=Cirrus(Sky(q,sun,horizon),q,sun,horizon);
+    c+=AuroraLight(q)*(.09+.89*NightF());
+    float x=q.x+Seed;
+    float hill=horizon+.035+.20*ridged(float2(x*2,4.16));
+    float3 land=lerp(SkyColor(.48),SkyColor(.03),.17);
+    float rock=ridged(float2(q.x*20+q.y*11,q.y*6));
+    float snow=smoothstep(.121,.15,hill-horizon-.68*(hill-q.y)+.094*(rock-.38));
+    land*=.69+.67*rock;
+    land=lerp(land,lerp(SkyColor(.05),Lamp(),.36),snow*(.44+.51*rock));
+    c=lerp(c,land,1-smoothstep(hill-.001,hill+.001,q.y));
+    float shore=horizon+.008+.041*fbm(float2(x*4.8,2));
+    float tree=Pines(q,shore,.033,21);
+    c=lerp(c,lerp(float3(.014,.04,.074),float3(.042,.18,.208),DayF()),tree);
+    c+=Lamp()*.28*Bell((q.y-horizon-.012)*66)*fbm3(float2(q.x*4+Time*.035,q.y*45));
+    if(d>0)
+    {
+        c=lerp(c,float3(.012,.057,.108),.18+.84*d-.22*ripple);
+        c+=Lamp()*smoothstep(.09,.38,ripple)*(.14+.68*Bell((q.x-sun.x)*9));
+    }
+    float bank=.13-.51*min(p.x,aspect-p.x)+.051*fbm3(float2(p.x*6,7));
+    c=lerp(c,float3(.009,.027,.049),Pines(p,bank,.26,9));
+    return Out(c,i.pos);
 }
 
-// ---------------------------------------------------------------- Berge im Nebel
+// Verschneite Gipfel, bewaldete Hänge und ziehender Talnebel.
 float4 PS_Mountains(V2P i) : SV_Target
 {
-    float aspect = Res.x / Res.y;
-    float2 p = float2(i.uv.x * aspect, i.uv.y);
-    float horizon = 0.40;
-    float3 col = SkyColor(saturate((p.y - 0.25) / 0.75));
-    col += Stars(p) * NightF() * 0.8;
-    col += Moon(p, float2(aspect * 0.24, 0.82));
-    col += SunGlow(p, SunPos(aspect, horizon));
-
-    // dünne hohe Wolken
-    float wisp = fbm(float2(p.x * 0.9 + Time * 0.004, p.y * 5.0));
-    col = lerp(col, SkyColor(0.0) * 1.1 + SunColor() * GoldF() * 0.2, smoothstep(0.55, 0.8, wisp) * smoothstep(0.55, 0.85, p.y) * 0.35);
-
-    float3 haze = SkyColor(0.02) + NightF() * float3(0.03, 0.04, 0.07);
-    float3 dark = lerp(float3(0.006, 0.008, 0.016), float3(0.05, 0.08, 0.11), DayF());
-    dark = lerp(dark, float3(0.09, 0.05, 0.09), GoldF() * 0.6);
-
-    [unroll] for (int k = 0; k < 5; k++)   // hinten nach vorne
+    float aspect=Res.x/Res.y;
+    float2 p=float2(i.uv.x*aspect,i.uv.y);
+    float2 sun=LightPos(aspect,.58);
+    float3 c=Cirrus(Sky(p,sun,.395),p,sun,.4);
+    float3 mist=SkyColor(.06);
+    float3 dark=Palette(float3(.009,.023,.06),float3(.012,.126,.157),float3(.085,.056,.152),float3(.06,.027,.106));
+    float x=p.x+Seed;
+    float peak=.49+.25*ridged(float2(x*1.85+1,4.3))+.05*sin(6*x);
+    if(p.y<peak)
     {
-        float fk = k;
-        float depth = fk / 4.0;
-        float base = 0.54 - depth * 0.40;
-        float amp = 0.12 + depth * 0.06;
-        float freq = 1.1 + depth * 1.2;
-        float ridge = base + amp * ridged(float2(p.x * freq + fk * 17.31 + Seed, fk * 3.1));
-        float m = smoothstep(ridge + 0.0015, ridge - 0.0015, p.y);
-        float3 mc = lerp(haze, dark, 0.30 + depth * 0.70);
-        mc *= 0.80 + 0.25 * saturate((p.y - base) / amp);
-        col = lerp(col, mc, m);
-
-        // Nebel im Tal vor dieser Kette
-        float fogY = base + 0.01;
-        float fog = fbm3(float2(p.x * 1.8 - Time * (0.006 + fk * 0.004) + fk * 11.0, p.y * 7.0 + fk));
-        float band = exp(-pow((p.y - fogY) / (0.045 + depth * 0.03), 2.0));
-        col = lerp(col, haze * (0.95 + 0.15 * DayF()), saturate(band * smoothstep(0.3, 0.7, fog) * 1.3 * (1.0 - depth * 0.35)));
+        float slope=ridged(float2(x*6+p.y*3,p.y*2));
+        float rock=fbm(float2(25*x+9*p.y,p.y*7));
+        float fissure=ridged(float2(69*x+31*p.y+rock*2,p.y*16));
+        float ice=smoothstep(.58,.615,p.y+.13*(slope-.47)+.105*(rock-.43)+.079*(fissure-.38));
+        float3 stone=lerp(dark,mist,.26+.36*slope);
+        c=lerp(stone,lerp(mist,Lamp(),.5),ice*(.34+.44*rock+.36*fissure));
+        c=lerp(c,mist,.68*(1-smoothstep(.38,.57,p.y)));
     }
-    return Out(col, i.pos);
+    [unroll] for(int k=0;k<4;k++)
+    {
+        float u=k/3.0;
+        float ridge=.42-.38*u+.085*sin(x*(4+u)+4*k)+.14*fbm(float2(x*3+k*13,1.7));
+        float woods=Pines(p,ridge,.012+.084*u*u,11+k);
+        woods=max(woods,.86*Pines(p,ridge+.015,.014+.05*u*u,67+k));
+        float3 forest=lerp(mist,dark,.52+.48*u);
+        c=lerp(c,forest,woods);
+        float f=fbm3(float2(x*3-Time*(.023+.008*k),p.y*16+k*7));
+        float veil=Bell((p.y-ridge+.047+(f-.5)*.09)*12);
+        c=lerp(c,mist,veil*(.19+.57*f)*(1-u));
+    }
+    c+=Lamp()*exp(-length(p-sun)*6)*.18;
+    return Out(c,i.pos);
 }
 
-// ---------------------------------------------------------------- Meer
+// Meer: Bewegte Wellenkämme in Perspektive und ein einzelnes Segelboot.
 float4 PS_Ocean(V2P i) : SV_Target
 {
-    float aspect = Res.x / Res.y;
-    float2 p = float2(i.uv.x * aspect, i.uv.y);
-    float horizon = 0.40;
-    float3 col;
-    float2 sp = SunPos(aspect, horizon);
-    if (p.y >= horizon)
+    float aspect=Res.x/Res.y;
+    float2 p=float2(i.uv.x*aspect,i.uv.y);
+    float h=.425;
+    float2 sun=LightPos(aspect,h);
+    float3 c;
+    if(p.y>=h)
     {
-        float h = (p.y - horizon) / (1.0 - horizon);
-        col = SkyColor(h);
-        col += Stars(p) * NightF() * 0.9;
-        col += Moon(p, float2(aspect * 0.70, 0.76));
-        col += SunGlow(p, sp);
-        float c = fbm(float2(p.x * 0.8 + Time * 0.005, p.y * 4.0 - Time * 0.001));
-        float cov = smoothstep(0.52, 0.78, c) * smoothstep(0.0, 0.25, h) * 0.55;
-        float3 cc = lerp(SkyColor(0.0) * 0.9, float3(0.95, 0.95, 0.97), DayF() * (1.0 - GoldF() * 0.6));
-        cc = lerp(cc, float3(1.0, 0.6, 0.45), GoldF() * 0.6);
-        col = lerp(col, cc, cov);
+        c=Cirrus(Sky(p,sun,h),p,sun,h);
+        float island=h+.13*fbm(float2(7*p.x+Seed,1.9))-.15*min(p.x,aspect-p.x);
+        c=lerp(c,SkyColor(.48),.82*(1-smoothstep(island-.001,island+.001,p.y)));
     }
     else
     {
-        float d = horizon - p.y;
-        float persp = 1.0 / (d + 0.02);
-        float2 wp = float2((p.x - aspect * 0.5) * persp, persp * 1.5);
-        float wave = fbm(wp * float2(1.2, 2.5) + float2(Time * 0.03, -Time * 0.12));
-        float wave2 = vnoise(wp * float2(3.0, 7.0) + float2(-Time * 0.05, -Time * 0.3));
-        float slope = (wave - 0.5) + (wave2 - 0.5) * 0.5;
-        float3 refl = SkyColor(saturate(d * 1.2 + slope * 0.08));
-        float3 deep = lerp(float3(0.004, 0.012, 0.025), float3(0.02, 0.12, 0.18), DayF());
-        float fres = 0.25 + 0.75 * exp(-d * 6.0);
-        col = lerp(deep, refl, fres);
-
-        float spread = 0.015 + d * 0.5;
-        float glint = pow(saturate(wave2 + slope * 0.5), 6.0) * 3.0;
-        float sunPath = exp(-pow((p.x - sp.x + slope * 0.05) / spread, 2.0));
-        float sunVis = smoothstep(-3.0, 3.0, SunElev) * (1.0 - smoothstep(30.0, 70.0, SunElev) * 0.6);
-        col += SunColor() * sunPath * (0.25 + glint) * sunVis * 0.8;
-        float moonPath = exp(-pow((p.x - aspect * 0.70 + slope * 0.05) / spread, 2.0));
-        col += float3(0.6, 0.65, 0.8) * moonPath * glint * NightF() * 0.35;
-        col = lerp(col, SkyColor(0.0), exp(-d * 40.0) * 0.6);
+        float d=h-p.y;
+        float z=1/(d+.083);
+        float2 w=float2((p.x-aspect*.5)*z,z);
+        float t=Time*.65;
+        float swell=fbm3(w*float2(2.6,6)+float2(.33*t,-t));
+        float detail=fbm3(w*float2(6,23)+float2(-t,1.3*t)+swell);
+        float slope=(swell-.44)*.9+(detail-.43)*.65;
+        float3 deep=Palette(float3(.003,.028,.088),float3(.008,.20,.267),float3(.052,.15,.295),float3(.066,.044,.185));
+        float3 surf=lerp(deep,SkyColor(.18),.44)+float3(0,.15,.14)*DayF();
+        c=lerp(deep,surf,saturate(.31+slope*1.6));
+        c=lerp(c,SkyColor(.09),saturate(.34-d*.85+slope*.53));
+        float path=(p.x-sun.x+.09*slope)/(.042+d*.43);
+        float sparkle=smoothstep(.15,.43,slope);
+        c+=Lamp()*(.31*Bell(path*.66)+2.5*sparkle*Bell(path));
+        c+=float3(.55,.84,.91)*smoothstep(.31,.52,slope)*(.18+.37*DayF());
+        c=lerp(c,SkyColor(0),.38*exp(-d*72));
     }
-    return Out(col, i.pos);
+    float2 boat=p-float2(aspect*(.337+.084*sin(Time*.028)),h-.047+.002*sin(Time*1.65));
+    if(abs(boat.x)<.065 && abs(boat.y)<.132)
+    {
+        float y=boat.y;
+        boat.y=abs(y);
+        boat.x+=boat.y*.06*sin(Time*1.63);
+        if(y<0) boat.x+=.034*(vnoise(float2(1,y*380+Time))-.5);
+        float hull=step(boat.y,.012)*step(abs(boat.x),.036+boat.y);
+        float arc=saturate((boat.y-.016)/.103);
+        float sail=step(.016,boat.y)*step(.003,abs(boat.x))*
+            step(abs(boat.x),(.121-boat.y)*(boat.x>0?.29:.38)+.005*sin(arc*3.14159));
+        hull=max(hull,step(abs(boat.x),.0014)*step(boat.y,.127));
+        float3 linen=lerp(SkyColor(.08),Lamp(),boat.x>0?.73:.15);
+        linen*=.82+.24*sin(boat.x*95+arc*2);
+        if(boat.y>.116 && boat.y<.126 && boat.x<0 && boat.x>-.021+abs(boat.y-.121)*4)
+        {
+            sail=1;
+            linen=float3(.94,.16,.09);
+        }
+        c=lerp(c,lerp(linen,float3(.035,.05,.106),hull),max(sail,hull)*(y<0?.29:1));
+    }
+    return Out(c,i.pos);
 }
 
-// ---------------------------------------------------------------- Wolkenhimmel
+// Kumuluswolken: unterschiedlich schnelle Schichten mit beleuchteter Oberkante.
 float4 PS_Clouds(V2P i) : SV_Target
 {
-    float aspect = Res.x / Res.y;
-    float2 p = float2(i.uv.x * aspect, i.uv.y);
-    float3 col = SkyColor(p.y * 0.9 + 0.1);
-    col += Stars(p) * NightF();
-    col += Moon(p, float2(aspect * 0.72, 0.72));
-    float2 sp = SunPos(aspect, -0.05);
-    col += SunGlow(p, sp);
-
-    float2 q = float2(p.x * 1.1 + Time * 0.008, p.y * 2.2);
-    float warp = fbm3(q * 0.7 + Time * 0.003);
-    float2 cq = q * 1.4 + warp * 0.5 + float2(Time * 0.004, 0.0);
-    float c1 = fbm(cq);
-    float cov = smoothstep(0.47, 0.68, c1) * smoothstep(-0.1, 0.3, p.y);
-    float2 toSun = normalize(sp - p + 0.0001) * 0.05;
-    float c2 = fbm(cq + float2(toSun.x * 1.54, toSun.y * 3.08));
-    float shade = saturate((c1 - c2) * 5.0 + 0.55);
-
-    float d = DayF(), g = GoldF();
-    float3 cLit = lerp(float3(0.13, 0.14, 0.20), float3(0.97, 0.97, 0.98), d);
-    float3 cSh  = lerp(float3(0.03, 0.035, 0.06), float3(0.55, 0.60, 0.70), d);
-    cLit = lerp(cLit, lerp(float3(1.0, 0.58, 0.38), float3(1.0, 0.72, 0.58), Morning), g * 0.8);
-    cSh = lerp(cSh, float3(0.32, 0.22, 0.38), g * 0.7);
-    col = lerp(col, lerp(cSh, cLit, shade), cov * 0.95);
-    col += SunColor() * exp(-length(p - sp) * 4.0) * cov * (1.0 - cov) * 1.5 * smoothstep(-4.0, 2.0, SunElev);
-    return Out(col, i.pos);
+    float aspect=Res.x/Res.y;
+    float2 p=float2(i.uv.x*aspect,i.uv.y);
+    float2 sun=LightPos(aspect,.23);
+    float3 c=Cirrus(Sky(p,sun,.03),p,sun,.02);
+    float3 shadow=Palette(float3(.026,.046,.115),float3(.32,.54,.79),float3(.38,.29,.55),float3(.23,.095,.34));
+    float glow=exp(-length(p-sun)*3.2)*(.91-.48*NightF());
+    [unroll] for(int k=0;k<3;k++)
+    {
+        float2 q=float2(p.x*2.7+Seed+Time*(.017+.012*k)+k*17,p.y*3.4-Time*.009);
+        float warp=fbm3(q*.83);
+        q+=.47*warp;
+        float density=fbm(q)+.15*warp;
+        float level=.50-.19*k;
+        float edge=density+(level-p.y)*1.07-.52;
+        float cloud=smoothstep(-.032,.055,edge);
+        float shade=saturate(.57-.98*edge+.38*(warp-.5)+.22*glow);
+        float3 tint=lerp(shadow,SkyColor(.08),shade);
+        float3 lit=lerp(tint,Lamp(),.82-.24*NightF());
+        float bright=Bell((edge-.04)*9);
+        float3 bank=lerp(tint,lit,bright*.89+shade*.09);
+        bank+=Lamp()*glow*(.21+bright*.56);
+        c=lerp(c,bank*(1.06-k*.115),cloud);
+    }
+    return Out(c,i.pos);
 }
 
-// ---------------------------------------------------------------- Farbfluss
+// Transluzente Seidenbänder mit Kantenlicht und feinen Fäden.
 float4 PS_Flow(V2P i) : SV_Target
 {
-    float aspect = Res.x / Res.y;
-    float2 p = float2(i.uv.x * aspect, i.uv.y) * 1.2 + Seed;
-    float t = Time * 0.025;
-    float2 a = float2(fbm(p + float2(0.0, t)), fbm(p + float2(5.2, 1.3) - t));
-    float2 b = float2(fbm(p + 3.0 * a + float2(1.7, 9.2) + t * 0.7), fbm(p + 3.0 * a + float2(8.3, 2.8) - t * 0.5));
-    float f = fbm(p + 3.0 * b);
-
-    float3 n1 = float3(0.01, 0.01, 0.05), n2 = float3(0.20, 0.06, 0.42), n3 = float3(0.02, 0.35, 0.50);
-    float3 d1 = float3(0.03, 0.20, 0.52), d2 = float3(0.10, 0.62, 0.70), d3 = float3(0.90, 0.95, 0.96);
-    float3 m1 = float3(0.55, 0.30, 0.55), m2 = float3(1.00, 0.62, 0.50), m3 = float3(1.00, 0.90, 0.72);
-    float3 e1 = float3(0.22, 0.06, 0.30), e2 = float3(0.92, 0.28, 0.30), e3 = float3(1.00, 0.70, 0.25);
-    float dd = DayF(), g = GoldF() * 0.9;
-    float3 c1 = lerp(lerp(n1, d1, dd), lerp(e1, m1, Morning), g);
-    float3 c2 = lerp(lerp(n2, d2, dd), lerp(e2, m2, Morning), g);
-    float3 c3 = lerp(lerp(n3, d3, dd), lerp(e3, m3, Morning), g);
-
-    float fs = smoothstep(0.25, 0.75, f);
-    float3 col = lerp(c1, c2, fs);
-    col = lerp(col, c3, smoothstep(0.75, 1.15, length(b)) * 0.85);
-    col = lerp(col, c1, smoothstep(0.55, 0.8, a.y) * 0.5);
-    col *= 0.75 + 0.45 * fs;
-    float2 v = i.uv - 0.5;
-    col *= 1.0 - dot(v, v) * 0.6;
-    return Out(col, i.pos);
+    float aspect=Res.x/Res.y;
+    float2 p=float2((i.uv.x-.5)*aspect,i.uv.y-.5);
+    float t=Time*.17+.08*Seed;
+    float3 base=Palette(float3(.018,.009,.085),float3(.013,.079,.26),float3(.16,.075,.29),float3(.119,.015,.19));
+    float3 a=Palette(float3(.18,.24,.94),float3(.013,.54,.88),float3(.68,.35,.87),float3(.85,.055,.34));
+    float3 b=Palette(float3(.05,.96,.89),float3(.29,1,.91),float3(1,.79,.53),float3(1,.62,.18));
+    float3 c=base+a*.19*Bell((p.y+.3*p.x)*2.8);
+    [unroll] for(int k=0;k<6;k++)
+    {
+        float phase=t*(.54+.074*k)+k*1.23;
+        float x=p.x+.09*sin(phase);
+        float y=.17*sin(x*3.3+phase)+.095*cos(x*5.1-phase*.71)+.057*(k-2.5);
+        float width=.095+.088*(1+sin(x*3.6+phase*1.4));
+        float f=(p.y-y-.12*x)/width;
+        float3 ink=lerp(a,b,.5+.49*sin(x*2.5+phase));
+        float body=Bell(f*1.56);
+        float rim=Bell((f-.52)*10);
+        float silk=.5+.5*cos(f*74+phase*3);
+        c=lerp(c,base+.65*ink,body*.64);
+        c+=ink*(.18*body+.32*rim+.047*silk*body)+float3(.76,.88,1)*.25*Bell((f-.52)*61);
+    }
+    return Out(c,i.pos);
 }
 """;
 }
