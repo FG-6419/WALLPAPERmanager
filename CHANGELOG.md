@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.085 · 2026-12-21 18:19
+
+- Nach erfolgreicher Veröffentlichung in publish werden temporäre Release- und Testdateien automatisch entfernt.
+
 ## 1.0.084 · 2026-12-21 18:07
 
 - Eigene Geschwindigkeit je Laufplatz und Sonderszene, auch beim Kopieren und in Vorlagen.

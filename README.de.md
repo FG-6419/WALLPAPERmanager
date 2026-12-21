@@ -63,6 +63,12 @@ dotnet publish -c Release -p:PublishSingleFile=true -o publish
 
 Ergebnis: `publish\WALLPAPERmanager.exe`. Fehlerprotokoll: `%TEMP%\WALLPAPERmanager.log`.
 
+Ein erfolgreicher Release-Build mit Einzeldatei-Veröffentlichung im Projektordner
+`publish` entfernt unter Windows bekannte Build- und Testdateien aus `bin`,
+`bin-test` und `obj\Release`. Die ausführbare Datei liegt danach in `publish`.
+Debug-Builds, Vorschauen und NuGet-Daten bleiben erhalten. Wer die Release-Dateien
+in `bin` für weitere Tests benötigt, ergänzt `-p:AutoCleanRelease=false`.
+
 ## Versionen
 
 Bei jeder Änderung zählt die letzte Stelle der Versionsnummer hoch (1.0.001, 1.0.002, …). Die Nummer steht in `WALLPAPERmanager.csproj` (`<Version>1.0.1</Version>` = 1.0.001). Was sich geändert hat, steht in [CHANGELOG.md](CHANGELOG.md) und im Programm unter „Über“. Der Build bricht ab, wenn der oberste Eintrag der Änderungsliste nicht zur Version passt.

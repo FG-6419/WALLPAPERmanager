@@ -15,7 +15,7 @@
     <RootNamespace>WALLPAPERmanager</RootNamespace>
     <!-- Versionierung: bei jeder Änderung zählt die letzte Stelle hoch (1.0.1 wird als 1.0.001 angezeigt).
          Der oberste Eintrag in CHANGELOG.md muss zu dieser Nummer passen, sonst bricht der Build ab. -->
-    <Version>1.0.84</Version>
+    <Version>1.0.85</Version>
     <Product>WALLPAPERmanager</Product>
     <AssemblyTitle>WALLPAPERmanager</AssemblyTitle>
     <Description>Videos und Bilder als Desktop-Hintergrund</Description>
@@ -65,5 +65,17 @@
           Condition="'$(Configuration)' == 'Release' and '$(DesignTimeBuild)' != 'true' and '$(_IsPublishing)' != 'true' and '$(NoBuild)' != 'true' and '$(AutoPublishRelease)' != 'false'">
     <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Publish"
              Properties="NoBuild=true;AutoPublishRelease=false;PublishSingleFile=true;PublishDir=$(MSBuildProjectDirectory)\publish\" />
+  </Target>
+  <!-- Nur nach erfolgreicher Veröffentlichung in den festen Autostart-Ordner. -->
+  <Target Name="CleanLocalRelease" AfterTargets="Publish"
+          Condition="'$(Configuration)' == 'Release' and '$(PublishSingleFile)' == 'true' and '$(AutoCleanRelease)' != 'false' and '$(OS)' == 'Windows_NT'">
+    <PropertyGroup>
+      <_LocalPublish>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'publish'))</_LocalPublish>
+      <_ActualPublish>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(PublishDir)'))</_ActualPublish>
+    </PropertyGroup>
+    <Exec Condition="'$(_ActualPublish)' == '$(_LocalPublish)'"
+          WorkingDirectory="$(MSBuildProjectDirectory)"
+          Command="powershell.exe -NoProfile -NonInteractive -File &quot;$(MSBuildProjectDirectory)\CleanRelease.ps1&quot; $(Version)"
+          ContinueOnError="WarnAndContinue" />
   </Target>
 </Project>
