@@ -113,6 +113,9 @@ internal sealed partial class CostumeEditor : Form
         int n = Number;
         Result = Result.Update(n, slot);
         dirty.Add(n);
+        // Beim Ziehen eines Reglers zuerst die große Vorschau aktualisieren.
+        galleryClock.Stop();
+        galleryClock.Start();
         string title = Title(n);
         if (!Equals(figure.Items[n], title)) figure.Items[n] = title;
         preview.Invalidate();

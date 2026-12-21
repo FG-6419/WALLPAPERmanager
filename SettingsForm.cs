@@ -355,8 +355,26 @@ internal sealed class SettingsForm : Form
 
     private Control PageFigures()
     {
-        var p = Page("Figuren");
-        p.Controls.Add(_chkSanta);
+        var root = new Panel();
+        var header = Page("Figuren");
+        header.FlowDirection = FlowDirection.LeftToRight;
+        header.Dock = DockStyle.Top;
+        header.AutoScroll = false;
+        header.AutoSize = true;
+        var tabs = new TabControl { Dock = DockStyle.Fill };
+        root.Controls.AddRange(new Control[] { tabs, header });
+        FlowLayoutPanel Group(string title)
+        {
+            var page = new TabPage(title) { UseVisualStyleBackColor = true };
+            var group = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(6),
+                FlowDirection = FlowDirection.TopDown, WrapContents = false };
+            page.Controls.Add(group);
+            tabs.TabPages.Add(page);
+            return group;
+        }
+        var p = Group("Figuren");
+        var scenes = Group("Szenen");
+        header.Controls.Add(_chkSanta);
         p.Controls.Add(Hint("Die Figuren kommen vom Bildschirmrand, spazieren kreuz und quer über den Desktop, bleiben stehen und grüßen. " +
                             "Sie laufen über jedem Hintergrund, hinter deinen Fenstern und lassen sich durchklicken. Schnell ein- und ausschalten geht auch im Tray-Menü."));
         p.Controls.Add(Section("Aktive Typen"));
@@ -380,29 +398,29 @@ internal sealed class SettingsForm : Form
             using var editor = new CostumeEditor(_s.Costumes ?? new(), _txtSantaNames.Text,
                 SelectedTypes, _chkSanta.Checked && Wardrobe.Mask(SelectedTypes) != 0 ? (int)_numSantas.Value : 0,
                 (int)(_cmbSantaSize.SelectedItem ?? 100), _chkSanta.Checked && _chkSleigh.Checked, _chkFlyingWitch.Checked, _chkFlyingPirate.Checked, ReadSpecials());
+            if (tabs.SelectedIndex == 1) editor.SelectScenes();
             if (editor.ShowDialog(this) != DialogResult.OK) return;
             _s.Costumes = editor.Result;
             Changed();
         };
-        p.Controls.Add(edit);
-        p.Controls.Add(Section("Sonderszenen"));
-        p.Controls.Add(_chkSleigh);
-        p.Controls.Add(_chkFlyingWitch);
-        p.Controls.Add(_chkFlyingPirate);
-        foreach (var box in _specials) p.Controls.Add(box);
-        p.Controls.Add(_solo);
+        header.Controls.Add(edit);
+        scenes.Controls.Add(_chkSleigh);
+        scenes.Controls.Add(_chkFlyingWitch);
+        scenes.Controls.Add(_chkFlyingPirate);
+        foreach (var box in _specials) scenes.Controls.Add(box);
+        scenes.Controls.Add(_solo);
         void NumberRow(string title, NumericUpDown value)
         {
-            p.Controls.Add(Row(new Label { Text = title, Width = 210, Margin = new Padding(3, 6, 3, 0) }, value));
+            scenes.Controls.Add(Row(new Label { Text = title, Width = 210, Margin = new Padding(3, 6, 3, 0) }, value));
             value.ValueChanged += (_, _) => Changed();
         }
         NumberRow("Geschwindigkeit (%)", _speedPercent);
         NumberRow("Mittlere Pause (Sekunden)", _interval);
-        p.Controls.Add(_effects);
+        scenes.Controls.Add(_effects);
         NumberRow("Lautstärke (%)", _effectVolume);
         p.Controls.Add(Hint("Die ersten Plätze bis zur gewählten Anzahl sind aktiv. Eigene Größen bleiben erhalten. Abgewählte Typen werden vorübergehend ersetzt. Ohne Auswahl laufen keine Figuren."));
         p.Controls.Add(Hint("Ist der Desktop verdeckt, der PC gesperrt oder „Pause“ gewählt, bleiben die Figuren stehen. Mit „Auf allen Monitoren anzeigen“ (Allgemein) sind sie auf allen Bildschirmen unterwegs."));
-        return p;
+        return root;
     }
 
     private Control PageSound()

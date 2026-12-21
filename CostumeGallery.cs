@@ -7,48 +7,87 @@ internal sealed partial class CostumeEditor
     private readonly System.Windows.Forms.Timer galleryClock = new() { Interval = 65 };
     private static readonly Color Accent = Color.FromArgb(0, 104, 119);
 
+    private readonly TabControl galleryTabs = new() { Dock = DockStyle.Left, Width = 316 };
+    private readonly int[] lastSelection = { 0, Settings.MaxSantas };
+
+    internal void SelectScenes() => figure.SelectedIndex = lastSelection[1];
+
+    private string Caption(int n)
+    {
+        string label = n < Settings.MaxSantas ? $"{n + 1:00}" : n switch
+        {
+            Settings.MaxSantas => "Schlitten",
+            Wardrobe.BroomSlot => "Hexenbesen",
+            Wardrobe.CannonSlot => "Kanonenkugel",
+            _ => SpecialScenes.Items[n - Wardrobe.CannonSlot - 1].Title.Split(' ')[^1]
+        };
+        return label + (Title(n).Contains("(inaktiv)") ? "  ○" : "  ●");
+    }
+
     private Control Gallery()
     {
-        var grid = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 304, AutoScroll = true,
-            BackColor = Color.FromArgb(222, 231, 236), Padding = new Padding(5) };
+        foreach (string title in new[] { "Figuren", "Szenen" })
+        {
+            var page = new TabPage(title);
+            var grid = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true,
+                BackColor = Color.FromArgb(222, 231, 236), Padding = new Padding(5) };
+            grid.Scroll += (_, _) => galleryClock.Start();
+            grid.SizeChanged += (_, _) => galleryClock.Start();
+            page.Controls.Add(grid);
+            galleryTabs.TabPages.Add(page);
+        }
+        galleryTabs.SelectedIndexChanged += (_, _) =>
+        {
+            if (galleryTabs.SelectedIndex >= 0)
+                figure.SelectedIndex = lastSelection[galleryTabs.SelectedIndex];
+        };
         for (int i = 0; i <= SpecialScenes.LastSlot; i++)
         {
             int n = i;
-            var tile = new Button { Width = n < Settings.MaxSantas ? 62 : 266, Height = n < Settings.MaxSantas ? 102 : 85,
+            var tile = new Button { Width = n < Settings.MaxSantas ? 62 : 132, Height = n < Settings.MaxSantas ? 102 : 99,
                 FlatStyle = FlatStyle.Flat, ForeColor = Color.White, TextAlign = ContentAlignment.BottomCenter,
                 ImageAlign = ContentAlignment.TopCenter, Margin = new Padding(3), UseVisualStyleBackColor = false };
             tile.Click += (_, _) => figure.SelectedIndex = n;
             tiles.Add(tile);
-            grid.Controls.Add(tile);
+            tile.AccessibleName = Title(n);
+            tile.Text = Caption(n);
+            galleryTabs.TabPages[n < Settings.MaxSantas ? 0 : 1].Controls[0].Controls.Add(tile);
         }
         // Render one thumbnail per tick and keep only the small bitmap.
         galleryClock.Tick += (_, _) =>
         {
-            if (dirty.Count == 0) return;
-            int n = dirty.Contains(Number) ? Number : dirty.First();
+            if (galleryTabs.SelectedTab?.Controls[0] is not FlowLayoutPanel grid) return;
+            bool VisibleTile(int i) => tiles[i].Parent == grid && grid.ClientRectangle.IntersectsWith(tiles[i].Bounds);
+            int n = dirty.Contains(Number) && VisibleTile(Number) ? Number : dirty.FirstOrDefault(VisibleTile, -1);
+            if (n < 0) { galleryClock.Stop(); return; }
             dirty.Remove(n);
             var tile = tiles[n];
-            var image = n < Settings.MaxSantas ? new Bitmap(51, 70) : new Bitmap(226, 54);
+            var image = n < Settings.MaxSantas ? new Bitmap(51, 70) : new Bitmap(116, 45);
             using (var cache = new SantaArt.Textures())
             using (var g = Graphics.FromImage(image)) DrawFigure(g, image.Width, image.Height, n, cache, .18f);
             var old = tile.Image;
             tile.Image = image;
             old?.Dispose();
             tile.AccessibleName = Title(n);
-            tile.Text = n < Settings.MaxSantas ? $"{n + 1:00}" + (Title(n).Contains("(inaktiv)") ? "  ○" : "  ●") : Title(n);
+            tile.Text = Caption(n);
         };
         RefreshGallery();
-        galleryClock.Start();
-        return grid;
+        return galleryTabs;
     }
 
     private void RefreshGallery()
     {
         for (int n = 0; n < tiles.Count; n++) dirty.Add(n);
+        galleryClock.Start();
     }
 
     private void Highlight()
     {
+        if (Number < 0) return;
+        int tab = Number < Settings.MaxSantas ? 0 : 1;
+        lastSelection[tab] = Number;
+        galleryTabs.SelectedIndex = tab;
+        galleryClock.Start();
         for (int i = 0; i < tiles.Count; i++)
         {
             tiles[i].BackColor = i == Number ? Accent : Color.FromArgb(30, 48, 65);

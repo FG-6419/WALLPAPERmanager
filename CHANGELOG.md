@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.089 · 2026-12-21 19:24
+
+- Getrennte Tabs für Figuren und Szenen in Einstellungen und Editor. „Figuren bearbeiten“ bleibt über den Tabs sichtbar.
+- Miniaturen werden nur im sichtbaren Bereich geladen. Beide Tabs merken sich ihre Auswahl im offenen Editor.
+
 ## 1.0.088 · 2026-12-21 19:09
 
 - Schlagstock und schwingende Handschellen als Hand-Accessoires in beiden Policewoman-Varianten.
