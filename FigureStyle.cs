@@ -11,7 +11,6 @@ internal static partial class SantaArt
     private static readonly Lazy<Bitmap> Clinic = new(() => LoadSheet("Clinic.png"));
     private static readonly Lazy<Bitmap> Cabin = new(() => LoadSheet("Stewardess.png"));
     private static readonly Lazy<Bitmap> Burgundy = new(() => LoadSheet("Burgundy.png"));
-    private static readonly Lazy<Bitmap> Officer = new(() => LoadSheet("ScenePolice.png"));
     private static readonly Lazy<Bitmap> Pirate = new(() => LoadSheet("Pirate.png"));
     private static readonly Lazy<Bitmap> Waitress = new(() => LoadSheet("Waitress.png"));
     private static readonly Lazy<Bitmap> Closed = new(() => LoadSheet("NurseClosed.png"));
@@ -122,16 +121,15 @@ internal static partial class SantaArt
         {
             bool nurse = id == Wardrobe.Nurse;
             const int w = 724;
-            bool policeCut = id == Wardrobe.Police && (c.OutfitStyle >= 3 || c.TwoPiece);
-            int style = policeCut ? 1 : Math.Clamp(c.OutfitStyle, 0, 2);
+            int style = Math.Clamp(c.OutfitStyle, 0, 2);
             var image = new Bitmap(w, w, PixelFormat.Format32bppArgb);
             using (var canvas = Graphics.FromImage(image))
             {
-                if (id > Wardrobe.Cat || nurse && (c.BlueNurse || c.Clinic))
+                if (id == Wardrobe.Police) DrawPoliceOutfit(canvas, c);
+                else if (id > Wardrobe.Cat || nurse && (c.BlueNurse || c.Clinic))
                 {
                     var sheet = (id switch
                     {
-                        Wardrobe.Police => Officer,
                         Wardrobe.Pirate => Pirate,
                         Wardrobe.Waitress => Waitress,
                         Wardrobe.Stewardess => c.Burgundy ? Burgundy : Cabin,
@@ -150,7 +148,6 @@ internal static partial class SantaArt
                 var src = new int[w*w];
                 var dst = new int[src.Length];
                 Marshal.Copy(data.Scan0, src, 0, src.Length);
-                if (policeCut) PoliceOutfit(src, c);
                 var tone = c.Skin switch { 1 => Color.Bisque, 2 => Color.Peru, 3 => Color.Sienna,
                     4 => Color.FromArgb(79,45,37), _ => Color.FromArgb(132,66,43) };
                 for (int y = 0; y < w; y++)
@@ -178,7 +175,7 @@ internal static partial class SantaArt
                     ShapeVolume(ref sx, ref sy, c.ChestVolume, 445, 392, 156, 125);
                     if (c.HairStyle != 0 && x < 298 && y < 388)
                         sx += (int)((c.HairStyle == 1 ? -.22 : .18) * (298-x) * Math.Max(0,1-Square((y-224)/164f)));
-                    if ((uint)sx >= w || y >= 714) continue;
+                    if ((uint)sx >= w || (uint)sy >= w || y >= (id == Wardrobe.Police ? w : 714)) continue;
                     if ((nurse && !c.Clinic || id is Wardrobe.Stewardess or Wardrobe.Waitress) && style == 2 && sy > 643 && sx > 185 &&
                         (sx < 421 && sy > 651 + Square((sx-283)/17f) ||
                          sx > 448 && sy > 653 + Square((sx-555)/14f))) continue;
@@ -250,6 +247,10 @@ internal static partial class SantaArt
                             sx < 273 && sy < 570 && (c.Burgundy ? b > g && r < 100 : r > b && g > r*.59f && (sx < 154 || sy > 443)));
                     if (id == Wardrobe.Police)
                     {
+                        // Der Bikinibund steigt seitlich an. Nur die fest gezeichneten Beine ausblenden.
+                        int hem = c.Bikini ? 642 - (int)(6 * Math.Min(1, Square((sx - 370) / 140f)))
+                            : c.OutfitStyle == 5 && !c.TwoPiece ? 665 : 608;
+                        if (sy > hem && r > b * 1.18f && r > g * 1.08f) continue;
                         hair = !hat && sy < 279 && sx < 273 && !skin && r >= b*.84f;
                         if (r > b*1.6f && g > b*1.35f && g > r*.68f && (hat || sy is > 260 and < 324 && sx > 365 || sy > 575 && sx > 345))
                         {

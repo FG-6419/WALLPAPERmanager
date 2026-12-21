@@ -10,6 +10,28 @@ internal static partial class SantaArt
     private static readonly Lazy<Bitmap> Props = new(() => LoadSheet("Props.png"));
     private static readonly Lazy<Bitmap> Sign = new(() => LoadSheet("Sign.png"));
 
+    private static readonly Lazy<Bitmap> PoliceItems = new(() => LoadSheet("SceneOfficerItems.png"));
+
+    private static void DrawPoliceItem(Graphics g, in Pose pose, float x, float y)
+    {
+        var state = g.Save();
+        g.TranslateTransform(x, y);
+        var sheet = PoliceItems.Value;
+        if (pose.Outfit!.Accessory == 14)
+        {
+            g.RotateTransform(20 + 4 * MathF.Sin(pose.Phase) * pose.Walk);
+            g.DrawImage(sheet, new RectangleF(-7.75f,-26,15.5f,32),
+                new RectangleF(0,0,sheet.Width * .48f,sheet.Height), GraphicsUnit.Pixel);
+        }
+        else
+        {
+            g.RotateTransform(9 * MathF.Sin(pose.Time*3.2f) + 10 * pose.Walk * MathF.Sin(pose.Phase-.6f));
+            g.DrawImage(sheet, new RectangleF(-5.4f,-.5f,10.8f,23),
+                new RectangleF(sheet.Width*.47f,0,sheet.Width*.47f,sheet.Height), GraphicsUnit.Pixel);
+        }
+        g.Restore(state);
+    }
+
     // Position relativ zur Hand, innerhalb derselben Transformation wie der Oberkörper.
     private static void DrawAccessory(Graphics g, in Pose pose, int id, float x, float y)
     {

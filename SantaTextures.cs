@@ -47,6 +47,7 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
         >= 7 and <= 9 => id is Wardrobe.Waitress or Wardrobe.Stewardess,
         >= 10 and <= 12 => id == Wardrobe.Nurse,
         13 => id == Wardrobe.Pirate,
+        14 or 15 => id == Wardrobe.Police,
         _ => false
     };
     public int Hand(int id) => SupportsItem(id, Accessory) ? Accessory :
@@ -480,6 +481,9 @@ internal static partial class SantaArt
                         float hipWidth = bodyType == Wardrobe.Police ? 1.62f * (1 + (c.Hips - 100) * .002f) : bodyType == Wardrobe.Cat ? 1.49f * (1 + (c.Hips - 100) * .002f) : 1;
                         legWidth = hipWidth * (1 - blend) + (1 + (legWidth - 1) * gain) * blend;
                     }
+                    // Die oberen Oberschenkel laufen unter dem Bund rund aus.
+                    if (bodyType == Wardrobe.Police && y < 72)
+                        legWidth *= MathF.Sqrt(1 - .84f * Square(1 - y / 72f));
                     float axisX = legs ? Rigs[i].Hip - i * 543 + (Rigs[i].Ankle - Rigs[i].Hip) * Math.Min(sy / 550f, 1) : 0;
                     float target = (i == 5 ? 341 : 370) - raise;
                     float radius = y < target ? target - (i == 5 ? 220 : 248) : 152;

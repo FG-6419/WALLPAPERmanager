@@ -205,7 +205,7 @@ internal sealed partial class CostumeEditor : Form
             {
                 string[] items = { "Ohne", "Lolli", "Blumenstrauß", "Geschenk", "Kranz", "Hasenkopf · Pink", "Sack",
                     "Tablett · Bier", "Tablett · Burger und Pommes", "Tablett · Kaffee und Kuchen",
-                    "Spritze", "Stethoskop", "Irrigator", "Entersäbel" };
+                    "Spritze", "Stethoskop", "Irrigator", "Entersäbel", "Schlagstock", "Handschellen" };
                 var allowed = Enumerable.Range(0, items.Length).Where(i => Costume.SupportsItem(Index, i)).ToArray();
                 Choice("Hand-Accessoire", List(allowed.Select(i => items[i]).ToArray()),
                     Array.IndexOf(allowed, c.Hand(Index)), v => Current with { Accessory = allowed[v] });
@@ -319,7 +319,7 @@ internal sealed partial class CostumeEditor : Form
             if (Index >= 2)
             {
                 outfit = Index == Wardrobe.Police
-                    ? List("Langarmhemd", "Poloshirt", "Einsatzweste", "Mit Dekolleté", "Dessous I · Corsage", "Dessous II · Zweiteiler")
+                    ? List("Langarmhemd", "Poloshirt", "Einsatzweste", "Mit Dekolleté", "Dessous I · Corsage", "Knotenbluse mit Faltenrock", "Dessous II · Zweiteiler")
                     : Index >= Wardrobe.Nurse
                     ? List("Voll bekleidet", "Mit Dekolleté", "Dessous I · Corsage", "Dessous II · Zweiteiler")
                     : Index == Wardrobe.Bunny ? List("Dessous I · Body", "Dessous II · Zweiteiler")

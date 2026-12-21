@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.088 · 2026-12-21 19:09
+
+- Schlagstock und schwingende Handschellen als Hand-Accessoires in beiden Policewoman-Varianten.
+- Neue Stofftexturen, Abzeichen und Faltenröcke für die Policewoman, zusätzlich eine Knotenbluse. Verbesserter Beinansatz beim Laufen und auf dem Streifenwagen.
+
 ## 1.0.087 · 2026-12-21 18:37
 
 - Policewoman zu Fuß und auf dem Streifenwagen mit Dekolleté, Corsage, Zweiteiler und Bikini. Der Regler blendet wie bei den übrigen Figuren über den Zweiteiler zum Bikini.

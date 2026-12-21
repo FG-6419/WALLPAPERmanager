@@ -56,7 +56,7 @@ internal static partial class SantaArt
             else if (style != 0 && p.Style == Wardrobe.Pirate - 2)
                 hip = 52.4f + side * 6.8f;
             else if (style != 0 && p.Style == Wardrobe.Police - 2)
-                hip = 54 + side * 7.7f * (1 + (p.Outfit!.Hips - 100) * .002f);
+                hip = 55.4f + side * 7.1f * (1 + (p.Outfit!.Hips - 100) * .002f);
             else if (p.Style >= Wardrobe.Nurse - 2)
                 hip = 55 + side * 7.3f;
             else if (bunny)
