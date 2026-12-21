@@ -78,8 +78,8 @@ internal static partial class SantaArt
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.DrawImage(p.Textures!.Body(index, p.Outfit!), new RectangleF(left, -76, 76, 76));
             float reach = (p.Outfit!.Arms - 100) * .045f;
-            float handY = index == Wardrobe.Cat ? -9 : index == Wardrobe.Nurse && !p.Outfit.Clinic ? -18 : -15;
-            DrawAccessory(g, p, index, (index == Wardrobe.Cat ? 30 : 28) + reach, handY + reach);
+            float handY = index == Wardrobe.Pirate ? -18 : index == Wardrobe.Cat ? -9 : index == Wardrobe.Nurse && !p.Outfit.Clinic ? -18 : -15;
+            DrawAccessory(g, p, index, (index is Wardrobe.Cat or Wardrobe.Pirate ? 30 : 28) + reach, handY + reach);
             g.Restore(state);
             return;
         }

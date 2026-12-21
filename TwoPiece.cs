@@ -25,6 +25,7 @@ internal static partial class SantaArt
                 Wardrobe.Nurse => new(500, 623, 337, 491, 332, 495),
                 Wardrobe.Cat => new(521, 638, 326, 486, 371, 475),
                 Wardrobe.Stewardess => new(535, 643, 301, 483, 341, 470),
+                Wardrobe.Pirate => new(491, 598, 309, 459, 331, 453),
                 Wardrobe.Waitress => new(536, 636, 302, 475, 321, 467),
                 _ => new(461, 558, 355, 501, 331, 499)
             };

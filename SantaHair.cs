@@ -12,6 +12,7 @@ internal static partial class SantaArt
             Wardrobe.Nurse when c.Clinic => 1,
             Wardrobe.Nurse when c.BlueNurse => 3,
             Wardrobe.Stewardess => c.Burgundy ? 2 : 3,
+            Wardrobe.Pirate => 4,
             Wardrobe.Waitress => 1,
             _ => NaturalTone(id,c.Skin)
         };

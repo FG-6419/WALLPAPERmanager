@@ -27,6 +27,7 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
         6 => id < 2,
         >= 7 and <= 9 => id is Wardrobe.Waitress or Wardrobe.Stewardess,
         >= 10 and <= 12 => id == Wardrobe.Nurse,
+        13 => id == Wardrobe.Pirate,
         _ => false
     };
     public int Hand(int id) => SupportsItem(id, Accessory) ? Accessory :
@@ -57,8 +58,8 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
     Dictionary<int, FigureSlot>? Slots = null, Dictionary<string, FigureSlot>? Templates = null)
 {
     public Costume Get(int i) => (i switch { 0 => Sack, 1 => Gift, 2 => Red, 3 => Elf, 4 => Wreath, DriverIndex => Driver, _ => null }) ?? new();
-    public const int DriverIndex = 5, Witch = 6, Broom = 7, Bunny = 8, Nurse = 9, Cat = 10, Stewardess = 11, Waitress = 12;
-    public static bool SupportsBikini(int id) => id is >= 2 and <= Waitress and not DriverIndex and not Broom;
+    public const int DriverIndex = 5, Witch = 6, Broom = 7, Bunny = 8, Nurse = 9, Cat = 10, Stewardess = 11, Waitress = 12, Pirate = 13;
+    public static bool SupportsBikini(int id) => id is >= 2 and <= Pirate and not DriverIndex and not Broom;
     public const int BroomSlot = Settings.MaxSantas + 1;
     public FigureSlot Slot(int number) => Slots?.GetValueOrDefault(number) ?? new();
 
@@ -72,8 +73,9 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
     }
 
     // Das Markierungsbit steht jeweils hinter den 8, 6 bzw. 4 Auswahlbits.
-    public const int SelectionMarker = 256;
-    public static int Mask(SantaFigures group) => ((int)group & SelectionMarker) != 0 ? (int)group & 255 :
+    public const int SelectionMarker = 512;
+    public static int Mask(SantaFigures group) => ((int)group & SelectionMarker) != 0 ? (int)group & (SelectionMarker - 1) :
+        ((int)group & 256) != 0 ? (int)group & 255 :
         ((int)group & 64) != 0 ? (int)group & 63 :
         ((int)group & 16) != 0 ? (int)group & 15 : group switch
     {
@@ -81,7 +83,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
         SantaFigures.WomenAndWitches => 6, _ => 3
     };
     public static int TypeOf(int id) => id switch { 1 => 0, 3 or 4 => 2, _ => id };
-    private static readonly int[] Types = { 0, 2, Witch, Bunny, Nurse, Cat, Stewardess, Waitress };
+    private static readonly int[] Types = { 0, 2, Witch, Bunny, Nurse, Cat, Stewardess, Waitress, Pirate };
     public static bool Enabled(int id, SantaFigures group)
     {
         int bit = Array.IndexOf(Types, TypeOf(id));
@@ -99,7 +101,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
     public int Motif(int number, SantaFigures group, bool editing = false)
     {
         int selected = Slot(number).Motif;
-        return number < Settings.MaxSantas && Enabled(selected, editing ? (SantaFigures)511 : group)
+        return number < Settings.MaxSantas && Enabled(selected, editing ? (SantaFigures)(SelectionMarker * 2 - 1) : group)
             ? selected : DefaultMotif(number, group);
     }
 
@@ -117,6 +119,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
             Nurse => new Costume(Stockings: 3, Tint: Color.Firebrick.ToArgb(), Shoe: 0, BootMode: 1, BootColor: Color.White.ToArgb()),
             Cat => new Costume(Shoe: 4),
             Stewardess => new Costume(Shoe: 5, Stockings: 5),
+            Pirate => new Costume(OutfitStyle: 1, Shoe: 1, BootLength: 76, HeelType: 1, Accessory: 13),
             Waitress => new Costume(Shoe: 2, Stockings: 4),
             Bunny => new Costume(Stockings: 2),
             Witch => new Costume(Stockings: 1, Tint: Color.FromArgb(43, 35, 44).ToArgb()),

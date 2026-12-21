@@ -5,7 +5,7 @@ namespace WALLPAPERmanager;
 internal sealed partial class CostumeEditor : Form
 {
     public Wardrobe Result { get; private set; }
-    private static readonly string[] Motifs = { "Weihnachtsmann", "Weihnachtsmann", "Weihnachtsfrau", "Weihnachtsfrau", "Weihnachtsfrau", "Schlittenfahrerin", "Hexe", "Hexe auf dem Besen", "Bunny", "Krankenschwester", "Catwoman", "Stewardess", "Waitress" };
+    private static readonly string[] Motifs = { "Weihnachtsmann", "Weihnachtsmann", "Weihnachtsfrau", "Weihnachtsfrau", "Weihnachtsfrau", "Schlittenfahrerin", "Hexe", "Hexe auf dem Besen", "Bunny", "Krankenschwester", "Catwoman", "Stewardess", "Waitress", "Piratin" };
     private readonly ComboBox figure = List();
     private readonly SantaFigures group;
     private readonly int defaultSize;
@@ -170,7 +170,7 @@ internal sealed partial class CostumeEditor : Form
             if (Number < Settings.MaxSantas)
             {
                 LabelFor("Motiv");
-                int[] ids = { -1, 0, 2, Wardrobe.Witch, Wardrobe.Bunny, Wardrobe.Nurse, Wardrobe.Cat, Wardrobe.Stewardess, Wardrobe.Waitress };
+                int[] ids = { -1, 0, 2, Wardrobe.Witch, Wardrobe.Bunny, Wardrobe.Nurse, Wardrobe.Cat, Wardrobe.Stewardess, Wardrobe.Waitress, Wardrobe.Pirate };
                 var motif = List(ids.Select(id => id == -1 ? $"Vorgabe · {Motifs[Wardrobe.DefaultMotif(Number, group)]}" : Motifs[id]).ToArray());
                 motif.SelectedIndex = Math.Max(0, Array.IndexOf(ids, Wardrobe.TypeOf(Slot.Motif)));
                 motif.SelectedIndexChanged += (_, _) =>
@@ -194,7 +194,7 @@ internal sealed partial class CostumeEditor : Form
                 if (!Wardrobe.Enabled(Index, group)) LabelFor("Dieser Typ ist unter „Figuren“ abgewählt.");
                 string[] items = { "Ohne", "Lolli", "Blumenstrauß", "Geschenk", "Kranz", "Hasenkopf · Pink", "Sack",
                     "Tablett · Bier", "Tablett · Burger und Pommes", "Tablett · Kaffee und Kuchen",
-                    "Spritze", "Stethoskop", "Irrigator" };
+                    "Spritze", "Stethoskop", "Irrigator", "Entersäbel" };
                 var allowed = Enumerable.Range(0, items.Length).Where(i => Costume.SupportsItem(Index, i)).ToArray();
                 Choice("Hand-Accessoire", List(allowed.Select(i => items[i]).ToArray()),
                     Array.IndexOf(allowed, c.Hand(Index)), v => Current with { Accessory = allowed[v] });
@@ -235,12 +235,12 @@ internal sealed partial class CostumeEditor : Form
                 colors.SelectedIndex = 5;
                 return Current with { HairColor = value };
             });
-            var hat = new CheckBox { Text = Index == Wardrobe.Waitress ? "Haarreif anzeigen" : Index == Wardrobe.Nurse ? "Haube anzeigen" : Index == Wardrobe.Cat ? "Katzenohren anzeigen" : Index == Wardrobe.Bunny ? "Hasenohren anzeigen" : Witch ? "Hexenhut anzeigen" : "Mütze anzeigen", Checked = c.Hat, AutoSize = true };
+            var hat = new CheckBox { Text = Index == Wardrobe.Pirate ? "Dreispitz anzeigen" : Index == Wardrobe.Waitress ? "Haarreif anzeigen" : Index == Wardrobe.Nurse ? "Haube anzeigen" : Index == Wardrobe.Cat ? "Katzenohren anzeigen" : Index == Wardrobe.Bunny ? "Hasenohren anzeigen" : Witch ? "Hexenhut anzeigen" : "Mütze anzeigen", Checked = c.Hat, AutoSize = true };
             hat.CheckedChanged += (_, _) => Change(Current with { Hat = hat.Checked });
             controls.Controls.Add(hat);
             int mode = c.HatMode < 0 ? (Index >= 5 ? 0 : c.ClothMode) : c.HatMode;
             int color = c.HatMode < 0 ? c.ClothColor : c.HatColor;
-            Palette(Index == Wardrobe.Waitress ? "Haarreiffarbe" : Index == Wardrobe.Nurse ? "Haubenfarbe" : Index is Wardrobe.Bunny or Wardrobe.Cat ? "Ohrenfarbe" : Witch ? "Hutfarbe" : "Mützenfarbe", mode, v => Current with { HatMode = v, HatColor = Current.HatMode < 0 ? color : Current.HatColor },
+            Palette(Index == Wardrobe.Pirate ? "Dreispitzfarbe" : Index == Wardrobe.Waitress ? "Haarreiffarbe" : Index == Wardrobe.Nurse ? "Haubenfarbe" : Index is Wardrobe.Bunny or Wardrobe.Cat ? "Ohrenfarbe" : Witch ? "Hutfarbe" : "Mützenfarbe", mode, v => Current with { HatMode = v, HatColor = Current.HatMode < 0 ? color : Current.HatColor },
                 () => Current.HatMode < 0 ? color : Current.HatColor, v => Current with { HatMode = 1, HatColor = v });
         }
         else if (section.SelectedIndex == 3)

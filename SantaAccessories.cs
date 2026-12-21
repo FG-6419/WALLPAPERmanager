@@ -17,7 +17,8 @@ internal static partial class SantaArt
         if (item is 0 or 6) return;
         var state = g.Save();
         g.TranslateTransform(x, y);
-        if (item is >= 10 and <= 12) DrawNurseItem(g, item);
+        if (item == 13) DrawCutlass(g);
+        else if (item is >= 10 and <= 12) DrawNurseItem(g, item);
         else if (item is >= 7 and <= 9) DrawTray(g, item);
         else if (item == 5)
         {
@@ -37,6 +38,27 @@ internal static partial class SantaArt
                 new RectangleF(left, 0, width, 724), GraphicsUnit.Pixel);
         }
         g.Restore(state);
+    }
+
+    private static void DrawCutlass(Graphics g)
+    {
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using var blade = new System.Drawing.Drawing2D.GraphicsPath();
+        blade.AddBezier(-.7f,-3, 1,-11, 6,-18, 12,-23);
+        blade.AddBezier(12,-23, 10,-17, 5,-15, 1,-3);
+        blade.CloseFigure();
+        using var steel = new System.Drawing.Drawing2D.LinearGradientBrush(
+            new PointF(0,-3),new PointF(12,-23),Color.SlateGray,Color.WhiteSmoke);
+        using var edge = new Pen(Color.FromArgb(45,54,76),.34f);
+        using var shine = new Pen(Color.White,.32f);
+        using var brass = new Pen(Color.Goldenrod,.83f);
+        g.FillPath(steel,blade);
+        g.DrawPath(edge,blade);
+        g.DrawBezier(shine,.64f,-3,4.6f,-15,9.5f,-17,11.6f,-22);
+        g.DrawBezier(brass,-2.8f,-3.6f,6,-3.8f,5,4,-.9f,3.8f);
+        g.DrawLine(brass,-2.6f,-3.6f,3.3f,-2.2f);
+        g.DrawLine(shine,-2.4f,-3.9f,2.7f,-2.7f);
+        Ellipse(g,Gold,-1,3.7f,1,1);
     }
 
     internal sealed partial class Textures

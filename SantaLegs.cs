@@ -53,6 +53,8 @@ internal static partial class SantaArt
             // beim Gehen nicht mit der normalen Schrittverengung schrumpfen.
             else if (style != 0 && p.Style == Wardrobe.Witch - 2)
                 hip = 55 + side * (6 + 1.3f * p.CorsetFit) * Math.Min(1.45f, thickness);
+            else if (style != 0 && p.Style == Wardrobe.Pirate - 2)
+                hip = 52.4f + side * 6.8f;
             else if (p.Style >= Wardrobe.Nurse - 2)
                 hip = 55 + side * 7.3f;
             else if (bunny)
@@ -64,7 +66,7 @@ internal static partial class SantaArt
                 hip = 55 + side * width * (5.5f + 1.8f * p.CorsetFit);
             }
             // Den Abstand um die Körpermitte skalieren, danach beide Beine gemeinsam verschieben.
-            float center = bunny ? 54 : 55;
+            float center = bunny ? 54 : p.Style == Wardrobe.Pirate - 2 ? 52.4f : 55;
             float spacing = Math.Clamp(p.Outfit?.LegSpacing ?? 0, -20, 20) / 100f;
             hip += (hip - center) * spacing;
             hip += Math.Clamp(p.Outfit?.LegOffset ?? 0, -10, 10) * (style == 0 ? .43f : .30f);

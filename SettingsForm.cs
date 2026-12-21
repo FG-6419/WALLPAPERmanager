@@ -65,7 +65,7 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _chkFlyingWitch = Check("Hexe auf dem Besen vorbeifliegen lassen");
     private readonly CheckBox _chkSleigh = Check("Ab und zu fliegt ein Schlitten mit Rentieren vorbei");
     private readonly NumericUpDown _numSantas = new() { Minimum = 1, Maximum = Settings.MaxSantas, Width = 70 };
-    private readonly CheckBox[] _types = { Check("Weihnachtsmann"), Check("Weihnachtsfrau"), Check("Hexe"), Check("Bunny"), Check("Krankenschwester"), Check("Catwoman"), Check("Stewardess"), Check("Waitress") };
+    private readonly CheckBox[] _types = { Check("Weihnachtsmann"), Check("Weihnachtsfrau"), Check("Hexe"), Check("Bunny"), Check("Krankenschwester"), Check("Catwoman"), Check("Stewardess"), Check("Waitress"), Check("Piratin") };
     private SantaFigures SelectedTypes => (SantaFigures)(Wardrobe.SelectionMarker | _types.Select((box, i) => box.Checked ? 1 << i : 0).Sum());
     private readonly TextBox _txtSantaNames = new() { Width = 240, MaxLength = 200 };
     private readonly ComboBox _cmbSantaSize = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
@@ -350,7 +350,7 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(Hint("Die Figuren kommen vom Bildschirmrand, spazieren kreuz und quer über den Desktop, bleiben stehen und grüßen. " +
                             "Sie laufen über jedem Hintergrund, hinter deinen Fenstern und lassen sich durchklicken. Schnell ein- und ausschalten geht auch im Tray-Menü."));
         p.Controls.Add(Section("Aktive Typen"));
-        var types = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 4,
+        var types = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = (_types.Length + 1) / 2,
             Margin = new Padding(0, 0, 0, 10) };
         for (int i = 0; i < _types.Length; i++)
         {

@@ -11,6 +11,7 @@ internal static partial class SantaArt
     private static readonly Lazy<Bitmap> Clinic = new(() => LoadSheet("Clinic.png"));
     private static readonly Lazy<Bitmap> Cabin = new(() => LoadSheet("Stewardess.png"));
     private static readonly Lazy<Bitmap> Burgundy = new(() => LoadSheet("Burgundy.png"));
+    private static readonly Lazy<Bitmap> Pirate = new(() => LoadSheet("Pirate.png"));
     private static readonly Lazy<Bitmap> Waitress = new(() => LoadSheet("Waitress.png"));
     private static readonly Lazy<Bitmap> Closed = new(() => LoadSheet("NurseClosed.png"));
     private static readonly Lazy<Bitmap> Cat = new(() => LoadSheet("Cat.png"));
@@ -128,6 +129,7 @@ internal static partial class SantaArt
                 {
                     var sheet = (id switch
                     {
+                        Wardrobe.Pirate => Pirate,
                         Wardrobe.Waitress => Waitress,
                         Wardrobe.Stewardess => c.Burgundy ? Burgundy : Cabin,
                         _ => c.Clinic ? Clinic : Blonde
@@ -173,7 +175,7 @@ internal static partial class SantaArt
                     if (c.HairStyle != 0 && x < 298 && y < 388)
                         sx += (int)((c.HairStyle == 1 ? -.22 : .18) * (298-x) * Math.Max(0,1-Square((y-224)/164f)));
                     if ((uint)sx >= w || y >= 714) continue;
-                    if ((nurse && !c.Clinic || id >= Wardrobe.Stewardess) && style == 2 && sy > 643 && sx > 185 &&
+                    if ((nurse && !c.Clinic || id is Wardrobe.Stewardess or Wardrobe.Waitress) && style == 2 && sy > 643 && sx > 185 &&
                         (sx < 421 && sy > 651 + Square((sx-283)/17f) ||
                          sx > 448 && sy > 653 + Square((sx-555)/14f))) continue;
                     bool hat = nurse ? sy < 83 - (sx-315)*.24f && sx > 251 && sx < 420 && sy < 82 :
@@ -182,6 +184,18 @@ internal static partial class SantaArt
                     if (id == Wardrobe.Waitress) hat = sy < 132 && sx < 396 && sy < 44 + Square((sx-325)/11f);
                     if (id == Wardrobe.Stewardess)
                         hat = sx is > 200 and < 378 && sy < (c.Burgundy ? 50 : 57) + Square((sx-333)/18f) && sy < 94;
+                    if (id == Wardrobe.Pirate)
+                    {
+                        hat = sy < 99 + Math.Max(0, 340-sx)*.35f + Math.Max(0,sx-397)*.45f && sy < 142;
+                        if (!c.Hat && hat)
+                        {
+                            if (Square((sx-329)/100f) + Square((sy-134)/102f) > 1) continue;
+                            int hx = 221 + (sx-229)*65/200;
+                            int hy = 164 + (int)(.39f*sy + Square((sx-325)/23f));
+                            dst[y*w+x] = HairShade(src[hy*w+hx], 4, c);
+                            continue;
+                        }
+                    }
                     if (!c.Hat && hat)
                     {
                         if (sy < 38 + Square((sx-356)/16f)) continue;
@@ -218,6 +232,17 @@ internal static partial class SantaArt
                     if (id == Wardrobe.Stewardess)
                         hair = !hat && (sy < 260 && (sx < 258 || sx > 401 || sy < 72 || sx < 313 && sy < 163) ||
                             sx < 273 && sy < 570 && (c.Burgundy ? b > g && r < 100 : r > b && g > r*.59f && (sx < 154 || sy > 443)));
+                    if (id == Wardrobe.Pirate)
+                    {
+                        hair = !hat && ((sy < 264 && (sx < 296 || sx > 414 || sx+sy < 443)) ||
+                            (sy < 550 && sx < 292 && r > g*1.36f && g < 121 && b < 86));
+                        // Goldverzierungen an Schulter, Handschuhen und Gürtel erhalten.
+                        if (!hair && !hat && sy > 240 && sx < 615 && r > g*1.11f && g > b*1.31f)
+                        {
+                            dst[y*w+x] = px;
+                            continue;
+                        }
+                    }
                     if (hat && c.Hat)
                     {
                         if (c.HatMode > 0) Dye(c.HatMode,c.HatColor,light/(nurse ? 220 : 62),x,y,ref r,ref g,ref b);
@@ -258,6 +283,7 @@ internal static partial class SantaArt
             Landmarks p = id switch
             {
                 Wardrobe.Nurse when c.Clinic => new(348,126,24,336,271,550,680,568,583),
+                Wardrobe.Pirate => new(387,142,22,355,285,537,676,640,556),
                 Wardrobe.Waitress => new(378,151,23,354,285,565,686,590,570),
                 Wardrobe.Stewardess => new(c.Burgundy ? 376 : 361,130,23,346,271,572,680,573,581),
                 Wardrobe.Nurse when c.BlueNurse => new(391,128,22,360,264,545,685,585,552),

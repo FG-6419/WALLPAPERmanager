@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.079 · 2026-12-21 14:33
+
+- Piratin als neunter Figurentyp mit Dreispitz, schwarz-goldener Uniform, Entersäbel und eigenen Kleidungsvarianten. Bisherige Typauswahlen bleiben erhalten.
+
 ## 1.0.078 · 2026-12-21 13:54
 
 - Detaillierte Schlossfassade und Dreimaster mit tageszeitabhängiger Beleuchtung. Das Schiff fährt langsam an der Küste vorbei, mit Bugwelle, Kielwasser und Spiegelung.
