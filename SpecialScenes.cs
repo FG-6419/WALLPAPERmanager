@@ -12,7 +12,8 @@ public sealed record SpecialScenes(int Mask = 0, bool Solo = false, int Speed = 
         (Wardrobe.Cat, "Catwoman am Seil"),
         (Wardrobe.Stewardess, "Stewardess auf Düsenjet"),
         (Wardrobe.Waitress, "Waitress auf Rollschuhen"),
-        (2, "Weihnachtsfrau auf Zuckerstange")
+        (2, "Weihnachtsfrau auf Zuckerstange"),
+        (Wardrobe.Police, "Policewoman auf Streifenwagen")
     };
     internal static int LastSlot => Wardrobe.CannonSlot + Items.Length;
     internal bool Active(int slot) => (Mask & (1 << (slot - Wardrobe.CannonSlot - 1))) != 0;
@@ -44,6 +45,7 @@ internal static class SceneCue
                     Wardrobe.Pirate => (2 * noise + Tone(85 - t * 70)) * Math.Exp(-6*t),
                     Wardrobe.Stewardess or 0 => (noise + .13 * Tone(300 + 350*t)) * Math.Sin(t * 4.18),
                     Wardrobe.Cat => (noise + .22 * Tone(950 - 650*t)) * Math.Sin(t * 4.18),
+                    Wardrobe.Police => .26 * Math.Sin(Math.Tau * 640*t + 55*Math.Sin(13*t)) * Math.Sin(t*4.18),
                     Wardrobe.Waitress => noise * (.6 + .4 * Tone(16)),
                     Wardrobe.Nurse => .45 * Tone(640) * Math.Exp(-18 * (t % .32)),
                     Wardrobe.Bunny => .45 * Tone(850 + 1500 * (t % .15)) * Math.Exp(-25 * (t % .15)),

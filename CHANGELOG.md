@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.086 · 2026-12-21 18:25
+
+- Policewoman als Laufmotiv und eigene Sonderszene auf einem fahrenden Streifenwagen mit drehenden Rädern und Lichtbalken.
+- Drei Uniformen mit optionalem automatischem Wechsel.
+
 ## 1.0.085 · 2026-12-21 18:19
 
 - Nach erfolgreicher Veröffentlichung in publish werden temporäre Release- und Testdateien automatisch entfernt.

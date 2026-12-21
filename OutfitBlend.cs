@@ -27,11 +27,13 @@ internal static partial class SantaArt
                 OutfitStyle = id >= Wardrobe.Nurse ? 2 : 0,
                 Corset = id < Wardrobe.Bunny
             };
+            if (id == Wardrobe.Police)
+                lingerie = dressed with { OutfitStyle = (dressed.OutfitStyle + 1) % 3 };
             var b = (inner ??= new()).Body(id, lingerie);
             if (amount >= 1000) return (Bitmap)b.Clone();
             var a = (outer ??= new()).Body(id, dressed);
             // Dessous und Bikini teilen dieselbe Pose. Hier nur die Farben mischen.
-            bool align = !style.TwoPiece && id != Wardrobe.Bunny &&
+            bool align = id != Wardrobe.Police && !style.TwoPiece && id != Wardrobe.Bunny &&
                 (id >= Wardrobe.Nurse ? style.OutfitStyle != 2 : !style.Corset);
             return MixImages(a, b, amount, align);
         }

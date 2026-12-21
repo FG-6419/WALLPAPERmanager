@@ -28,6 +28,7 @@ internal static partial class SantaArt
         SeatedLeg(1);
         switch (id)
         {
+            case Wardrobe.Police: PatrolCar(g, p.Phase, p.Time); break;
             case 2: CandyCane(g, p.Time); break;
             case Wardrobe.Pirate: CannonBall(g, p.Time); break;
             case Wardrobe.Bunny: Champagne(g, p.Time); break;

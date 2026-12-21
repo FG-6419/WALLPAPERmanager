@@ -77,7 +77,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
     Dictionary<int, FigureSlot>? Slots = null, Dictionary<string, FigureSlot>? Templates = null)
 {
     public Costume Get(int i) => (i switch { 0 => Sack, 1 => Gift, 2 => Red, 3 => Elf, 4 => Wreath, DriverIndex => Driver, _ => null }) ?? new();
-    public const int DriverIndex = 5, Witch = 6, Broom = 7, Bunny = 8, Nurse = 9, Cat = 10, Stewardess = 11, Waitress = 12, Pirate = 13;
+    public const int DriverIndex = 5, Witch = 6, Broom = 7, Bunny = 8, Nurse = 9, Cat = 10, Stewardess = 11, Waitress = 12, Pirate = 13, Police = 14;
     public static bool SupportsBikini(int id) => id is >= 2 and <= Pirate and not DriverIndex and not Broom;
     public const int CannonSlot = Settings.MaxSantas + 2;
     public const int BroomSlot = Settings.MaxSantas + 1;
@@ -92,9 +92,10 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
         return this with { Slots = next.Count == 0 ? null : next };
     }
 
-    // Das Markierungsbit steht jeweils hinter den 8, 6 bzw. 4 Auswahlbits.
-    public const int SelectionMarker = 512;
+    // Das Markierungsbit steht jeweils hinter den 10, 9, 8, 6 bzw. 4 Auswahlbits.
+    public const int SelectionMarker = 1024;
     public static int Mask(SantaFigures group) => ((int)group & SelectionMarker) != 0 ? (int)group & (SelectionMarker - 1) :
+        ((int)group & 512) != 0 ? (int)group & 511 :
         ((int)group & 256) != 0 ? (int)group & 255 :
         ((int)group & 64) != 0 ? (int)group & 63 :
         ((int)group & 16) != 0 ? (int)group & 15 : group switch
@@ -103,7 +104,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
         SantaFigures.WomenAndWitches => 6, _ => 3
     };
     public static int TypeOf(int id) => id switch { 1 => 0, 3 or 4 => 2, _ => id };
-    private static readonly int[] Types = { 0, 2, Witch, Bunny, Nurse, Cat, Stewardess, Waitress, Pirate };
+    private static readonly int[] Types = { 0, 2, Witch, Bunny, Nurse, Cat, Stewardess, Waitress, Pirate, Police };
     public static bool Enabled(int id, SantaFigures group)
     {
         int bit = Array.IndexOf(Types, TypeOf(id));
@@ -142,6 +143,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
             Nurse => new Costume(Stockings: 3, Tint: Color.Firebrick.ToArgb(), Shoe: 0, BootMode: 1, BootColor: Color.White.ToArgb()),
             Cat => new Costume(Shoe: 4),
             Stewardess => new Costume(Shoe: 5, Stockings: 5),
+            Police => new Costume(OutfitStyle: 1, Shoe: 1, Stockings: 2, BootLength: 57),
             Pirate => new Costume(OutfitStyle: 1, Shoe: 1, BootLength: 76, HeelType: 1, Accessory: 13),
             Waitress => new Costume(Shoe: 2, Stockings: 4, Accessory: number > CannonSlot ? 8 : -1),
             Bunny => new Costume(Stockings: 2),
@@ -454,6 +456,7 @@ internal static partial class SantaArt
                 {
                     1 => Color.FromArgb(255, 218, 196), 2 => Color.FromArgb(191, 126, 87),
                     3 => Color.FromArgb(124, 73, 52), 4 => Color.FromArgb(79, 45, 37), 5 => Color.FromArgb(132, 66, 43),
+                    _ when bodyType == Wardrobe.Police => Color.FromArgb(201, 135, 95),
                     _ => Color.FromArgb(236, 173, 141)
                 };
                 // Koordinaten der Taille und des Ausschnitts im jeweiligen Motiv.
@@ -474,7 +477,7 @@ internal static partial class SantaArt
                         float t = Math.Min(1, y / 240f);
                         float gain = thickness > 0 ? .68f : 1;
                         float blend = t * t * (3 - 2 * t);
-                        float hipWidth = bodyType == Wardrobe.Cat ? 1.49f * (1 + (c.Hips - 100) * .002f) : 1;
+                        float hipWidth = bodyType == Wardrobe.Police ? 1.85f * (1 + (c.Hips - 100) * .002f) : bodyType == Wardrobe.Cat ? 1.49f * (1 + (c.Hips - 100) * .002f) : 1;
                         legWidth = hipWidth * (1 - blend) + (1 + (legWidth - 1) * gain) * blend;
                     }
                     float axisX = legs ? Rigs[i].Hip - i * 543 + (Rigs[i].Ankle - Rigs[i].Hip) * Math.Min(sy / 550f, 1) : 0;

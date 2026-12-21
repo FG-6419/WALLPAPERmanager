@@ -147,7 +147,7 @@ internal sealed class FigureCopyDialog : Form
                     HeelType = women ? src.HeelType : -1, BootLength = women ? src.BootLength : null,
                     Boot = src.Boot, Heel = women ? src.Heel : dst.Heel,
                     Accessory = Costume.SupportsItem(to, src.Hand(from)) ? src.Hand(from) : 0 };
-            if (women) dst = dst with { TwoPiece = src.TwoPiece,
+            if (women) dst = dst with { TwoPiece = to != Wardrobe.Police && src.TwoPiece,
                 Bikini = Wardrobe.SupportsBikini(to) && src.Bikini,
                 OutfitBlend = Wardrobe.SupportsBikini(to) ? src.OutfitBlend : null };
             if (women && to < Wardrobe.Bunny) dst = dst with { Corset = src.TwoPiece || (from >= Wardrobe.Nurse ? src.OutfitStyle == 2 : src.Corset) };

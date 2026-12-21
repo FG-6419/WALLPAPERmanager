@@ -5,7 +5,7 @@ namespace WALLPAPERmanager;
 internal sealed partial class CostumeEditor : Form
 {
     public Wardrobe Result { get; private set; }
-    private static readonly string[] Motifs = { "Weihnachtsmann", "Weihnachtsmann", "Weihnachtsfrau", "Weihnachtsfrau", "Weihnachtsfrau", "Schlittenfahrerin", "Hexe", "Hexe auf dem Besen", "Bunny", "Krankenschwester", "Catwoman", "Stewardess", "Waitress", "Piratin" };
+    private static readonly string[] Motifs = { "Weihnachtsmann", "Weihnachtsmann", "Weihnachtsfrau", "Weihnachtsfrau", "Weihnachtsfrau", "Schlittenfahrerin", "Hexe", "Hexe auf dem Besen", "Bunny", "Krankenschwester", "Catwoman", "Stewardess", "Waitress", "Piratin", "Policewoman" };
     private readonly ComboBox figure = List();
     private readonly SantaFigures group;
     private readonly int defaultSize;
@@ -175,7 +175,7 @@ internal sealed partial class CostumeEditor : Form
             if (Number < Settings.MaxSantas)
             {
                 LabelFor("Motiv");
-                int[] ids = { -1, 0, 2, Wardrobe.Witch, Wardrobe.Bunny, Wardrobe.Nurse, Wardrobe.Cat, Wardrobe.Stewardess, Wardrobe.Waitress, Wardrobe.Pirate };
+                int[] ids = { -1, 0, 2, Wardrobe.Witch, Wardrobe.Bunny, Wardrobe.Nurse, Wardrobe.Cat, Wardrobe.Stewardess, Wardrobe.Waitress, Wardrobe.Pirate, Wardrobe.Police };
                 var motif = List(ids.Select(id => id == -1 ? $"Vorgabe · {Motifs[Wardrobe.DefaultMotif(Number, group)]}" : Motifs[id]).ToArray());
                 motif.SelectedIndex = Math.Max(0, Array.IndexOf(ids, Wardrobe.TypeOf(Slot.Motif)));
                 motif.SelectedIndexChanged += (_, _) =>
@@ -316,7 +316,10 @@ internal sealed partial class CostumeEditor : Form
             }
             ComboBox? outfit = null;
             bool supportsBikini = Wardrobe.SupportsBikini(Index);
-            if (Index >= 2)
+            if (Index == Wardrobe.Police)
+                Choice("Uniform", List("Langarmhemd", "Poloshirt", "Einsatzweste"), c.OutfitStyle,
+                    v => Current with { OutfitStyle = v });
+            else if (Index >= 2)
             {
                 outfit = Index >= Wardrobe.Nurse
                     ? List("Voll bekleidet", "Mit Dekolleté", "Dessous I · Corsage", "Dessous II · Zweiteiler")
@@ -350,8 +353,9 @@ internal sealed partial class CostumeEditor : Form
                 Change(auto.Checked && next.FineBlend(Index) == 0 ? next.WithBlend(Index, 1000) : next);
                 Populate();
             };
-            Slider(c.AutoBlend ? "Maximale Transparenz" : "Transparenz der Kleidung", c.FineBlend(Index), 0,
+            Slider(Index == Wardrobe.Police ? "Uniformwechsel" : c.AutoBlend ? "Maximale Transparenz" : "Transparenz der Kleidung", c.FineBlend(Index), 0,
                 v => Current.WithBlend(Index, v), 1000);
+            if (Index == Wardrobe.Police) LabelFor("100 % zeigt die nächste Uniform.");
             if (outfit != null)
             {
                 var hint = new Label { Width = 285, Height = 25 };

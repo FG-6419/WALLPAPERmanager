@@ -75,7 +75,7 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _chkFlyingWitch = Check("Hexe auf dem Besen vorbeifliegen lassen");
     private readonly CheckBox _chkSleigh = Check("Ab und zu fliegt ein Schlitten mit Rentieren vorbei");
     private readonly NumericUpDown _numSantas = new() { Minimum = 1, Maximum = Settings.MaxSantas, Width = 70 };
-    private readonly CheckBox[] _types = { Check("Weihnachtsmann"), Check("Weihnachtsfrau"), Check("Hexe"), Check("Bunny"), Check("Krankenschwester"), Check("Catwoman"), Check("Stewardess"), Check("Waitress"), Check("Piratin") };
+    private readonly CheckBox[] _types = { Check("Weihnachtsmann"), Check("Weihnachtsfrau"), Check("Hexe"), Check("Bunny"), Check("Krankenschwester"), Check("Catwoman"), Check("Stewardess"), Check("Waitress"), Check("Piratin"), Check("Policewoman") };
     private SantaFigures SelectedTypes => (SantaFigures)(Wardrobe.SelectionMarker | _types.Select((box, i) => box.Checked ? 1 << i : 0).Sum());
     private readonly TextBox _txtSantaNames = new() { Width = 240, MaxLength = 200 };
     private readonly ComboBox _cmbSantaSize = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };

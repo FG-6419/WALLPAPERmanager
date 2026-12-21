@@ -493,6 +493,7 @@ internal sealed class SantaManager : IDisposable
     private sealed class Flight : Figure
     {
         public string? Name { get; init; }
+        private float _phaseWheel;
         private bool _flying, _waves, _cuePending;
         private float _wait, _x, _y0, _amp, _freq, _t, _dir = 1, _speed, _phase, _wave;
 
@@ -534,6 +535,7 @@ internal sealed class SantaManager : IDisposable
             MovingTime += dt;
             _t += dt;
             _x += _dir * _speed * dt;
+            _phaseWheel = (_phaseWheel + _speed * dt / (K * 19.5f)) % MathF.Tau;
             _phase = (_phase + dt * SpeedFactor * 8.5f) % MathF.Tau;
             float w = _units.Width * K;
             if (_dir > 0 ? _x > Area.Right : _x < Area.Left - w)
@@ -555,7 +557,7 @@ internal sealed class SantaManager : IDisposable
             // Neigung folgt der Flugbahn (Steigung in Blickrichtung)
             float slope = MathF.Cos(_t * _freq * 2) * _amp * _freq * 2 / _speed;
             float angle = Math.Clamp(MathF.Atan(slope) * 180 / MathF.PI * 0.6f, -7, 7);
-            if (_motif == Wardrobe.Waitress)
+            if (_motif is Wardrobe.Waitress or Wardrobe.Police)
             {
                 y = Area.Bottom - (SantaArt.SpecialSize.Height - 6) * K;
                 angle = 0;
@@ -565,7 +567,7 @@ internal sealed class SantaManager : IDisposable
                 y = Area.Top;
                 angle = 0;
             }
-            var pose = new SantaArt.Pose { Name = Name, Mirror = _dir < 0, Outfit = Outfit.AtTime(_motif, MovingTime), Textures = Textures, Phase = _phase, Walk = 1, Wave = _wave, Time = Time };
+            var pose = new SantaArt.Pose { Name = Name, Mirror = _dir < 0, Outfit = Outfit.AtTime(_motif, MovingTime), Textures = Textures, Phase = _motif == Wardrobe.Police ? _phaseWheel : _phase, Walk = 1, Wave = _wave, Time = Time };
             Present(_x, y, _dir, angle, everyFrame: true, g =>
             {
                 if (_motif == Wardrobe.Pirate) SantaArt.DrawCannon(g, pose);

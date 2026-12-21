@@ -15,7 +15,12 @@ internal static partial class SantaArt
         pose.Style = id - 2;
         pose.Wave = 0;
         pose.Walk = 0;
-        if (id is 2 or Wardrobe.Nurse or Wardrobe.Bunny or Wardrobe.Stewardess)
+        if (id == Wardrobe.Police)
+        {
+            g.TranslateTransform(99, 28);
+            DrawRider(g, pose, id);
+        }
+        else if (id is 2 or Wardrobe.Nurse or Wardrobe.Bunny or Wardrobe.Stewardess)
         {
             g.TranslateTransform(84, 15);
             DrawRider(g, pose, id);

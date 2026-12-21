@@ -11,6 +11,7 @@ internal static partial class SantaArt
     private static readonly Lazy<Bitmap> Clinic = new(() => LoadSheet("Clinic.png"));
     private static readonly Lazy<Bitmap> Cabin = new(() => LoadSheet("Stewardess.png"));
     private static readonly Lazy<Bitmap> Burgundy = new(() => LoadSheet("Burgundy.png"));
+    private static readonly Lazy<Bitmap> Officer = new(() => LoadSheet("ScenePolice.png"));
     private static readonly Lazy<Bitmap> Pirate = new(() => LoadSheet("Pirate.png"));
     private static readonly Lazy<Bitmap> Waitress = new(() => LoadSheet("Waitress.png"));
     private static readonly Lazy<Bitmap> Closed = new(() => LoadSheet("NurseClosed.png"));
@@ -129,6 +130,7 @@ internal static partial class SantaArt
                 {
                     var sheet = (id switch
                     {
+                        Wardrobe.Police => Officer,
                         Wardrobe.Pirate => Pirate,
                         Wardrobe.Waitress => Waitress,
                         Wardrobe.Stewardess => c.Burgundy ? Burgundy : Cabin,
@@ -184,6 +186,18 @@ internal static partial class SantaArt
                     if (id == Wardrobe.Waitress) hat = sy < 132 && sx < 396 && sy < 44 + Square((sx-325)/11f);
                     if (id == Wardrobe.Stewardess)
                         hat = sx is > 200 and < 378 && sy < (c.Burgundy ? 50 : 57) + Square((sx-333)/18f) && sy < 94;
+                    if (id == Wardrobe.Police)
+                    {
+                        hat = sx >= 221 && sy < 118 && (sy < 74 + (275-sx)*.74f || sx > 373 || sy < 75 - (sx-301)*.35f);
+                        if (!c.Hat && hat)
+                        {
+                            if (Square((sx-305)/86f) + Square((sy-114)/94f) > 1) continue;
+                            int hx = 158 + (sx-215)*53/180;
+                            int hy = 80 + sy;
+                            dst[y*w+x] = HairShade(src[hy*w+hx], 1, c);
+                            continue;
+                        }
+                    }
                     if (id == Wardrobe.Pirate)
                     {
                         hat = sy < 99 + Math.Max(0, 340-sx)*.35f + Math.Max(0,sx-397)*.45f && sy < 142;
@@ -232,6 +246,15 @@ internal static partial class SantaArt
                     if (id == Wardrobe.Stewardess)
                         hair = !hat && (sy < 260 && (sx < 258 || sx > 401 || sy < 72 || sx < 313 && sy < 163) ||
                             sx < 273 && sy < 570 && (c.Burgundy ? b > g && r < 100 : r > b && g > r*.59f && (sx < 154 || sy > 443)));
+                    if (id == Wardrobe.Police)
+                    {
+                        hair = !hat && sy < 279 && sx < 273 && !skin && r >= b*.84f;
+                        if (r > b*1.6f && g > b*1.35f && g > r*.68f && (hat || sy is > 260 and < 324 && sx > 365 || sy > 575 && sx > 345))
+                        {
+                            dst[y*w+x] = px;
+                            continue;
+                        }
+                    }
                     if (id == Wardrobe.Pirate)
                     {
                         hair = !hat && ((sy < 264 && (sx < 296 || sx > 414 || sx+sy < 443)) ||
@@ -283,6 +306,7 @@ internal static partial class SantaArt
             Landmarks p = id switch
             {
                 Wardrobe.Nurse when c.Clinic => new(348,126,24,336,271,550,680,568,583),
+                Wardrobe.Police => new(350,104,25,306,275,540,675,647,536),
                 Wardrobe.Pirate => new(387,142,22,355,285,537,676,640,556),
                 Wardrobe.Waitress => new(378,151,23,354,285,565,686,590,570),
                 Wardrobe.Stewardess => new(c.Burgundy ? 376 : 361,130,23,346,271,572,680,573,581),
