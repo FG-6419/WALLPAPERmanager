@@ -24,11 +24,9 @@ internal static partial class SantaArt
             var lingerie = dressed with
             {
                 TwoPiece = true, Bikini = style.TwoPiece,
-                OutfitStyle = id >= Wardrobe.Nurse ? 2 : 0,
+                OutfitStyle = id == Wardrobe.Police ? 4 : id >= Wardrobe.Nurse ? 2 : 0,
                 Corset = id < Wardrobe.Bunny
             };
-            if (id == Wardrobe.Police)
-                lingerie = dressed with { OutfitStyle = (dressed.OutfitStyle + 1) % 3 };
             var b = (inner ??= new()).Body(id, lingerie);
             if (amount >= 1000) return (Bitmap)b.Clone();
             var a = (outer ??= new()).Body(id, dressed);

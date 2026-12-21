@@ -122,7 +122,8 @@ internal static partial class SantaArt
         {
             bool nurse = id == Wardrobe.Nurse;
             const int w = 724;
-            int style = Math.Clamp(c.OutfitStyle, 0, 2);
+            bool policeCut = id == Wardrobe.Police && (c.OutfitStyle >= 3 || c.TwoPiece);
+            int style = policeCut ? 1 : Math.Clamp(c.OutfitStyle, 0, 2);
             var image = new Bitmap(w, w, PixelFormat.Format32bppArgb);
             using (var canvas = Graphics.FromImage(image))
             {
@@ -149,6 +150,7 @@ internal static partial class SantaArt
                 var src = new int[w*w];
                 var dst = new int[src.Length];
                 Marshal.Copy(data.Scan0, src, 0, src.Length);
+                if (policeCut) PoliceOutfit(src, c);
                 var tone = c.Skin switch { 1 => Color.Bisque, 2 => Color.Peru, 3 => Color.Sienna,
                     4 => Color.FromArgb(79,45,37), _ => Color.FromArgb(132,66,43) };
                 for (int y = 0; y < w; y++)
@@ -300,7 +302,7 @@ internal static partial class SantaArt
 
         private static void FinishBody(Bitmap image, int id, Costume c)
         {
-            if (c.TwoPiece && id >= 2) DrawMidriff(image, id, c);
+            if (c.TwoPiece && id >= 2 && id != Wardrobe.Police) DrawMidriff(image, id, c);
             if (c.Portrait == 0 && c.Face == 0 && c.Eyes == 0 && c.Makeup == 0 && c.Necklace == 0 && !c.Earrings && !c.Bracelet &&
                 c.Waist == 100 && c.Hips == 100 && c.Shoulders == 100 && c.Arms == 100) return;
             Landmarks p = id switch

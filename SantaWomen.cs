@@ -27,7 +27,7 @@ internal static partial class SantaArt
         {
             TwoPiece = second, Transparency = (blend + 9) / 10, BlendTenths = blend, OutfitBlend = null,
             Corset = second ? p.Style + 2 < Wardrobe.Bunny : c.Corset,
-            OutfitStyle = second && p.Style + 2 >= Wardrobe.Nurse ? 2 : c.OutfitStyle
+            OutfitStyle = second && p.Style + 2 >= Wardrobe.Nurse ? (p.Style + 2 == Wardrobe.Police ? 4 : 2) : c.OutfitStyle
         };
         return pose;
     }
@@ -45,7 +45,7 @@ internal static partial class SantaArt
         if (p.Style == Wardrobe.Cat - 2) top = 72.8f + p.Flare * 2;
         var legs = g.Save();
         if (p.Style == Wardrobe.Police - 2)
-            g.SetClip(new RectangleF(0, 77 + bob - p.Extension, 110, 110), CombineMode.Intersect);
+            g.SetClip(new RectangleF(0, (77 - 3 * (p.Outfit?.TwoPiece == true || p.Outfit?.OutfitStyle == 4 ? 1 : (p.Outfit?.Transparency ?? 0)/100f)) + bob - p.Extension, 110, 110), CombineMode.Intersect);
         DrawLegs(g, p, style + 1, top + bob - p.Extension);
         g.Restore(legs);
 

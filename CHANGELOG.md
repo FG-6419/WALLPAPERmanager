@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.087 · 2026-12-21 18:37
+
+- Policewoman zu Fuß und auf dem Streifenwagen mit Dekolleté, Corsage, Zweiteiler und Bikini. Der Regler blendet wie bei den übrigen Figuren über den Zweiteiler zum Bikini.
+
 ## 1.0.086 · 2026-12-21 18:25
 
 - Policewoman als Laufmotiv und eigene Sonderszene auf einem fahrenden Streifenwagen mit drehenden Rädern und Lichtbalken.

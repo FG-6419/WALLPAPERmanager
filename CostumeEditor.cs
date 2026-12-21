@@ -316,12 +316,11 @@ internal sealed partial class CostumeEditor : Form
             }
             ComboBox? outfit = null;
             bool supportsBikini = Wardrobe.SupportsBikini(Index);
-            if (Index == Wardrobe.Police)
-                Choice("Uniform", List("Langarmhemd", "Poloshirt", "Einsatzweste"), c.OutfitStyle,
-                    v => Current with { OutfitStyle = v });
-            else if (Index >= 2)
+            if (Index >= 2)
             {
-                outfit = Index >= Wardrobe.Nurse
+                outfit = Index == Wardrobe.Police
+                    ? List("Langarmhemd", "Poloshirt", "Einsatzweste", "Mit Dekolleté", "Dessous I · Corsage", "Dessous II · Zweiteiler")
+                    : Index >= Wardrobe.Nurse
                     ? List("Voll bekleidet", "Mit Dekolleté", "Dessous I · Corsage", "Dessous II · Zweiteiler")
                     : Index == Wardrobe.Bunny ? List("Dessous I · Body", "Dessous II · Zweiteiler")
                     : List(Witch ? "Hexenkleid" : "Festkleid", "Dessous I · Corsage", "Dessous II · Zweiteiler");
@@ -332,7 +331,7 @@ internal sealed partial class CostumeEditor : Form
                 Choice("Kleidung", outfit, selected, v => Current with
                 {
                     Bikini = v > twoPiece, TwoPiece = v == twoPiece,
-                    OutfitStyle = Index >= Wardrobe.Nurse ? Math.Min(2, v) : Current.OutfitStyle,
+                    OutfitStyle = Index >= Wardrobe.Nurse ? Math.Min(twoPiece - 1, v) : Current.OutfitStyle,
                     Corset = Index < Wardrobe.Bunny ? v != 0 : Current.Corset,
                     OutfitBlend = supportsBikini ? Current.BlendPercent() : null
                 });
@@ -353,9 +352,8 @@ internal sealed partial class CostumeEditor : Form
                 Change(auto.Checked && next.FineBlend(Index) == 0 ? next.WithBlend(Index, 1000) : next);
                 Populate();
             };
-            Slider(Index == Wardrobe.Police ? "Uniformwechsel" : c.AutoBlend ? "Maximale Transparenz" : "Transparenz der Kleidung", c.FineBlend(Index), 0,
+            Slider(c.AutoBlend ? "Maximale Transparenz" : "Transparenz der Kleidung", c.FineBlend(Index), 0,
                 v => Current.WithBlend(Index, v), 1000);
-            if (Index == Wardrobe.Police) LabelFor("100 % zeigt die nächste Uniform.");
             if (outfit != null)
             {
                 var hint = new Label { Width = 285, Height = 25 };

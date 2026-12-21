@@ -147,12 +147,15 @@ internal sealed class FigureCopyDialog : Form
                     HeelType = women ? src.HeelType : -1, BootLength = women ? src.BootLength : null,
                     Boot = src.Boot, Heel = women ? src.Heel : dst.Heel,
                     Accessory = Costume.SupportsItem(to, src.Hand(from)) ? src.Hand(from) : 0 };
-            if (women) dst = dst with { TwoPiece = to != Wardrobe.Police && src.TwoPiece,
+            if (women) dst = dst with { TwoPiece = src.TwoPiece,
                 Bikini = Wardrobe.SupportsBikini(to) && src.Bikini,
                 OutfitBlend = Wardrobe.SupportsBikini(to) ? src.OutfitBlend : null };
-            if (women && to < Wardrobe.Bunny) dst = dst with { Corset = src.TwoPiece || (from >= Wardrobe.Nurse ? src.OutfitStyle == 2 : src.Corset) };
+            // Die drei Polizeiuniformen belegen gemeinsam die Stufe „Voll bekleidet“.
+            int style = src.TwoPiece ? 2 : from >= Wardrobe.Nurse ? src.OutfitStyle : src.Corset ? 2 : 0;
+            if (from == Wardrobe.Police && !src.TwoPiece) style = Math.Max(0, style - 2);
+            if (women && to < Wardrobe.Bunny) dst = dst with { Corset = style == 2 };
             if (women && to >= Wardrobe.Nurse)
-                dst = dst with { OutfitStyle = src.TwoPiece ? 2 : from >= Wardrobe.Nurse ? src.OutfitStyle : src.Corset ? 2 : 0 };
+                dst = dst with { OutfitStyle = to != Wardrobe.Police ? style : style > 0 ? style + 2 : from == Wardrobe.Police ? src.OutfitStyle : Math.Min(dst.OutfitStyle, 2) };
             if (legs) dst = dst with { BootMode = src.BootMode, BootColor = src.BootColor, BootMetallic = src.BootMetallic };
             if (women && legs) dst = dst with { Stockings = src.Stockings, Tint = src.Tint };
         }

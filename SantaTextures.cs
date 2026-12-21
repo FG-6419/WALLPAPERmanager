@@ -78,7 +78,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
 {
     public Costume Get(int i) => (i switch { 0 => Sack, 1 => Gift, 2 => Red, 3 => Elf, 4 => Wreath, DriverIndex => Driver, _ => null }) ?? new();
     public const int DriverIndex = 5, Witch = 6, Broom = 7, Bunny = 8, Nurse = 9, Cat = 10, Stewardess = 11, Waitress = 12, Pirate = 13, Police = 14;
-    public static bool SupportsBikini(int id) => id is >= 2 and <= Pirate and not DriverIndex and not Broom;
+    public static bool SupportsBikini(int id) => id is >= 2 and <= Police and not DriverIndex and not Broom;
     public const int CannonSlot = Settings.MaxSantas + 2;
     public const int BroomSlot = Settings.MaxSantas + 1;
     public FigureSlot Slot(int number) => Slots?.GetValueOrDefault(number) ?? new();
@@ -477,7 +477,7 @@ internal static partial class SantaArt
                         float t = Math.Min(1, y / 240f);
                         float gain = thickness > 0 ? .68f : 1;
                         float blend = t * t * (3 - 2 * t);
-                        float hipWidth = bodyType == Wardrobe.Police ? 1.85f * (1 + (c.Hips - 100) * .002f) : bodyType == Wardrobe.Cat ? 1.49f * (1 + (c.Hips - 100) * .002f) : 1;
+                        float hipWidth = bodyType == Wardrobe.Police ? 1.62f * (1 + (c.Hips - 100) * .002f) : bodyType == Wardrobe.Cat ? 1.49f * (1 + (c.Hips - 100) * .002f) : 1;
                         legWidth = hipWidth * (1 - blend) + (1 + (legWidth - 1) * gain) * blend;
                     }
                     float axisX = legs ? Rigs[i].Hip - i * 543 + (Rigs[i].Ankle - Rigs[i].Hip) * Math.Min(sy / 550f, 1) : 0;

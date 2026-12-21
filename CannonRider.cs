@@ -48,7 +48,18 @@ internal static partial class SantaArt
             float lower = y + 18 * length + (id == Wardrobe.Nurse && side > 0 ? 6 : 0);
             float foot = 174 * rig.Scale * (1 + (c.Heel - 100) * .006f);
             // Oberschenkel schräg nach vorn, Unterschenkel pendeln frei.
-            Part(0, 270, rig.Hip, rig.Knee, hip, 74, knee, y, -.94f);
+            if (id == Wardrobe.Police && side < 0 && (c.TwoPiece || c.OutfitStyle == 4))
+            {
+                var joint = g.Save();
+                using var contour = new GraphicsPath();
+                contour.AddEllipse(hip-5, 65, 16, 16);
+                contour.AddRectangle(new RectangleF(hip+3, 64, 55, 40));
+                contour.FillMode = FillMode.Winding;
+                g.SetClip(contour, CombineMode.Intersect);
+                Part(0, 270, rig.Hip, rig.Knee, hip-4, 74, knee, y, -.94f);
+                g.Restore(joint);
+            }
+            else Part(0, 270, rig.Hip, rig.Knee, hip, 74, knee, y, -.94f);
             Part(270, 550, rig.Knee, rig.Ankle, knee, y - 2, ankle, lower, 0);
             Part(550, 724, rig.Ankle, rig.Ankle, ankle, lower, ankle, lower + foot, 0);
 
