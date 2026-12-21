@@ -13,12 +13,12 @@ internal static partial class SantaArt
         var state = g.Save();
         g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
         float bob = MathF.Sin(pose.Time * 3) * 2;
-        for (int i = 0; i < 21; i++)
+        for (int i = 0; i < 32; i++)
         {
-            float age = (pose.Time * .85f + i / 21f) % 1;
+            float age = (pose.Time * .85f + i / 32f) % 1;
             float x = 89 - 83 * age;
             float y = 116 + bob + MathF.Sin(i * 2.4f + age * 5) * (5 + age * 12);
-            Sparkle(g, Color.FromArgb((int)(220 * (1 - age)), i % 3 == 0 ? Color.White : Color.Plum),
+            Sparkle(g, Color.FromArgb((int)(220 * (1 - age)), i % 3 == 0 ? Color.White : i % 2 == 0 ? Color.Plum : Color.LightSkyBlue),
                 x, y, (1 - age) * (2 + i % 4));
         }
         var image = pose.Textures?.Body(Wardrobe.Broom, pose.Outfit!) ?? BroomSheet.Value;

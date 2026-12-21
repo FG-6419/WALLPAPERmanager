@@ -8,23 +8,33 @@ internal static partial class SantaArt
 
     public static void DrawCannon(Graphics g, in Pose pose)
     {
-        var rider = pose;
-        rider.Style = Wardrobe.Pirate - 2;
+        var state = g.Save();
+        g.TranslateTransform(47, 7);
+        DrawRider(g, pose, Wardrobe.Pirate);
+        g.Restore(state);
+    }
+
+    private static void DrawRider(Graphics g, Pose rider, int id)
+    {
+        rider.Style = id - 2;
         rider.Walk = .2f;
         rider.Wave = 0;
         var p = Dress(rider);
         var c = p.Outfit!;
-        var state = g.Save();
-        g.TranslateTransform(47, 7);
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        int style = 1 + c.ShoeTexture(Wardrobe.Pirate);
+        int style = 1 + c.ShoeTexture(id);
         var rig = Rigs[style];
         var leg = p.Textures!.Leg(style, c, 0);
         SeatedLeg(1);
-        CannonBall(g, p.Time);
+        switch (id)
+        {
+            case Wardrobe.Pirate: CannonBall(g, p.Time); break;
+            case Wardrobe.Bunny: Champagne(g, p.Time); break;
+            case Wardrobe.Nurse: Injector(g, p.Time); break;
+            case Wardrobe.Stewardess: Jet(g, p.Time); break;
+        }
         SeatedLeg(-1);
-        DrawBody(g, p, Wardrobe.Pirate, 79, 0);
-        g.Restore(state);
+        DrawBody(g, p, id, 79, 0);
 
         void SeatedLeg(int side)
         {

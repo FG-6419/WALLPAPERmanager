@@ -26,7 +26,7 @@ internal static partial class SantaArt
         return shade;
     });
 
-    private static void DrawLegs(Graphics g, in Pose p, int style, float top)
+    private static void DrawLegs(Graphics g, in Pose p, int style, float top, bool skating = false, float ground = 114)
     {
         var mode = g.InterpolationMode;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -71,7 +71,8 @@ internal static partial class SantaArt
             hip += (hip - center) * spacing;
             hip += Math.Clamp(p.Outfit?.LegOffset ?? 0, -10, 10) * (style == 0 ? .43f : .30f);
             float ankle = hip + stride * 10 - hop * 1.5f;
-            float ankleY = 114 - foot - lift * 5 - hop;
+            if (skating) ankle = hip + side * (6 + 4 * MathF.Sin(p.Time * 3));
+            float ankleY = ground - foot - (skating ? 0 : lift * 5 + hop);
             float knee = (hip + ankle) / 2 + lift * 5 + hop;
             float kneeY = top + (ankleY - top) * .49f - stride * lift * 2;
             var shade = side > 0 ? FarLeg.Value : null;
@@ -81,6 +82,8 @@ internal static partial class SantaArt
             Segment(0, 270, hip, top, knee, kneeY, rig.Hip, rig.Knee);
             Segment(270, 550, knee, kneeY, ankle, ankleY, rig.Knee, rig.Ankle);
             Segment(550, 724, ankle, ankleY, ankle, ankleY + foot, rig.Ankle, rig.Ankle);
+
+            if (skating) Skate(g, ankle, p.Time);
 
             void Segment(int start, int end, float x, float y, float nextX, float nextY, int pivot, int nextPivot)
             {

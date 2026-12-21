@@ -113,6 +113,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
     public static int DefaultMotif(int number, SantaFigures group)
     {
         if (number == Settings.MaxSantas) return DriverIndex;
+        if (number > CannonSlot) return SpecialScenes.Items[number - CannonSlot - 1].Id;
         if (number == CannonSlot) return Pirate;
         if (number == BroomSlot) return Broom;
         var active = Types.Where(id => Enabled(id, group)).ToArray();
@@ -137,11 +138,12 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
                     return outfit with { Accessory = outfit.Hand(old), Shoe = outfit.Footwear(old) };
         return motif switch
         {
+            0 when number > CannonSlot => new Costume(Accessory: 3),
             Nurse => new Costume(Stockings: 3, Tint: Color.Firebrick.ToArgb(), Shoe: 0, BootMode: 1, BootColor: Color.White.ToArgb()),
             Cat => new Costume(Shoe: 4),
             Stewardess => new Costume(Shoe: 5, Stockings: 5),
             Pirate => new Costume(OutfitStyle: 1, Shoe: 1, BootLength: 76, HeelType: 1, Accessory: 13),
-            Waitress => new Costume(Shoe: 2, Stockings: 4),
+            Waitress => new Costume(Shoe: 2, Stockings: 4, Accessory: number > CannonSlot ? 8 : -1),
             Bunny => new Costume(Stockings: 2),
             Witch => new Costume(Stockings: 1, Tint: Color.FromArgb(43, 35, 44).ToArgb()),
             _ => Get(motif)

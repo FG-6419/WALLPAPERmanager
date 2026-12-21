@@ -42,7 +42,7 @@ internal sealed class FigureCopyDialog : Form
         Controls.AddRange(new Control[] { targets, shortcuts, choices, heading, footer });
 
         int from = initial.Motif(source, group, true);
-        for (int n = 0; n <= Wardrobe.CannonSlot; n++)
+        for (int n = 0; n <= SpecialScenes.LastSlot; n++)
             if (n != source) targets.Items.Add(new Target(n, title(n)));
         void Shortcut(string caption, Func<int, bool> match)
         {

@@ -10,6 +10,7 @@ internal sealed partial class CostumeEditor : Form
     private readonly SantaFigures group;
     private readonly int defaultSize;
     private readonly int activeCount;
+    private readonly SpecialScenes specials;
     private readonly bool sleighEnabled, broomEnabled, cannonEnabled;
     private readonly FlowLayoutPanel controls = new() { Dock = DockStyle.Right, Width = 342, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(12) };
     private readonly PictureBox preview = new() { Dock = DockStyle.Fill };
@@ -31,7 +32,7 @@ internal sealed partial class CostumeEditor : Form
         return box;
     }
 
-    public CostumeEditor(Wardrobe initial, string text, SantaFigures defaults, int count, int size, bool sleigh, bool broom, bool cannon)
+    public CostumeEditor(Wardrobe initial, string text, SantaFigures defaults, int count, int size, bool sleigh, bool broom, bool cannon, SpecialScenes scenes)
     {
         Result = initial;
         group = defaults;
@@ -40,7 +41,8 @@ internal sealed partial class CostumeEditor : Form
         sleighEnabled = sleigh;
         broomEnabled = broom;
         cannonEnabled = cannon;
-        for (int n = 0; n <= Wardrobe.CannonSlot; n++) figure.Items.Add(Title(n));
+        specials = scenes;
+        for (int n = 0; n <= SpecialScenes.LastSlot; n++) figure.Items.Add(Title(n));
         figure.MaxDropDownItems = 12;
         figure.IntegralHeight = false;
         figure.DropDownHeight = 340;
@@ -99,6 +101,7 @@ internal sealed partial class CostumeEditor : Form
 
     private string Title(int number)
     {
+        if (number > Wardrobe.CannonSlot) return SpecialScenes.Items[number - Wardrobe.CannonSlot - 1].Title + (specials.Active(number) ? "" : " (inaktiv)");
         if (number == Wardrobe.CannonSlot) return "Piratin auf Kanonenkugel" + (cannonEnabled ? "" : " (inaktiv)");
         if (number == Wardrobe.BroomSlot) return Motifs[Wardrobe.Broom] + (broomEnabled ? "" : " (inaktiv)");
         if (number == Settings.MaxSantas) return Motifs[5] + (sleighEnabled ? "" : " (inaktiv)");
@@ -182,6 +185,9 @@ internal sealed partial class CostumeEditor : Form
                     Populate();
                 };
                 controls.Controls.Add(motif);
+            }
+            if (Number < Settings.MaxSantas || Number > Wardrobe.CannonSlot)
+            {
                 if (Index == Wardrobe.Nurse)
                 {
                     var variant = List("Rosa · Klassisch", "Blond · Blaues Make-up", "Klinik · Brille und Stethoskop");
@@ -193,9 +199,9 @@ internal sealed partial class CostumeEditor : Form
                     Choice("Unterfigur", List("Marineblau · Blond", "Bordeaux · Brünett"), c.Burgundy ? 1 : 0,
                         v => Current with { Burgundy = v == 1 });
                 }
-                if (!Wardrobe.Enabled(Index, group)) LabelFor("Dieser Typ ist unter „Figuren“ abgewählt.");
+                if (Number < Settings.MaxSantas && !Wardrobe.Enabled(Index, group)) LabelFor("Dieser Typ ist unter „Figuren“ abgewählt.");
             }
-            if (Number < Settings.MaxSantas || Number == Wardrobe.CannonSlot)
+            if (Number < Settings.MaxSantas || Number >= Wardrobe.CannonSlot)
             {
                 string[] items = { "Ohne", "Lolli", "Blumenstrauß", "Geschenk", "Kranz", "Hasenkopf · Pink", "Sack",
                     "Tablett · Bier", "Tablett · Burger und Pommes", "Tablett · Kaffee und Kuchen",
@@ -276,7 +282,7 @@ internal sealed partial class CostumeEditor : Form
         else if (section.SelectedIndex == 4) Library();
         else if (section.SelectedIndex == 2)
         {
-            if (Number < Settings.MaxSantas || Number == Wardrobe.CannonSlot)
+            if (Number < Settings.MaxSantas || Number >= Wardrobe.CannonSlot)
             {
                 if (Index < 2)
                     Choice("Schuhtyp", List("Kurzer Stiefel", "Langer Stiefel"), c.Footwear(Index), v => Current with { Shoe = v });
@@ -414,6 +420,15 @@ internal sealed partial class CostumeEditor : Form
         int style = Math.Max(0, id - 2);
         var pose = new SantaArt.Pose { Phase = phase * 5, Time = phase, Walk = 1, Style = style, Gift = id == 1,
             Name = Result.Name(number, group, names), Outfit = Result.Outfit(number, id).AtTime(id, phase), Textures = cache };
+        if (number > Wardrobe.CannonSlot)
+        {
+            float k = Math.Min(w / SantaArt.SpecialSize.Width, h / SantaArt.SpecialSize.Height);
+            g.TranslateTransform(w / 2f, h / 2f);
+            g.ScaleTransform(k, k);
+            g.TranslateTransform(-SantaArt.SpecialSize.Width / 2, -SantaArt.SpecialSize.Height / 2);
+            SantaArt.DrawSpecial(g, pose, id);
+            return;
+        }
         if (number == Wardrobe.CannonSlot || id == Wardrobe.Broom)
         {
             bool cannon = number == Wardrobe.CannonSlot;

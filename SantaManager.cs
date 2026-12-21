@@ -30,7 +30,7 @@ internal sealed class SantaManager : IDisposable
         ? Math.Clamp(s.SantaCount, 1, Settings.MaxSantas) : 0;
 
     private static int Expected(Settings s) => s.DesktopInactive ? 0 :
-        Walkers(s) + (s.SantaEnabled && s.SantaSleigh ? 1 : 0) + (s.FlyingWitch ? 1 : 0) + (s.FlyingPirate ? 1 : 0);
+        Walkers(s) + (s.SantaEnabled && s.SantaSleigh ? 1 : 0) + (s.FlyingWitch ? 1 : 0) + (s.FlyingPirate ? 1 : 0) + (s.Specials ?? new()).Count();
 
     public void DesktopChanged()
     {
@@ -65,27 +65,30 @@ internal sealed class SantaManager : IDisposable
         if (owner == IntPtr.Zero) { Clear(); Log.Write("Figuren: Desktop nicht gefunden"); return; }
         var areas = (s.AllMonitors ? Screen.AllScreens : new[] { Screen.PrimaryScreen! }).Select(x => x.WorkingArea).ToArray();
         var costumes = s.Costumes ?? new();
-        string key = $"{System.Text.Json.JsonSerializer.Serialize(costumes)}|{owner}|{s.SantaEnabled}|{s.FlyingPirate}|{s.FlyingWitch}|{s.SantaCount}|{s.SantaSleigh}|{s.SantaSize}|{s.SantaFigures}|{s.SantaNames}|{string.Join(";", areas)}";
+        var options = s.Specials ?? new();
+        string key = $"{options}|{System.Text.Json.JsonSerializer.Serialize(costumes)}|{owner}|{s.SantaEnabled}|{s.FlyingPirate}|{s.FlyingWitch}|{s.SantaCount}|{s.SantaSleigh}|{s.SantaSize}|{s.SantaFigures}|{s.SantaNames}|{string.Join(";", areas)}";
         if (key == _key && _figures.Count == expected && _figures.All(f => f.Alive)) return;
         Clear();
         _owner = owner;
         _key = key;
         int count = Walkers(s);
         var names = (s.SantaNames ?? "").Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var playlist = new PlaylistState(options);
         // Nur identische Motive mit gleichem Outfit teilen sich die vorbereiteten Bilder.
-        for (int number = 0; number <= Wardrobe.CannonSlot; number++)
+        for (int number = 0; number <= SpecialScenes.LastSlot; number++)
         {
             if (number < Settings.MaxSantas && number >= count) continue;
             if (number == Settings.MaxSantas && !(s.SantaEnabled && s.SantaSleigh)) continue;
             if (number == Wardrobe.BroomSlot && !s.FlyingWitch) continue;
             if (number == Wardrobe.CannonSlot && !s.FlyingPirate) continue;
+            if (number > Wardrobe.CannonSlot && !options.Active(number)) continue;
             int motif = costumes.Motif(number, s.SantaFigures);
             var outfit = costumes.Outfit(number, motif);
             int size = costumes.Size(number, s.SantaSize);
             var keyPair = (motif, outfit, outfit.AutoBlend ? number : -1);
             if (!_textures.TryGetValue(keyPair, out var images)) _textures[keyPair] = images = new();
             if (number >= Settings.MaxSantas)
-                Add(new Flight(areas, size, motif) { Outfit = outfit, Textures = images });
+                Add(new Flight(areas, size, motif, playlist) { Outfit = outfit, Textures = images });
             else
                 Add(new Walker(areas, size, motif < 2 ? -1 : motif - 2, motif == 1,
                     costumes.Name(number, s.SantaFigures, names), delay: number == 0 ? 0 : 0.5f + number * Math.Min(3f, 18f / count))
@@ -96,7 +99,11 @@ internal sealed class SantaManager : IDisposable
 
         void Add(Figure f)
         {
-            if (f.Create(owner)) _figures.Add(f);
+            if (f.Create(owner))
+            {
+                _figures.Add(f);
+                if (f is Flight flight) playlist.Members.Add(flight);
+            }
             else { Log.Write("Figur-Fenster konnte nicht angelegt werden"); f.Dispose(); }
         }
     }
@@ -462,32 +469,57 @@ internal sealed class SantaManager : IDisposable
     // ------------------------------------------------------------ Schlitten
 
     /// <summary>Fliegt in einer weichen Welle durch die oberen zwei Drittel und macht dann eine Pause.</summary>
+    private sealed class PlaylistState(SpecialScenes options)
+    {
+        public readonly SpecialScenes Options = options;
+        public readonly List<Flight> Members = new();
+        private Flight? current;
+        public bool Ready(Flight flight)
+        {
+            if (!Options.Solo) return true;
+            current ??= Members[Random.Shared.Next(Members.Count)];
+            return current == flight;
+        }
+        public void Finished(Flight flight, float delay)
+        {
+            if (!Options.Solo) return;
+            current = null;
+            foreach (var member in Members) member.Delay(delay);
+        }
+    }
+
     private sealed class Flight : Figure
     {
-        private bool _flying, _waves;
+        private bool _flying, _waves, _cuePending;
         private float _wait, _x, _y0, _amp, _freq, _t, _dir = 1, _speed, _phase, _wave;
 
         private readonly bool _broom;
         private readonly int _motif;
 
-        public Flight(Rectangle[] areas, int size, int motif)
-            : base(areas, size, motif == Wardrobe.Pirate ? SantaArt.CannonSize : motif == Wardrobe.Broom ? SantaArt.BroomSize : SantaArt.SleighSize)
+        private readonly PlaylistState playlist;
+        public void Delay(float seconds) => _wait = seconds;
+
+        public Flight(Rectangle[] areas, int size, int motif, PlaylistState queue)
+            : base(areas, size, motif == Wardrobe.Pirate ? SantaArt.CannonSize : motif == Wardrobe.Broom ? SantaArt.BroomSize : motif == Wardrobe.DriverIndex ? SantaArt.SleighSize : SantaArt.SpecialSize)
         {
+            playlist = queue;
             _motif = motif;
             _broom = motif == Wardrobe.Broom;
-            _wait = motif == Wardrobe.Pirate ? 2.8f : _broom ? 1.5f : 4;
+            _wait = queue.Options.Solo ? 1 : 1 + queue.Members.Count * 2.5f;
         }
 
         public override void Step(float dt)
         {
             Time += dt;
+            var options = playlist.Options;
             if (!_flying)
             {
-                if ((_wait -= dt) > 0) return;
+                if (!playlist.Ready(this) || (_wait -= dt) > 0) return;
                 PickArea();
                 _flying = true;
+                _cuePending = options.Sound && options.Volume > 0;
                 _dir = Rnd.Next(2) == 0 ? 1 : -1;
-                _speed = (_broom ? 155 + Rnd.NextSingle() * 65 : 110 + Rnd.NextSingle() * 60) * K;
+                _speed = (_broom ? 155 + Rnd.NextSingle() * 65 : 110 + Rnd.NextSingle() * 60) * K * Math.Clamp(options.Speed, 25, 250) / 100f;
                 float h0 = _units.Height * K;
                 _amp = (15 + Rnd.NextSingle() * 30) * K;
                 _freq = 0.5f + Rnd.NextSingle() * 0.4f;
@@ -505,21 +537,38 @@ internal sealed class SantaManager : IDisposable
             {
                 Hide();
                 _flying = false;
-                _wait = 10 + Rnd.NextSingle() * 30;
+                _wait = Math.Clamp(options.Pause, 1, 180) * (.6f + Rnd.NextSingle() * .8f);
+                playlist.Finished(this, _wait);
                 return;
             }
             float mid = (_x + w / 2 - Area.Left) / Area.Width;
+            if (_cuePending && (_dir > 0 ? mid >= 0 : mid <= 1))
+            {
+                _cuePending = false;
+                SceneCue.Play(_motif, options.Volume);
+            }
             _wave = Toward(_wave, _waves && mid is > 0.35f and < 0.65f ? 1 : 0, dt * 3);
             float y = _y0 + MathF.Sin(_t * _freq * 2) * _amp;
             // Neigung folgt der Flugbahn (Steigung in Blickrichtung)
             float slope = MathF.Cos(_t * _freq * 2) * _amp * _freq * 2 / _speed;
             float angle = Math.Clamp(MathF.Atan(slope) * 180 / MathF.PI * 0.6f, -7, 7);
-            var pose = new SantaArt.Pose { Outfit = Outfit.AtTime(_motif, MovingTime), Textures = Textures, Phase = _phase, Walk = 1, Wave = _wave, Time = Time };
+            if (_motif == Wardrobe.Waitress)
+            {
+                y = Area.Bottom - (SantaArt.SpecialSize.Height - 6) * K;
+                angle = 0;
+            }
+            if (_motif == Wardrobe.Cat)
+            {
+                y = Area.Top;
+                angle = 0;
+            }
+            var pose = new SantaArt.Pose { Mirror = _dir < 0, Outfit = Outfit.AtTime(_motif, MovingTime), Textures = Textures, Phase = _phase, Walk = 1, Wave = _wave, Time = Time };
             Present(_x, y, _dir, angle, everyFrame: true, g =>
             {
                 if (_motif == Wardrobe.Pirate) SantaArt.DrawCannon(g, pose);
                 else if (_broom) SantaArt.DrawBroom(g, pose);
-                else SantaArt.DrawSleigh(g, pose);
+                else if (_motif == Wardrobe.DriverIndex) SantaArt.DrawSleigh(g, pose);
+                else SantaArt.DrawSpecial(g, pose, _motif);
             });
         }
     }

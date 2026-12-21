@@ -62,6 +62,7 @@ public sealed class Settings
     public string SantaNames { get; set; } = "Ava, Chloe, Mia";
     /// <summary>Zusätzlich fliegt ab und zu ein Schlitten mit Rentieren vorbei.</summary>
     public bool SantaSleigh { get; set; } = true;
+    public SpecialScenes Specials { get; set; } = new();
     public bool FlyingPirate { get; set; }
     public bool FlyingWitch { get; set; }
     /// <summary>Prozentwert. Alte Profile verwenden die Indizes 0 bis 3.</summary>
@@ -122,7 +123,7 @@ public sealed class Settings
     public static readonly string[] DesktopFields =
     {
         nameof(Mode), nameof(Source), nameof(Shuffle), nameof(Scale), nameof(TileCount), nameof(TileDifferent), nameof(Scene), nameof(SceneTime),
-        nameof(SantaEnabled), nameof(SantaCount), nameof(SantaFigures), nameof(SantaNames), nameof(SantaSleigh), nameof(FlyingWitch), nameof(FlyingPirate), nameof(SantaSize),
+        nameof(SantaEnabled), nameof(SantaCount), nameof(SantaFigures), nameof(SantaNames), nameof(SantaSleigh), nameof(FlyingWitch), nameof(FlyingPirate), nameof(Specials), nameof(SantaSize),
     };
     public static readonly string[] CommonFields =
     {

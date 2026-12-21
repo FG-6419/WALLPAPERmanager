@@ -62,6 +62,15 @@ internal sealed class SettingsForm : Form
     private readonly TableLayoutPanel _tblDesktops = new() { AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 4, 0, 4) };
     private readonly List<(Guid Desktop, ComboBox Combo, int Initial, List<DesktopChoice> Choices)> _desktopRows = new();
     private readonly CheckBox _chkSanta = Check("Figuren über den Desktop wandern lassen");
+    private readonly CheckBox[] _specials = SpecialScenes.Items.Select(item => Check(item.Title)).ToArray();
+    private readonly CheckBox _solo = Check("Zufallsmodus · nur eine Sonderszene gleichzeitig");
+    private readonly CheckBox _effects = Check("Geräusche der Sonderszenen");
+    private readonly NumericUpDown _speedPercent = new() { Minimum = 25, Maximum = 250, Increment = 5, Width = 70 };
+    private readonly NumericUpDown _interval = new() { Minimum = 1, Maximum = 180, Width = 70 };
+    private readonly NumericUpDown _effectVolume = new() { Maximum = 100, Width = 70 };
+    private SpecialScenes ReadSpecials() => new(_specials.Select((box, i) => box.Checked ? 1 << i : 0).Sum(),
+        _solo.Checked, (int)_speedPercent.Value, (int)_interval.Value, _effects.Checked, (int)_effectVolume.Value);
+
     private readonly CheckBox _chkFlyingPirate = Check("Piratin reitet auf Kanonenkugel");
     private readonly CheckBox _chkFlyingWitch = Check("Hexe auf dem Besen vorbeifliegen lassen");
     private readonly CheckBox _chkSleigh = Check("Ab und zu fliegt ein Schlitten mit Rentieren vorbei");
@@ -365,20 +374,32 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(Row(new Label { Text = "Größe:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _cmbSantaSize));
         p.Controls.Add(Row(new Label { Text = "Namen:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _txtSantaNames));
         p.Controls.Add(Hint("Stehen bei den Weihnachtsfrauen auf dem Mützenrand, durch Komma getrennt. Leer lassen = keine Namen. Kurze Namen sind am besten lesbar."));
-        p.Controls.Add(_chkSleigh);
-        p.Controls.Add(_chkFlyingWitch);
-        p.Controls.Add(_chkFlyingPirate);
         var edit = new Button { Text = "Figuren bearbeiten …", AutoSize = true };
         edit.Click += (_, _) =>
         {
             using var editor = new CostumeEditor(_s.Costumes ?? new(), _txtSantaNames.Text,
                 SelectedTypes, _chkSanta.Checked && Wardrobe.Mask(SelectedTypes) != 0 ? (int)_numSantas.Value : 0,
-                (int)(_cmbSantaSize.SelectedItem ?? 100), _chkSanta.Checked && _chkSleigh.Checked, _chkFlyingWitch.Checked, _chkFlyingPirate.Checked);
+                (int)(_cmbSantaSize.SelectedItem ?? 100), _chkSanta.Checked && _chkSleigh.Checked, _chkFlyingWitch.Checked, _chkFlyingPirate.Checked, ReadSpecials());
             if (editor.ShowDialog(this) != DialogResult.OK) return;
             _s.Costumes = editor.Result;
             Changed();
         };
         p.Controls.Add(edit);
+        p.Controls.Add(Section("Sonderszenen"));
+        p.Controls.Add(_chkSleigh);
+        p.Controls.Add(_chkFlyingWitch);
+        p.Controls.Add(_chkFlyingPirate);
+        foreach (var box in _specials) p.Controls.Add(box);
+        p.Controls.Add(_solo);
+        void NumberRow(string title, NumericUpDown value)
+        {
+            p.Controls.Add(Row(new Label { Text = title, Width = 210, Margin = new Padding(3, 6, 3, 0) }, value));
+            value.ValueChanged += (_, _) => Changed();
+        }
+        NumberRow("Geschwindigkeit (%)", _speedPercent);
+        NumberRow("Mittlere Pause (Sekunden)", _interval);
+        p.Controls.Add(_effects);
+        NumberRow("Lautstärke (%)", _effectVolume);
         p.Controls.Add(Hint("Die ersten Plätze bis zur gewählten Anzahl sind aktiv. Eigene Größen bleiben erhalten. Abgewählte Typen werden vorübergehend ersetzt. Ohne Auswahl laufen keine Figuren."));
         p.Controls.Add(Hint("Ist der Desktop verdeckt, der PC gesperrt oder „Pause“ gewählt, bleiben die Figuren stehen. Mit „Auf allen Monitoren anzeigen“ (Allgemein) sind sie auf allen Bildschirmen unterwegs."));
         return p;
@@ -457,6 +478,13 @@ internal sealed class SettingsForm : Form
         _chkSleigh.Checked = _s.SantaSleigh;
         _chkFlyingWitch.Checked = _s.FlyingWitch;
         _chkFlyingPirate.Checked = _s.FlyingPirate;
+        var special = _s.Specials ?? new();
+        for (int i = 0; i < _specials.Length; i++) _specials[i].Checked = special.Active(Wardrobe.CannonSlot + 1 + i);
+        _solo.Checked = special.Solo;
+        _effects.Checked = special.Sound;
+        _speedPercent.Value = Math.Clamp(special.Speed, 25, 250);
+        _interval.Value = Math.Clamp(special.Pause, 1, 180);
+        _effectVolume.Value = Math.Clamp(special.Volume, 0, 100);
         for (int i = 0; i < _types.Length; i++) _types[i].Checked = (Wardrobe.Mask(_s.SantaFigures) & (1 << i)) != 0;
         _txtSantaNames.Text = _s.SantaNames;
         _numSantas.Value = Math.Clamp(_s.SantaCount, 1, Settings.MaxSantas);
@@ -499,6 +527,7 @@ internal sealed class SettingsForm : Form
         _s.SantaSleigh = _chkSleigh.Checked;
         _s.FlyingWitch = _chkFlyingWitch.Checked;
         _s.FlyingPirate = _chkFlyingPirate.Checked;
+        _s.Specials = ReadSpecials();
         _s.SantaFigures = SelectedTypes;
         _s.SantaNames = _txtSantaNames.Text.Trim();
         _s.SantaCount = (int)_numSantas.Value;
@@ -514,14 +543,14 @@ internal sealed class SettingsForm : Form
     {
         _cmbScene.SelectedIndexChanged += (_, _) => Changed();
         _cmbSceneTime.SelectedIndexChanged += (_, _) => Changed();
-        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _rbSingle, _rbScene, _chkShuffle, _chkMouse, _chkPerDesktop, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSanta, _chkSleigh, _chkFlyingWitch, _chkFlyingPirate, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
+        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _rbSingle, _rbScene, _chkShuffle, _chkMouse, _chkPerDesktop, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSanta, _chkSleigh, _chkFlyingWitch, _chkFlyingPirate, _solo, _effects, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
         {
             if (c is RadioButton rb) rb.CheckedChanged += (_, _) => Changed();
             else if (c is CheckBox cb) cb.CheckedChanged += (_, _) => Changed();
         }
         _cmbTiles.SelectedIndexChanged += (_, _) => Changed();
         _numSantas.ValueChanged += (_, _) => Changed();
-        foreach (var box in _types) box.CheckedChanged += (_, _) => Changed();
+        foreach (var box in _types.Concat(_specials)) box.CheckedChanged += (_, _) => Changed();
         _txtSantaNames.TextChanged += (_, _) => Changed();
         _cmbSantaSize.SelectedIndexChanged += (_, _) => Changed();
         _trkFps.ValueChanged += (_, _) => Changed();
@@ -555,7 +584,8 @@ internal sealed class SettingsForm : Form
         _txtSantaNames.Enabled = _chkSanta.Checked;
         foreach (var box in _types) box.Enabled = _chkSanta.Checked;
         _numSantas.Enabled = _chkSleigh.Enabled = _chkSanta.Checked;
-        _cmbSantaSize.Enabled = _chkSanta.Checked || _chkFlyingWitch.Checked || _chkFlyingPirate.Checked;
+        _cmbSantaSize.Enabled = _chkSanta.Checked || _chkFlyingWitch.Checked || _chkFlyingPirate.Checked || _specials.Any(box => box.Checked);
+        _effectVolume.Enabled = _effects.Checked;
         _lblFps.Text = $"{_trkFps.Value} Bilder/s";
         _lblVolume.Text = $"{_trkVolume.Value} %";
     }

@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.081 · 2026-12-21 16:55
+
+- Sechs neue Sonderszenen mit eigenen Editorplätzen und Sternenstaub für die Hexe.
+- Zufallsmodus, Geschwindigkeit, Pausendauer und optionale Geräusche pro Desktop.
+
 ## 1.0.080 · 2026-12-21 16:30
 
 - Die Piratin fliegt auf Wunsch auf einer Kanonenkugel und hat einen eigenen Platz im Figureneditor.
