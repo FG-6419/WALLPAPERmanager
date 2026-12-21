@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.082 · 2026-12-21 17:17
+
+- Neue freigestellte Requisiten für Düsenjet, Spritze, Champagnerglas und Raketenrucksack mit angepassten Licht- und Bewegungseffekten.
+
 ## 1.0.081 · 2026-12-21 16:55
 
 - Sechs neue Sonderszenen mit eigenen Editorplätzen und Sternenstaub für die Hexe.

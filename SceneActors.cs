@@ -81,22 +81,13 @@ internal static partial class SantaArt
 
     private static void Rocket(Graphics g,float t)
     {
-        using var tank = new LinearGradientBrush(new PointF(10,0),new PointF(33,0),Color.Black,Color.White)
-        {
-            InterpolationColors = new ColorBlend {Positions=[0,.24f,.4f,.7f,1],
-                Colors=[Color.DarkRed,Color.OrangeRed,Color.MistyRose,Color.Firebrick,Color.Maroon]}
-        };
-        g.FillEllipse(tank,10,37,23,23);
-        g.FillRectangle(tank,10,48,23,38);
-        using var steel = Chrome(80,10,Color.SlateGray);
-        g.FillRectangle(steel,10,50,23,5);
-        g.FillRectangle(steel,10,80,23,10);
+        g.DrawImage(RocketPack.Value, new RectangleF(5,24,34,68));
         for(int i=0;i<4;i++)
         {
             float len = (48-i*9)*(1+.12f*MathF.Sin(18*t+i));
             using var fire = new LinearGradientBrush(new PointF(0,89),new PointF(0,90+len),
                 i<2 ? Color.OrangeRed : Color.LightYellow, Color.Transparent);
-            g.FillPolygon(fire,new PointF[]{new(10+i*2,90),new(33-i*2,90),new(18,90+len)});
+            g.FillPolygon(fire,new PointF[]{new(12+i*2,90),new(25-i*2,90),new(18,90+len)});
         }
         for(int i=0;i<25;i++)
         {

@@ -43,7 +43,7 @@ internal static partial class SantaArt
             float knee = hip + 20 * length;
             float y = 81 - side * 3;
             float ankle = knee + (5 + side * 4 + 3 * MathF.Sin(p.Time * 2 + side)) * length;
-            float lower = y + 18 * length;
+            float lower = y + 18 * length + (id == Wardrobe.Nurse && side > 0 ? 6 : 0);
             float foot = 174 * rig.Scale * (1 + (c.Heel - 100) * .006f);
             // Oberschenkel schräg nach vorn, Unterschenkel pendeln frei.
             Part(0, 270, rig.Hip, rig.Knee, hip, 74, knee, y, -.94f);
