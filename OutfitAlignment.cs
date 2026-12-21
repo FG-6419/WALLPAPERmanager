@@ -87,7 +87,7 @@ internal static partial class SantaArt
                     int o=4*(y*w+x);
                     if ((a[p+3]|b[q+3])==0) continue;
                     // Außenkonturen wechseln zügig, die deckenden Stoffe stufenlos.
-                    float k = Math.Abs(a[p+3]-b[q+3])>128 ? Math.Clamp((t-.42f)*6.25f,0,1) : t;
+                    float k = Math.Abs(a[p+3]-b[q+3])>128 ? t*t*(3-2*t) : t;
                     for (int c=0;c<4;c++) output[o+c]=(byte)(Lerp(a[p+c],b[q+c],k)+.5f);
                 }
             });

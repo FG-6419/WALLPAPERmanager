@@ -15,10 +15,29 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     bool Clinic = false, bool Burgundy = false, int LegOffset = 0, bool TwoPiece = false,
     [property: System.Text.Json.Serialization.JsonPropertyName("Unclothed")] bool Bikini = false,
     [property: System.Text.Json.Serialization.JsonPropertyName("ComicTransparency")] int? OutfitBlend = null,
-    int LegSpacing = 0, int HeelType = -1, int? BootLength = null)
+    int LegSpacing = 0, int HeelType = -1, int? BootLength = null, int? BlendTenths = null, bool AutoBlend = false)
 {
     // Alte Vorlagen endeten bei Dessous II. Erst nach manueller Änderung
     // nutzt der Regler die zweite Hälfte des neuen Bereichs.
+    public int FineBlend(int id) => Math.Clamp(BlendTenths ?? (Wardrobe.SupportsBikini(id) ? BlendPercent() : Transparency) * 10, 0, 1000);
+
+    public Costume WithBlend(int id, int value) => this with
+    {
+        BlendTenths = value,
+        OutfitBlend = Wardrobe.SupportsBikini(id) ? (value + 5) / 10 : null,
+        Transparency = Math.Min(100, (value * (Wardrobe.SupportsBikini(id) ? 2 : 1) + 9) / 10)
+    };
+
+    public Costume AtTime(int id, float seconds)
+    {
+        if (!AutoBlend || !SantaArt.Textures.CanBlend(id, this)) return this;
+        // 30 Sekunden pro Richtung. Nur bei sichtbaren Änderungen neu mischen.
+        int max = FineBlend(id);
+        float fraction = .5f - .5f * MathF.Cos(seconds * MathF.PI / 30);
+        int steps = Math.Max(1, (max + 4) / 5);
+        return WithBlend(id, (int)MathF.Round(MathF.Round(fraction * steps) * max / steps));
+    }
+
     public int BlendPercent() => Math.Clamp(OutfitBlend ?? (TwoPiece ? 0 : Transparency / 2), 0, 100);
     public bool MetallicShoes() => BootMetallic ?? BootMode is 2 or 3;
     internal static bool SupportsItem(int id, int item) => item switch
@@ -60,6 +79,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
     public Costume Get(int i) => (i switch { 0 => Sack, 1 => Gift, 2 => Red, 3 => Elf, 4 => Wreath, DriverIndex => Driver, _ => null }) ?? new();
     public const int DriverIndex = 5, Witch = 6, Broom = 7, Bunny = 8, Nurse = 9, Cat = 10, Stewardess = 11, Waitress = 12, Pirate = 13;
     public static bool SupportsBikini(int id) => id is >= 2 and <= Pirate and not DriverIndex and not Broom;
+    public const int CannonSlot = Settings.MaxSantas + 2;
     public const int BroomSlot = Settings.MaxSantas + 1;
     public FigureSlot Slot(int number) => Slots?.GetValueOrDefault(number) ?? new();
 
@@ -93,6 +113,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
     public static int DefaultMotif(int number, SantaFigures group)
     {
         if (number == Settings.MaxSantas) return DriverIndex;
+        if (number == CannonSlot) return Pirate;
         if (number == BroomSlot) return Broom;
         var active = Types.Where(id => Enabled(id, group)).ToArray();
         return active.Length == 0 ? 0 : active[number % active.Length];
@@ -266,6 +287,7 @@ internal static partial class SantaArt
 
         public Bitmap Leg(int style, Costume c, int bodyType)
         {
+            if (c.AutoBlend) c = c with { Transparency = 0, OutfitBlend = null, BlendTenths = null };
             if (c.LegOffset != 0 || c.LegSpacing != 0) c = c with { LegOffset = 0, LegSpacing = 0 };
             if (leg != null && legKey == (style, c, bodyType)) return leg;
             leg?.Dispose();

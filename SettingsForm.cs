@@ -62,6 +62,7 @@ internal sealed class SettingsForm : Form
     private readonly TableLayoutPanel _tblDesktops = new() { AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 4, 0, 4) };
     private readonly List<(Guid Desktop, ComboBox Combo, int Initial, List<DesktopChoice> Choices)> _desktopRows = new();
     private readonly CheckBox _chkSanta = Check("Figuren über den Desktop wandern lassen");
+    private readonly CheckBox _chkFlyingPirate = Check("Piratin reitet auf Kanonenkugel");
     private readonly CheckBox _chkFlyingWitch = Check("Hexe auf dem Besen vorbeifliegen lassen");
     private readonly CheckBox _chkSleigh = Check("Ab und zu fliegt ein Schlitten mit Rentieren vorbei");
     private readonly NumericUpDown _numSantas = new() { Minimum = 1, Maximum = Settings.MaxSantas, Width = 70 };
@@ -366,12 +367,13 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(Hint("Stehen bei den Weihnachtsfrauen auf dem Mützenrand, durch Komma getrennt. Leer lassen = keine Namen. Kurze Namen sind am besten lesbar."));
         p.Controls.Add(_chkSleigh);
         p.Controls.Add(_chkFlyingWitch);
+        p.Controls.Add(_chkFlyingPirate);
         var edit = new Button { Text = "Figuren bearbeiten …", AutoSize = true };
         edit.Click += (_, _) =>
         {
             using var editor = new CostumeEditor(_s.Costumes ?? new(), _txtSantaNames.Text,
                 SelectedTypes, _chkSanta.Checked && Wardrobe.Mask(SelectedTypes) != 0 ? (int)_numSantas.Value : 0,
-                (int)(_cmbSantaSize.SelectedItem ?? 100), _chkSanta.Checked && _chkSleigh.Checked, _chkFlyingWitch.Checked);
+                (int)(_cmbSantaSize.SelectedItem ?? 100), _chkSanta.Checked && _chkSleigh.Checked, _chkFlyingWitch.Checked, _chkFlyingPirate.Checked);
             if (editor.ShowDialog(this) != DialogResult.OK) return;
             _s.Costumes = editor.Result;
             Changed();
@@ -454,6 +456,7 @@ internal sealed class SettingsForm : Form
         _chkSanta.Checked = _s.SantaEnabled;
         _chkSleigh.Checked = _s.SantaSleigh;
         _chkFlyingWitch.Checked = _s.FlyingWitch;
+        _chkFlyingPirate.Checked = _s.FlyingPirate;
         for (int i = 0; i < _types.Length; i++) _types[i].Checked = (Wardrobe.Mask(_s.SantaFigures) & (1 << i)) != 0;
         _txtSantaNames.Text = _s.SantaNames;
         _numSantas.Value = Math.Clamp(_s.SantaCount, 1, Settings.MaxSantas);
@@ -495,6 +498,7 @@ internal sealed class SettingsForm : Form
         _s.SantaEnabled = _chkSanta.Checked;
         _s.SantaSleigh = _chkSleigh.Checked;
         _s.FlyingWitch = _chkFlyingWitch.Checked;
+        _s.FlyingPirate = _chkFlyingPirate.Checked;
         _s.SantaFigures = SelectedTypes;
         _s.SantaNames = _txtSantaNames.Text.Trim();
         _s.SantaCount = (int)_numSantas.Value;
@@ -510,7 +514,7 @@ internal sealed class SettingsForm : Form
     {
         _cmbScene.SelectedIndexChanged += (_, _) => Changed();
         _cmbSceneTime.SelectedIndexChanged += (_, _) => Changed();
-        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _rbSingle, _rbScene, _chkShuffle, _chkMouse, _chkPerDesktop, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSanta, _chkSleigh, _chkFlyingWitch, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
+        foreach (var c in new Control[] { _rbClassic, _rbPinboard, _rbSingle, _rbScene, _chkShuffle, _chkMouse, _chkPerDesktop, _chkAllMonitors, _chkAutostart, _chkTileDifferent, _chkSanta, _chkSleigh, _chkFlyingWitch, _chkFlyingPirate, _chkSound, _chkPauseCovered, _chkPauseBattery }.Concat(_rbScale))
         {
             if (c is RadioButton rb) rb.CheckedChanged += (_, _) => Changed();
             else if (c is CheckBox cb) cb.CheckedChanged += (_, _) => Changed();
@@ -551,7 +555,7 @@ internal sealed class SettingsForm : Form
         _txtSantaNames.Enabled = _chkSanta.Checked;
         foreach (var box in _types) box.Enabled = _chkSanta.Checked;
         _numSantas.Enabled = _chkSleigh.Enabled = _chkSanta.Checked;
-        _cmbSantaSize.Enabled = _chkSanta.Checked || _chkFlyingWitch.Checked;
+        _cmbSantaSize.Enabled = _chkSanta.Checked || _chkFlyingWitch.Checked || _chkFlyingPirate.Checked;
         _lblFps.Text = $"{_trkFps.Value} Bilder/s";
         _lblVolume.Text = $"{_trkVolume.Value} %";
     }

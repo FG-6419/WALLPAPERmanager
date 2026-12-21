@@ -42,7 +42,7 @@ internal sealed class FigureCopyDialog : Form
         Controls.AddRange(new Control[] { targets, shortcuts, choices, heading, footer });
 
         int from = initial.Motif(source, group, true);
-        for (int n = 0; n <= Wardrobe.BroomSlot; n++)
+        for (int n = 0; n <= Wardrobe.CannonSlot; n++)
             if (n != source) targets.Items.Add(new Target(n, title(n)));
         void Shortcut(string caption, Func<int, bool> match)
         {
@@ -139,7 +139,7 @@ internal sealed class FigureCopyDialog : Form
         }
         if (clothing.Checked)
         {
-            dst = dst with { Fabric = src.Fabric, Transparency = src.Transparency, ClothMode = src.ClothMode, ClothColor = src.ClothColor };
+            dst = dst with { Fabric = src.Fabric, Transparency = src.Transparency, BlendTenths = src.BlendTenths, AutoBlend = src.AutoBlend, ClothMode = src.ClothMode, ClothColor = src.ClothColor };
             if (from is not (5 or 7) && to is not (5 or 7))
                 dst = dst with { Shoe = to < 2 && src.Footwear(from) >= 2 ? 1 : src.Footwear(from),
                     HeelType = women ? src.HeelType : -1, BootLength = women ? src.BootLength : null,

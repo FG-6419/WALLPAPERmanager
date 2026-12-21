@@ -10,7 +10,7 @@ internal sealed partial class CostumeEditor : Form
     private readonly SantaFigures group;
     private readonly int defaultSize;
     private readonly int activeCount;
-    private readonly bool sleighEnabled, broomEnabled;
+    private readonly bool sleighEnabled, broomEnabled, cannonEnabled;
     private readonly FlowLayoutPanel controls = new() { Dock = DockStyle.Right, Width = 342, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(12) };
     private readonly PictureBox preview = new() { Dock = DockStyle.Fill };
     private readonly SantaArt.Textures textures = new();
@@ -31,7 +31,7 @@ internal sealed partial class CostumeEditor : Form
         return box;
     }
 
-    public CostumeEditor(Wardrobe initial, string text, SantaFigures defaults, int count, int size, bool sleigh, bool broom)
+    public CostumeEditor(Wardrobe initial, string text, SantaFigures defaults, int count, int size, bool sleigh, bool broom, bool cannon)
     {
         Result = initial;
         group = defaults;
@@ -39,7 +39,8 @@ internal sealed partial class CostumeEditor : Form
         defaultSize = Settings.SantaPercent(size);
         sleighEnabled = sleigh;
         broomEnabled = broom;
-        for (int n = 0; n <= Wardrobe.BroomSlot; n++) figure.Items.Add(Title(n));
+        cannonEnabled = cannon;
+        for (int n = 0; n <= Wardrobe.CannonSlot; n++) figure.Items.Add(Title(n));
         figure.MaxDropDownItems = 12;
         figure.IntegralHeight = false;
         figure.DropDownHeight = 340;
@@ -98,6 +99,7 @@ internal sealed partial class CostumeEditor : Form
 
     private string Title(int number)
     {
+        if (number == Wardrobe.CannonSlot) return "Piratin auf Kanonenkugel" + (cannonEnabled ? "" : " (inaktiv)");
         if (number == Wardrobe.BroomSlot) return Motifs[Wardrobe.Broom] + (broomEnabled ? "" : " (inaktiv)");
         if (number == Settings.MaxSantas) return Motifs[5] + (sleighEnabled ? "" : " (inaktiv)");
         return $"{number + 1:00}   {Motifs[Result.Motif(number, group, true)]}" + (number < activeCount && Wardrobe.Enabled(Result.Motif(number, group, true), group) ? "" : " (inaktiv)");
@@ -126,7 +128,7 @@ internal sealed partial class CostumeEditor : Form
             var label = new Label { AutoSize = true };
             var bar = new TrackBar { Width = 290, Minimum = min, Maximum = max, TickStyle = TickStyle.None,
                 AutoSize = false, Height = 22, Value = Math.Clamp(value, min, max) };
-            string Caption() => min < 0 ? $"{title}   {bar.Value:+0;-0;0} %" : $"{title}   {bar.Value} %";
+            string Caption() => max == 1000 ? $"{title}   {bar.Value / 10f:0.0} %" : min < 0 ? $"{title}   {bar.Value:+0;-0;0} %" : $"{title}   {bar.Value} %";
             label.Text = Caption();
             bar.ValueChanged += (_, _) => { label.Text = Caption(); Change(update(bar.Value)); };
             controls.Controls.Add(label);
@@ -192,6 +194,9 @@ internal sealed partial class CostumeEditor : Form
                         v => Current with { Burgundy = v == 1 });
                 }
                 if (!Wardrobe.Enabled(Index, group)) LabelFor("Dieser Typ ist unter „Figuren“ abgewählt.");
+            }
+            if (Number < Settings.MaxSantas || Number == Wardrobe.CannonSlot)
+            {
                 string[] items = { "Ohne", "Lolli", "Blumenstrauß", "Geschenk", "Kranz", "Hasenkopf · Pink", "Sack",
                     "Tablett · Bier", "Tablett · Burger und Pommes", "Tablett · Kaffee und Kuchen",
                     "Spritze", "Stethoskop", "Irrigator", "Entersäbel" };
@@ -271,7 +276,7 @@ internal sealed partial class CostumeEditor : Form
         else if (section.SelectedIndex == 4) Library();
         else if (section.SelectedIndex == 2)
         {
-            if (Number < Settings.MaxSantas)
+            if (Number < Settings.MaxSantas || Number == Wardrobe.CannonSlot)
             {
                 if (Index < 2)
                     Choice("Schuhtyp", List("Kurzer Stiefel", "Langer Stiefel"), c.Footwear(Index), v => Current with { Shoe = v });
@@ -323,8 +328,16 @@ internal sealed partial class CostumeEditor : Form
             }, () => Current.ClothColor, v => Current with { ClothColor = v, HatMode = Current.HatMode < 0 ? (Index >= 5 ? 0 : Current.ClothMode) : Current.HatMode,
                     HatColor = Current.HatMode < 0 ? Current.ClothColor : Current.HatColor });
             Choice("Stoff", List("Original", "Matt", "Glänzend", "Leder", "Latex", "Samt", "Spitze", "Satin", "Metallic"), c.Fabric, v => Current with { Fabric = v });
-            Slider("Transparenz der Kleidung", supportsBikini ? c.BlendPercent() : c.Transparency, 0,
-                v => supportsBikini ? Current with { OutfitBlend = v, Transparency = Math.Min(100, v * 2) } : Current with { Transparency = v }, 100);
+            var auto = new CheckBox { Text = "Automatisch bei Bewegung überblenden", AutoSize = true, Checked = c.AutoBlend };
+            if (Index >= 2) controls.Controls.Add(auto);
+            auto.CheckedChanged += (_, _) =>
+            {
+                var next = Current with { AutoBlend = auto.Checked };
+                Change(auto.Checked && next.FineBlend(Index) == 0 ? next.WithBlend(Index, 1000) : next);
+                Populate();
+            };
+            Slider(c.AutoBlend ? "Maximale Transparenz" : "Transparenz der Kleidung", c.FineBlend(Index), 0,
+                v => Current.WithBlend(Index, v), 1000);
             if (outfit != null)
             {
                 var hint = new Label { Width = 285, Height = 25 };
@@ -333,13 +346,13 @@ internal sealed partial class CostumeEditor : Form
                 {
                     if (supportsBikini)
                     {
-                        slider.Enabled = !Current.Bikini;
+                        auto.Enabled = slider.Enabled = !Current.Bikini;
                         hint.Text = Current.Bikini ? "Bikini ist bereits ausgewählt." :
                             Current.TwoPiece ? "100 % zeigt den Bikini." : "50 % Dessous II · 100 % Bikini";
                         return;
                     }
                     bool blend = SantaArt.Textures.CanBlend(Index, Current);
-                    slider.Enabled = blend;
+                    auto.Enabled = slider.Enabled = blend;
                     hint.Text = blend ? "100 % zeigt Dessous II." : "Dessous II ist bereits ausgewählt.";
                 }
                 outfit.SelectedIndexChanged += (_, _) => UpdateHint();
@@ -400,15 +413,18 @@ internal sealed partial class CostumeEditor : Form
         g.SmoothingMode = SmoothingMode.AntiAlias;
         int style = Math.Max(0, id - 2);
         var pose = new SantaArt.Pose { Phase = phase * 5, Time = phase, Walk = 1, Style = style, Gift = id == 1,
-            Name = Result.Name(number, group, names), Outfit = Result.Outfit(number, id), Textures = cache };
-        if (id == Wardrobe.Broom)
+            Name = Result.Name(number, group, names), Outfit = Result.Outfit(number, id).AtTime(id, phase), Textures = cache };
+        if (number == Wardrobe.CannonSlot || id == Wardrobe.Broom)
         {
-            float k = Math.Min(w / SantaArt.BroomSize.Width, h / SantaArt.BroomSize.Height);
+            bool cannon = number == Wardrobe.CannonSlot;
+            var bounds = cannon ? SantaArt.CannonSize : SantaArt.BroomSize;
+            float k = Math.Min(w / bounds.Width, h / bounds.Height);
             g.TranslateTransform(w / 2f, h / 2f + MathF.Sin(phase * 1.25f) * 9 * k);
             g.RotateTransform(MathF.Cos(phase * 1.25f) * 5);
             g.ScaleTransform(k, k);
-            g.TranslateTransform(-SantaArt.BroomSize.Width / 2, -SantaArt.BroomSize.Height / 2);
-            SantaArt.DrawBroom(g, pose);
+            g.TranslateTransform(-bounds.Width / 2, -bounds.Height / 2);
+            if (cannon) SantaArt.DrawCannon(g, pose);
+            else SantaArt.DrawBroom(g, pose);
             return;
         }
         bool driver = id == 5;

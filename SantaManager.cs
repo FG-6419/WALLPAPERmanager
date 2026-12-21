@@ -12,7 +12,7 @@ namespace WALLPAPERmanager;
 /// </summary>
 internal sealed class SantaManager : IDisposable
 {
-    private readonly Dictionary<(int, Costume), SantaArt.Textures> _textures = new();
+    private readonly Dictionary<(int, Costume, int), SantaArt.Textures> _textures = new();
     private readonly List<Figure> _figures = new();
     private readonly Timer _timer = new() { Interval = 30 };   // rund 32 Bilder/s; ab 32 ms rundet Windows auf 47 ms auf
     private readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -30,7 +30,7 @@ internal sealed class SantaManager : IDisposable
         ? Math.Clamp(s.SantaCount, 1, Settings.MaxSantas) : 0;
 
     private static int Expected(Settings s) => s.DesktopInactive ? 0 :
-        Walkers(s) + (s.SantaEnabled && s.SantaSleigh ? 1 : 0) + (s.FlyingWitch ? 1 : 0);
+        Walkers(s) + (s.SantaEnabled && s.SantaSleigh ? 1 : 0) + (s.FlyingWitch ? 1 : 0) + (s.FlyingPirate ? 1 : 0);
 
     public void DesktopChanged()
     {
@@ -65,7 +65,7 @@ internal sealed class SantaManager : IDisposable
         if (owner == IntPtr.Zero) { Clear(); Log.Write("Figuren: Desktop nicht gefunden"); return; }
         var areas = (s.AllMonitors ? Screen.AllScreens : new[] { Screen.PrimaryScreen! }).Select(x => x.WorkingArea).ToArray();
         var costumes = s.Costumes ?? new();
-        string key = $"{System.Text.Json.JsonSerializer.Serialize(costumes)}|{owner}|{s.SantaEnabled}|{s.FlyingWitch}|{s.SantaCount}|{s.SantaSleigh}|{s.SantaSize}|{s.SantaFigures}|{s.SantaNames}|{string.Join(";", areas)}";
+        string key = $"{System.Text.Json.JsonSerializer.Serialize(costumes)}|{owner}|{s.SantaEnabled}|{s.FlyingPirate}|{s.FlyingWitch}|{s.SantaCount}|{s.SantaSleigh}|{s.SantaSize}|{s.SantaFigures}|{s.SantaNames}|{string.Join(";", areas)}";
         if (key == _key && _figures.Count == expected && _figures.All(f => f.Alive)) return;
         Clear();
         _owner = owner;
@@ -73,18 +73,19 @@ internal sealed class SantaManager : IDisposable
         int count = Walkers(s);
         var names = (s.SantaNames ?? "").Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         // Nur identische Motive mit gleichem Outfit teilen sich die vorbereiteten Bilder.
-        for (int number = 0; number <= Wardrobe.BroomSlot; number++)
+        for (int number = 0; number <= Wardrobe.CannonSlot; number++)
         {
             if (number < Settings.MaxSantas && number >= count) continue;
             if (number == Settings.MaxSantas && !(s.SantaEnabled && s.SantaSleigh)) continue;
             if (number == Wardrobe.BroomSlot && !s.FlyingWitch) continue;
+            if (number == Wardrobe.CannonSlot && !s.FlyingPirate) continue;
             int motif = costumes.Motif(number, s.SantaFigures);
             var outfit = costumes.Outfit(number, motif);
             int size = costumes.Size(number, s.SantaSize);
-            var keyPair = (motif, outfit);
+            var keyPair = (motif, outfit, outfit.AutoBlend ? number : -1);
             if (!_textures.TryGetValue(keyPair, out var images)) _textures[keyPair] = images = new();
             if (number >= Settings.MaxSantas)
-                Add(new Flight(areas, size, motif == Wardrobe.Broom) { Outfit = outfit, Textures = images });
+                Add(new Flight(areas, size, motif) { Outfit = outfit, Textures = images });
             else
                 Add(new Walker(areas, size, motif < 2 ? -1 : motif - 2, motif == 1,
                     costumes.Name(number, s.SantaFigures, names), delay: number == 0 ? 0 : 0.5f + number * Math.Min(3f, 18f / count))
@@ -188,6 +189,7 @@ internal sealed class SantaManager : IDisposable
         public Costume Outfit { get; init; } = new();
         public required SantaArt.Textures Textures { get; init; }
         protected float K = 1;         // Größe × DPI
+        protected float MovingTime;
         protected float Time = Random.Shared.NextSingle() * 20;
         private readonly float _size;
         protected readonly SizeF _units;
@@ -402,6 +404,7 @@ internal sealed class SantaManager : IDisposable
 
                 case Mode.Walk:
                     float dx = _target.X - _pos.X, dy = _target.Y - _pos.Y, dist = MathF.Sqrt(dx * dx + dy * dy);
+                    MovingTime += dt;
                     float step = _speed * K * dt;
                     if (dist <= step)
                     {
@@ -448,7 +451,7 @@ internal sealed class SantaManager : IDisposable
             if (_mode == Mode.Rest && _show == Show.Hop && t is > 0 and < 1.2f) hop = MathF.Abs(MathF.Sin(t / 0.6f * MathF.PI)) * 9;
             var pose = new SantaArt.Pose
             {
-                Outfit = Outfit, Textures = Textures, Phase = _phase, Walk = _walk, Wave = _wave, Time = Time, Gift = _gift,
+                Outfit = Outfit.AtTime(_style + 2, MovingTime), Textures = Textures, Phase = _phase, Walk = _walk, Wave = _wave, Time = Time, Gift = _gift,
                 Style = _style, Name = _name, Hop = hop, Flare = flare, Mirror = facing < 0,
             };
             // Zeichenfläche wird um die Mitte gespiegelt; die Füße stehen genau dort
@@ -465,12 +468,14 @@ internal sealed class SantaManager : IDisposable
         private float _wait, _x, _y0, _amp, _freq, _t, _dir = 1, _speed, _phase, _wave;
 
         private readonly bool _broom;
+        private readonly int _motif;
 
-        public Flight(Rectangle[] areas, int size, bool broom)
-            : base(areas, size, broom ? SantaArt.BroomSize : SantaArt.SleighSize)
+        public Flight(Rectangle[] areas, int size, int motif)
+            : base(areas, size, motif == Wardrobe.Pirate ? SantaArt.CannonSize : motif == Wardrobe.Broom ? SantaArt.BroomSize : SantaArt.SleighSize)
         {
-            _broom = broom;
-            _wait = broom ? 1.5f : 4;
+            _motif = motif;
+            _broom = motif == Wardrobe.Broom;
+            _wait = motif == Wardrobe.Pirate ? 2.8f : _broom ? 1.5f : 4;
         }
 
         public override void Step(float dt)
@@ -491,6 +496,7 @@ internal sealed class SantaManager : IDisposable
                 _t = Rnd.NextSingle() * 6;
                 _waves = Rnd.Next(3) > 0;
             }
+            MovingTime += dt;
             _t += dt;
             _x += _dir * _speed * dt;
             _phase = (_phase + dt * 8.5f) % MathF.Tau;
@@ -508,10 +514,11 @@ internal sealed class SantaManager : IDisposable
             // Neigung folgt der Flugbahn (Steigung in Blickrichtung)
             float slope = MathF.Cos(_t * _freq * 2) * _amp * _freq * 2 / _speed;
             float angle = Math.Clamp(MathF.Atan(slope) * 180 / MathF.PI * 0.6f, -7, 7);
-            var pose = new SantaArt.Pose { Outfit = Outfit, Textures = Textures, Phase = _phase, Walk = 1, Wave = _wave, Time = Time };
+            var pose = new SantaArt.Pose { Outfit = Outfit.AtTime(_motif, MovingTime), Textures = Textures, Phase = _phase, Walk = 1, Wave = _wave, Time = Time };
             Present(_x, y, _dir, angle, everyFrame: true, g =>
             {
-                if (_broom) SantaArt.DrawBroom(g, pose);
+                if (_motif == Wardrobe.Pirate) SantaArt.DrawCannon(g, pose);
+                else if (_broom) SantaArt.DrawBroom(g, pose);
                 else SantaArt.DrawSleigh(g, pose);
             });
         }

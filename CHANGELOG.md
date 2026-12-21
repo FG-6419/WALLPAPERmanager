@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.080 · 2026-12-21 16:30
+
+- Die Piratin fliegt auf Wunsch auf einer Kanonenkugel und hat einen eigenen Platz im Figureneditor.
+- Die Kleidung lässt sich in Zehntelprozent einstellen und bei Bewegung automatisch bis zum gewählten Wert überblenden.
+
 ## 1.0.079 · 2026-12-21 14:33
 
 - Piratin als neunter Figurentyp mit Dreispitz, schwarz-goldener Uniform, Entersäbel und eigenen Kleidungsvarianten. Bisherige Typauswahlen bleiben erhalten.

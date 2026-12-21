@@ -11,7 +11,7 @@ internal sealed partial class CostumeEditor
     {
         var grid = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 304, AutoScroll = true,
             BackColor = Color.FromArgb(222, 231, 236), Padding = new Padding(5) };
-        for (int i = 0; i <= Wardrobe.BroomSlot; i++)
+        for (int i = 0; i <= Wardrobe.CannonSlot; i++)
         {
             int n = i;
             var tile = new Button { Width = n < Settings.MaxSantas ? 62 : 266, Height = n < Settings.MaxSantas ? 102 : 85,

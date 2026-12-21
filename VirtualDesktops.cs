@@ -193,15 +193,15 @@ public sealed class DesktopState
 }
 
 /// <summary>Was neben dem Hintergrund je Desktop gilt: Notizen an/aus, Weihnachtsfiguren.</summary>
-public sealed record DesktopExtras(bool NotesEnabled, bool SantaEnabled, int SantaCount, SantaFigures SantaFigures, string SantaNames, bool SantaSleigh, int SantaSize, bool FlyingWitch = false)
+public sealed record DesktopExtras(bool NotesEnabled, bool SantaEnabled, int SantaCount, SantaFigures SantaFigures, string SantaNames, bool SantaSleigh, int SantaSize, bool FlyingWitch = false, bool FlyingPirate = false)
 {
     public static DesktopExtras Take(Settings s) =>
-        new(s.NotesEnabled, s.SantaEnabled, s.SantaCount, s.SantaFigures, s.SantaNames, s.SantaSleigh, s.SantaSize, s.FlyingWitch);
+        new(s.NotesEnabled, s.SantaEnabled, s.SantaCount, s.SantaFigures, s.SantaNames, s.SantaSleigh, s.SantaSize, s.FlyingWitch, s.FlyingPirate);
 
     public void Put(Settings s)
     {
         s.NotesEnabled = NotesEnabled; s.SantaEnabled = SantaEnabled; s.SantaCount = SantaCount; s.SantaFigures = SantaFigures;
-        s.SantaNames = SantaNames; s.SantaSleigh = SantaSleigh; s.SantaSize = SantaSize; s.FlyingWitch = FlyingWitch;
+        s.SantaNames = SantaNames; s.SantaSleigh = SantaSleigh; s.SantaSize = SantaSize; s.FlyingWitch = FlyingWitch; s.FlyingPirate = FlyingPirate;
     }
 }
 

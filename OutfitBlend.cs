@@ -19,7 +19,8 @@ internal static partial class SantaArt
         // mit vormultipliziertem Alpha, damit keine dunklen Ränder entstehen.
         private Bitmap BlendOutfit(int id, Costume style)
         {
-            var dressed = style with { Transparency = 0 };
+            int amount = style.BlendTenths ?? style.Transparency * 10;
+            var dressed = style with { Transparency = 0, BlendTenths = null, OutfitBlend = null, AutoBlend = false };
             var lingerie = dressed with
             {
                 TwoPiece = true, Bikini = style.TwoPiece,
@@ -27,12 +28,12 @@ internal static partial class SantaArt
                 Corset = id < Wardrobe.Bunny
             };
             var b = (inner ??= new()).Body(id, lingerie);
-            if (style.Transparency >= 100) return (Bitmap)b.Clone();
+            if (amount >= 1000) return (Bitmap)b.Clone();
             var a = (outer ??= new()).Body(id, dressed);
             // Dessous und Bikini teilen dieselbe Pose. Hier nur die Farben mischen.
             bool align = !style.TwoPiece && id != Wardrobe.Bunny &&
                 (id >= Wardrobe.Nurse ? style.OutfitStyle != 2 : !style.Corset);
-            return MixImages(a, b, style.Transparency, align);
+            return MixImages(a, b, amount, align);
         }
 
         private Bitmap MixImages(Bitmap a, Bitmap b, int t, bool align)
@@ -57,12 +58,12 @@ internal static partial class SantaArt
             }
             byte[] output;
             if (motion != null)
-                output = InterpolateOutfit(mix, target!, motion, rect.Width, rect.Height, t / 100f);
+                output = InterpolateOutfit(mix, target!, motion, rect.Width, rect.Height, t / 1000f);
             else
             {
                 output = new byte[length];
                 for (int n=0; n<length; n++)
-                    output[n] = (byte)((mix[n]*(100-t) + target![n]*t + 50)/100);
+                    output[n] = (byte)((mix[n]*(1000-t) + target![n]*t + 500)/1000);
             }
             var result = new Bitmap(rect.Width, rect.Height, format);
             var data = result.LockBits(rect, ImageLockMode.WriteOnly, format);
