@@ -38,7 +38,7 @@ internal static partial class SantaArt
                     4 => Color.FromArgb(79, 45, 37), 5 => Color.FromArgb(132, 66, 43),
                     _ => Color.FromArgb(221, 163, 141)
                 };
-                float offset = Math.Clamp(c.LegOffset, -10, 10) * 2.8f;
+                float offset = c.HorizontalOffset * 2.8f;
                 float length = (c.Legs - 100) * 2.45f;
                 float cuff = 865 + (c.Boot - 100) * .94f;
                 float volume = c.HairStyle switch { 1 => .68f, 2 => 1.36f, _ => 1 };

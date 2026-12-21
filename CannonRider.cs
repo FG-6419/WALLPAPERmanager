@@ -41,7 +41,7 @@ internal static partial class SantaArt
         void SeatedLeg(int side)
         {
             float length = Math.Clamp(c.Legs, 80, 200) / 100f;
-            float hip = 52 + side * 6 * (1 + c.LegSpacing / 100f) + c.LegOffset * .3f;
+            float hip = 52 + side * 6 * (1 + c.LegSpacing / 100f) + c.HorizontalOffset * .3f;
             float knee = hip + 20 * length;
             float y = 81 - side * 3;
             float ankle = knee + (5 + side * 4 + 3 * MathF.Sin(p.Time * 2 + side)) * length;

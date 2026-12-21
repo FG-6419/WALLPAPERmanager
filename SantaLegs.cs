@@ -71,7 +71,7 @@ internal static partial class SantaArt
             float center = bunny ? 54 : p.Style == Wardrobe.Pirate - 2 ? 52.4f : 55;
             float spacing = Math.Clamp(p.Outfit?.LegSpacing ?? 0, -20, 20) / 100f;
             hip += (hip - center) * spacing;
-            hip += Math.Clamp(p.Outfit?.LegOffset ?? 0, -10, 10) * (style == 0 ? .43f : .30f);
+            hip += (p.Outfit?.HorizontalOffset ?? 0) * (style == 0 ? .43f : .30f);
             float ankle = hip + stride * 10 - hop * 1.5f;
             if (skating) ankle = hip + side * (6 + 4 * MathF.Sin(p.Time * 3));
             float ankleY = skating ? 106 : ground - foot - (skating ? 0 : lift * 5 + hop);

@@ -15,7 +15,7 @@ internal sealed partial class CostumeEditor : Form
     private readonly FlowLayoutPanel controls = new() { Dock = DockStyle.Right, Width = 342, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(12) };
     private readonly PictureBox preview = new() { Dock = DockStyle.Fill };
     private readonly SantaArt.Textures textures = new();
-    private readonly System.Windows.Forms.Timer clock = new() { Interval = 40 };
+    private readonly System.Windows.Forms.Timer clock = new() { Interval = 15 };
     private readonly string[] names;
     private readonly ComboBox section = List("Figur und Größe", "Aussehen", "Kleidung und Schuhe", "Proportionen", "Vorlagenbibliothek");
     private float time;
@@ -69,7 +69,8 @@ internal sealed partial class CostumeEditor : Form
             preview.Invalidate();
         };
         var pause = new Button { Text = "Pause", AutoSize = true };
-        pause.Click += (_, _) => { clock.Enabled = !clock.Enabled; pause.Text = clock.Enabled ? "Pause" : "Abspielen"; };
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        pause.Click += (_, _) => { elapsed.Restart(); clock.Enabled = !clock.Enabled; pause.Text = clock.Enabled ? "Pause" : "Abspielen"; };
         reset.Click += (_, _) =>
         {
             if (MessageBox.Show(this, "Alle eigenen Motiveinstellungen und die Größe für diesen Platz zurücksetzen?",
@@ -95,7 +96,12 @@ internal sealed partial class CostumeEditor : Form
             Populate();
         };
         figure.SelectedIndex = 0;
-        clock.Tick += (_, _) => { time += .04f; preview.Invalidate(); };
+        clock.Tick += (_, _) =>
+        {
+            time += Math.Min(.1f, (float)elapsed.Elapsed.TotalSeconds);
+            elapsed.Restart();
+            preview.Invalidate();
+        };
         clock.Start();
     }
 
@@ -268,7 +274,7 @@ internal sealed partial class CostumeEditor : Form
         {
             if (Index != 5)
             {
-                Slider("Beinversatz X", c.LegOffset, -10, v => Current with { LegOffset = v }, 10);
+                Slider("Beinversatz X", c.LegOffset, -Costume.MaxLegOffset, v => Current with { LegOffset = v }, Costume.MaxLegOffset);
                 if (Index != Wardrobe.Broom)
                     Slider("Beinabstand", c.LegSpacing, -20, v => Current with { LegSpacing = v }, 20);
                 Slider("Beinlänge", c.Legs, 80, v => Current with { Legs = v });

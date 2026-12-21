@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.090 · 2026-12-21 19:41
+
+- Beinversatz X von −20 bis +20 % für Figuren und Szenen mit einstellbaren Beinen.
+- Flüssigere Desktop-Animationen mit lastabhängiger Neuberechnung der Laufposen und zeitbasierter Vorschau im Editor.
+
 ## 1.0.089 · 2026-12-21 19:24
 
 - Getrennte Tabs für Figuren und Szenen in Einstellungen und Editor. „Figuren bearbeiten“ bleibt über den Tabs sichtbar.

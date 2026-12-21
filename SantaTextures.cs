@@ -17,6 +17,9 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     [property: System.Text.Json.Serialization.JsonPropertyName("ComicTransparency")] int? OutfitBlend = null,
     int LegSpacing = 0, int HeelType = -1, int? BootLength = null, int? BlendTenths = null, bool AutoBlend = false)
 {
+    internal const int MaxLegOffset = 20;
+    internal int HorizontalOffset => Math.Clamp(LegOffset, -MaxLegOffset, MaxLegOffset);
+
     // Alte Vorlagen endeten bei Dessous II. Erst nach manueller Änderung
     // nutzt der Regler die zweite Hälfte des neuen Bereichs.
     public int FineBlend(int id) => Math.Clamp(BlendTenths ?? (Wardrobe.SupportsBikini(id) ? BlendPercent() : Transparency) * 10, 0, 1000);

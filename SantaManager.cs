@@ -14,7 +14,9 @@ internal sealed class SantaManager : IDisposable
 {
     private readonly Dictionary<(int, Costume, int), SantaArt.Textures> _textures = new();
     private readonly List<Figure> _figures = new();
-    private readonly Timer _timer = new() { Interval = 30 };   // rund 32 Bilder/s; ab 32 ms rundet Windows auf 47 ms auf
+    private readonly Timer _timer = new() { Interval = 15 };
+    private double _renderMs;
+    private bool _reduceRedraws;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private double _last;
     private bool _paused;
@@ -142,7 +144,19 @@ internal sealed class SantaManager : IDisposable
         double now = _clock.Elapsed.TotalSeconds;
         float dt = (float)Math.Min(0.1, now - _last);   // nach Aussetzern nicht springen
         _last = now;
-        try { foreach (var f in _figures) f.Step(dt); }
+        try
+        {
+            foreach (var f in _figures)
+            {
+                f.ReduceRedraws = _reduceRedraws;
+                f.Step(dt);
+            }
+            // Bei teuren Posen zuerst Zeichenvorgänge sparen, die Fenster weiter flüssig bewegen.
+            double cost = Math.Min(30, (_clock.Elapsed.TotalSeconds - now) * 1000);
+            _renderMs += (cost - _renderMs) * .08;
+            if (_renderMs > 11) _reduceRedraws = true;
+            else if (_renderMs < 4) _reduceRedraws = false;
+        }
         catch (Exception ex) { DrawingFailed(ex); }
     }
 
@@ -194,6 +208,7 @@ internal sealed class SantaManager : IDisposable
         protected static readonly Random Rnd = Random.Shared;
         protected readonly Rectangle[] Areas;
         protected Rectangle Area;      // Bildschirm, auf dem die Figur gerade unterwegs ist
+        public bool ReduceRedraws { get; set; }
         public float SpeedFactor { get; init; } = 1;
         public Costume Outfit { get; init; } = new();
         public required SantaArt.Textures Textures { get; init; }
@@ -287,12 +302,12 @@ internal sealed class SantaManager : IDisposable
         /// Figur mit der linken oberen Ecke an x/y zeigen. <paramref name="facing"/> 1 = rechts, -1 = links, dazwischen beim
         /// Umdrehen schmal. Am Bildschirmrand wird ausgeblendet, damit sie nicht auf dem Nachbarbildschirm abreißt.
         /// </summary>
-        /// <param name="everyFrame">false: Pose nur jedes zweite Mal neu zeichnen, dazwischen nur das Fenster verschieben (halbe Last).</param>
+        /// <param name="everyFrame">false: Bei hoher Last die Pose nur jedes zweite Mal neu zeichnen, dazwischen nur das Fenster verschieben (halbe Last).</param>
         protected void Present(float x, float y, float facing, float angle, bool everyFrame, Action<Graphics> draw)
         {
             if (_g == null || !Alive) return;
             _skip = !_skip;
-            if (!everyFrame && _skip && _shown)
+            if (ReduceRedraws && !everyFrame && _skip && _shown)
             {
                 Native.SetWindowPos(Handle, IntPtr.Zero, _drawnAt.X + (int)MathF.Round(x - _drawnX), _drawnAt.Y + (int)MathF.Round(y - _drawnY), 0, 0,
                     Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
