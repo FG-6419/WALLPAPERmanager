@@ -288,22 +288,23 @@ internal sealed partial class CostumeEditor : Form
                     Choice("Schuhtyp", List("Kurzer Stiefel", "Langer Stiefel"), c.Footwear(Index), v => Current with { Shoe = v });
                 else
                 {
-                    var shoes = List("Stiefel", "High Heels");
+                    bool skating = Index == Wardrobe.Waitress && Number > Wardrobe.CannonSlot;
+                    var shoes = skating ? List("Rollschuhe mit Schaft", "Rollschuhe") : List("Stiefel", "High Heels");
                     Choice("Schuhtyp", shoes, c.Boots(Index) ? 0 : 1, v => Current with
                     {
                         Shoe = v == 0 ? 1 : 2, HeelType = Current.HeelKind(Index),
                         BootLength = Current.ShaftLength(Index)
                     });
-                    Choice("Absatztyp", List("Normal", "Stiletto", "Plateau"), c.HeelKind(Index),
+                    if (!skating) Choice("Absatztyp", List("Normal", "Stiletto", "Plateau"), c.HeelKind(Index),
                         v => Current with { HeelType = v });
-                    Slider("Stiefellänge", c.ShaftLength(Index), 0,
+                    Slider(skating ? "Schaftlänge" : "Stiefellänge", c.ShaftLength(Index), 0,
                         v => Current with { BootLength = v, HeelType = Current.HeelKind(Index) }, 100);
                     var shaft = controls.Controls[controls.Controls.Count - 1];
                     var caption = controls.Controls[controls.Controls.Count - 2];
                     void UpdateShaft() => shaft.Enabled = caption.Enabled = shoes.SelectedIndex == 0;
                     shoes.SelectedIndexChanged += (_, _) => UpdateShaft();
                     UpdateShaft();
-                    Slider("Absatzhöhe", c.Heel, 55, v => Current with { Heel = v }, 300);
+                    if (!skating) Slider("Absatzhöhe", c.Heel, 55, v => Current with { Heel = v }, 300);
                 }
             }
             ComboBox? outfit = null;

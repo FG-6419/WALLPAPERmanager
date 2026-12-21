@@ -195,7 +195,7 @@ internal static partial class SantaArt
         private Bitmap? body, leg;
         private (int, Costume?) bodyKey;
         private (int, Costume?, int) legKey;
-        public void Dispose() { body?.Dispose(); leg?.Dispose(); outer?.Dispose(); inner?.Dispose(); }
+        public void Dispose() { body?.Dispose(); leg?.Dispose(); skate?.Dispose(); outer?.Dispose(); inner?.Dispose(); }
 
         // Große Ausschläge abflachen, damit die inverse Abbildung keine
         // Texturbereiche umkehrt. Der bisherige Einstellbereich bleibt linear.

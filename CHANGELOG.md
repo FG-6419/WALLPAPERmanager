@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.083 · 2026-12-21 17:37
+
+- Die Waitress trägt geschnürte Rollschuhe mit roten Rollen. Alle drei Tabletts haben neue, detailreiche Motive.
+
 ## 1.0.082 · 2026-12-21 17:17
 
 - Neue freigestellte Requisiten für Düsenjet, Spritze, Champagnerglas und Raketenrucksack mit angepassten Licht- und Bewegungseffekten.

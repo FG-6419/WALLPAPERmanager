@@ -27,6 +27,7 @@ internal static partial class SantaArt
             g.TranslateTransform(134, 61);
             g.ScaleTransform(MathF.CopySign(Math.Max(.12f, Math.Abs(facing)), facing),1);
             g.TranslateTransform(-55,0);
+            pose.Outfit = pose.Outfit! with { Heel = 100, HeelType = 0 };
             var p = Dress(pose);
             p.TrayTilt = 4 * MathF.Sin(t * 3);
             float bob = MathF.Sin(t * 3) - p.Extension;
@@ -64,19 +65,6 @@ internal static partial class SantaArt
             DrawBody(g,pose,0,94,0);
         }
         g.Restore(state);
-    }
-
-    private static void Skate(Graphics g,float ankle,float t)
-    {
-        using var rail = new Pen(Color.Silver,1.8f);
-        g.DrawLine(rail,ankle-2,114,ankle+8,114);
-        for(int i=0;i<2;i++)
-        {
-            float x=ankle-1+i*8;
-            Ellipse(g,Color.MidnightBlue,x,116.5f,2.7f,2.7f);
-            Ellipse(g,Color.DeepPink,x,116.5f,2.1f,2.1f);
-            Ellipse(g,Color.White,x+MathF.Cos(12*t),116.5f+MathF.Sin(12*t),.75f,.75f);
-        }
     }
 
     private static void Rocket(Graphics g,float t)
