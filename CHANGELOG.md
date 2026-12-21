@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.077 · 2026-12-21 13:47
+
+- Küstenschloss links im Meer mit beleuchteten Fenstern in der Dämmerung und bei Nacht. Ein Piratendreimaster mit wehender Flagge und bewegter Spiegelung ersetzt das Segelboot.
+
 ## 1.0.076 · 2026-12-21 10:51
 
 - Landschaften mit wandernden Lichtschächten, beleuchteten Wolkenrändern und atmosphärischem Dunst. Das Meer erhält feinere Wellen, glitzernde Reflexe und Brandung an den Felsen.

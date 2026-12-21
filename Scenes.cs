@@ -541,7 +541,220 @@ float4 PS_Mountains(V2P i) : SV_Target
     return Out(c,i.pos);
 }
 
-// Meer: Bewegte Wellenkämme in Perspektive und ein einzelnes Segelboot.
+// Lokale Entwurfskoordinaten, y nach oben. Kanten auf Bildschirmauflösung filtern.
+float EdgeMask(float distance, float aa)
+{
+    return 1-smoothstep(-aa,aa,distance);
+}
+
+float Rope(float2 p,float2 a,float2 b,float width,float aa)
+{
+    float2 v=b-a;
+    return EdgeMask(length(p-a-v*saturate(dot(p-a,v)/dot(v,v)))-width,aa);
+}
+
+float Lanterns()
+{
+    return 1-smoothstep(3,10,SunElev);
+}
+
+// Schlossflügel mit Schieferdach, Gesimsen und einzelnen Rundbogenfenstern.
+void Wing(inout float3 c,float2 p,float cx,float width,float height,float rise,float tower,float aa)
+{
+    float x=p.x-cx;
+    float u=abs(x)/width;
+    float y=p.y;
+    if(abs(x)>width+6 || y>height+rise+10 || y<0) return;
+    float n=NightF();
+    float lamps=Lanterns();
+    float3 light=float3(1,.63,.235);
+    float3 stone=Palette(float3(.14,.164,.22),float3(.74,.705,.637),float3(.72,.57,.45),float3(.61,.47,.379));
+    float3 slate=Palette(float3(.045,.054,.096),float3(.18,.216,.269),float3(.237,.164,.18),float3(.162,.11,.119));
+    float facet=tower>.5 ? .52+.24*step(-.46,x/width)+.32*step(.42,x/width) : .81;
+    float grain=hash12(floor(p*float2(.26,.46)));
+    float3 wall=stone*facet*(.92+.10*grain);
+    float pitch=2*width/max(1,floor(width/7));
+    float2 cell=float2((x+width)/pitch,y/24);
+    float2 f=frac(cell)-.5;
+    float band=abs(f.y);
+    wall*=1-.41*smoothstep(.376,.415,band)+.57*smoothstep(.45,.48,band);
+    wall*=1-.24*step(.396,abs(f.x));
+    float arch=max(abs(f.x)-.185,max(-f.y-.275,length(float2(f.x,max(f.y-.115,0)))-.185));
+    float lit=lamps*(.18+.82*step(.21,hash12(floor(cell)+cx)));
+    wall=lerp(wall,stone*1.25,EdgeMask(arch-.068,aa/pitch));
+    float3 glass=float3(.044,.067,.101)+light*lit*1.24;
+    glass*=.58+.42*step(.024,abs(f.x))*step(.02,abs(f.y-.031));
+    wall=lerp(wall,glass,EdgeMask(arch,aa/pitch));
+    wall+=light*lit*.34*exp(-dot(f,f)*9);
+    wall*=1-.35*step(height-4,y);
+    c=lerp(c,wall,EdgeMask(max(abs(x)-width,y-height),aa));
+
+    float v=(y-height)/rise;
+    float roofWidth=width*(1.09-v*(tower>.5 ? 1.09 : .25));
+    float roofEdge=max(abs(x)-roofWidth,max(height-y,y-height-rise));
+    float3 roof=slate*(.78+.46*step(.15,x/width)+.17*grain+.13*frac(y*.32));
+    roof+=stone*.32*EdgeMask(abs(abs(x)-roofWidth*.46)-.6,aa);
+    roof+=stone*.56*EdgeMask(abs(y-height)-1.4,aa);
+    c=lerp(c,roof,EdgeMask(roofEdge,aa));
+    if(tower>.5)
+    {
+        float spike=max(abs(x)-.85,abs(y-height-rise)-8);
+        c=lerp(c,slate,EdgeMask(spike,aa));
+        c+=light*.44*EdgeMask(length(float2(x,y-height-rise-6))-1.4,aa);
+    }
+    else if(v>.02 && v<.78 && u<.8)
+    {
+        float dormer=max(abs(f.x)-.255,v-.69+abs(f.x)*1.21);
+        c=lerp(c,stone*.86,EdgeMask(dormer,.046));
+        c=lerp(c,glass,EdgeMask(max(abs(f.x)-.12,abs(v-.235)-.152),.042));
+    }
+}
+
+float3 Castle(float3 c,float2 p,float aspect)
+{
+    float scale=min(1.0,aspect/1.72);
+    float2 q=(p-float2(0,.285))*540/scale;
+    if(q.x>334 || q.y>245) return c;
+    float aa=.67*540/(scale*Res.y);
+    float3 dark=lerp(float3(.023,.026,.048),float3(.127,.133,.14),DayF());
+    float3 lamp=float3(1,.59,.22);
+    float cliff=286-.73*max(-q.y,0)+32*(fbm(q*.038)-.5)+13*(vnoise(q*.17)-.5);
+    float coast=cliff-q.x;
+    float waves=fbm3(float2(q.x*.094,q.y*.48+Time*.89));
+    if(q.y<0)
+    {
+        float tide=Bell((coast+9+waves*10)/14)*smoothstep(.26,.71,waves);
+        c=lerp(c,SkyColor(.06),tide*.78);
+        c+=lamp*Lanterns()*.44*Bell((coast+24)/24)*smoothstep(.36,.79,waves);
+    }
+    float ledge=min(coast,2-q.y+.072*(280-q.x));
+    if(ledge>-aa)
+    {
+        float cracks=ridged(float2(q.x*.054-q.y*.018,q.y*.029));
+        float strata=fbm(q*float2(.067,.153)+cracks*.46);
+        float3 rock=dark*(.44+strata)+SkyColor(.44)*.49*cracks*strata;
+        rock*=.62+.77*strata+.16*hash12(floor(q));
+        rock+=Lamp()*.22*exp(-abs(coast)*.15)*cracks;
+        rock=lerp(rock,dark*float3(.45,.73,.46),smoothstep(-9,9,q.y+9*vnoise(q*.12)));
+        c=lerp(c,rock,EdgeMask(-ledge,aa));
+    }
+    if(q.y<0 || q.x>300) return c;
+    // Perspektivisch versetzter Hauptturm und Seitenflügel.
+    q.y-=q.x*.055;
+    Wing(c,q,158,37,156,56,1,aa);
+    Wing(c,q,133,12,123,37,1,aa);
+    Wing(c,q,183,12,123,37,1,aa);
+    Wing(c,q,156,62,107,33,0,aa);
+    Wing(c,q,88,17,100,46,1,aa);
+    Wing(c,q,225,17,94,44,1,aa);
+    Wing(c,q,163,105,73,28,0,aa);
+    Wing(c,q,64,15,85,38,1,aa);
+    Wing(c,q,257,14,81,39,1,aa);
+    Wing(c,q,158,23,93,43,1,aa);
+    // Mauer mit Balustrade und Laternen.
+    if(q.y<24 && q.y>-10 && q.x<282)
+    {
+        float arch=length(float2(frac(q.x/19)-.5,max(q.y-10,0)/24));
+        c=dark*(.84+.32*hash12(floor(q/3)))+SkyColor(.19)*.22*step(.32,arch);
+        c+=.23*step(21,q.y)*SkyColor(.05);
+    }
+    if(q.x<282 && q.y>=24 && q.y<30 && (q.y>28 || frac(q.x/4)<.36)) c=dark;
+    float2 bulbs=float2(frac(q.x/31)-.5,(q.y-31)/31);
+    c+=lamp*Lanterns()*(1.6*Bell(length(bulbs)*20)+.23*Bell(length(bulbs)*4))*step(q.x,280);
+    // Fahne am westlichen Turm.
+    c=lerp(c,dark,Rope(q,float2(64,117),float2(64,163),.72,aa));
+    float dx=64-q.x;
+    float flagY=q.y-155+sin(dx*.31-Time*3)*dx*.068;
+    if(dx>0 && dx<23 && abs(flagY)<5) c=float3(.52,.082,.062)*(.8+.18*cos(dx*.31-Time*3));
+    if(q.x<115 && q.y<91)
+    {
+        float canopy=63-.6*q.x+32*(fbm(q*.075)-.5);
+        float leaves=ridged(q*.32);
+        c=lerp(c,dark*float3(.56,.87,.61)*(.44+leaves),EdgeMask(q.y-canopy-4*leaves,aa));
+    }
+    return c;
+}
+
+void SquareSails(inout float3 c,float2 p,float x,float height,float width,float aa)
+{
+    float3 wood=float3(.065,.037,.036);
+    float3 canvas=Palette(float3(.09,.132,.193),float3(.455,.166,.116),float3(.45,.135,.086),float3(.33,.073,.052));
+    float2 head=float2(x,height);
+    float rig=Rope(p,float2(x,13),head,1.14,aa);
+    rig=max(rig,Rope(p,float2(x-width*.8,18),float2(x,54),.55,aa));
+    rig=max(rig,Rope(p,float2(x+width*.8,18),float2(x,54),.55,aa));
+    rig=max(rig,Rope(p,float2(x-width,24),head-float2(0,12),.44,aa));
+    rig=max(rig,Rope(p,float2(x+width,24),head-float2(0,12),.44,aa));
+    c=lerp(c,wood,rig);
+    float span=(height-43)/3;
+    float level=(height-13-p.y)/span;
+    if(level<0 || level>3) return;
+    float k=floor(level);
+    float v=frac(level);
+    float u=(p.x-x)/(width*(.63+.18*k));
+    u+=.066*sin(v*3.14)*sin(Time*1.64+x);
+    float edge=max((abs(u)-.89-.11*sin(v*3.14))*width,
+                   max(.11-v,v-.81-.12*u*u)*span);
+    float fabric=.58+.28*cos(u*3.2)+.18*sin(v*4)+.09*cos(u*17)+.06*frac(u*5);
+    float3 sail=canvas*fabric+Lamp()*.12*smoothstep(.7,1,u);
+    sail+=float3(.26,.17,.082)*step(.81,abs(u));
+    c=lerp(c,sail,EdgeMask(edge,aa));
+    c=lerp(c,wood,EdgeMask(max(abs(u)-1.12,abs(v-.1)-.047)*span,aa));
+}
+
+float3 Privateer(float3 sea,float2 p,float aspect)
+{
+    float scale=min(1.0,aspect/1.72);
+    float2 q=(p-float2(aspect*(.432+.042*sin(Time*.024)),.361+.0028*sin(Time*1.55)))*540/scale;
+    if(abs(q.x)>120 || abs(q.y)>155) return sea;
+    float aa=.61*540/(scale*Res.y);
+    float reflectY=q.y;
+    if(q.y<0)
+    {
+        q.x+=(vnoise(float2(q.x*.034,q.y*.66+Time*1.3))-.5)*(.46*abs(q.y)+7);
+        q.y=-q.y*1.22;
+    }
+    q.y+=q.x*.023*sin(Time*1.33);
+    float3 c=sea;
+    float3 wood=float3(.079,.042,.032);
+    float3 brass=float3(.86,.56,.23);
+    float rig=Rope(q,float2(-77,27),float2(0,130),.5,aa);
+    rig=max(rig,Rope(q,float2(0,130),float2(100,43),.48,aa));
+    rig=max(rig,Rope(q,float2(42,105),float2(100,43),.52,aa));
+    rig=max(rig,Rope(q,float2(52,21),float2(103,45),1.3,aa));
+    c=lerp(c,wood,rig);
+    SquareSails(c,q,-44,99,19,aa);
+    SquareSails(c,q,41,113,21,aa);
+    SquareSails(c,q,0,137,24,aa);
+    // Schwarze Flagge mit Totenkopf und gekreuzten Knochen.
+    float2 f=float2(q.x+15,q.y-128);
+    f.y+=sin(q.x*.31-Time*3.4)*q.x*.073;
+    if(abs(f.x)<15 && abs(f.y)<9)
+    {
+        float skull=max(length(f-float2(0,2.4))-4,1.05-length(float2(abs(f.x)-1.55,f.y-2.4)));
+        float bones=max(abs(abs(f.y+4)-abs(f.x)*.44)-.89,abs(f.x)-5.9);
+        c=lerp(float3(.022,.023,.04),float3(.96,.88,.72),EdgeMask(min(skull,bones),aa));
+    }
+    float y=q.y-.00153*q.x*q.x;
+    if(abs(q.x)<65 && q.y>=0 && y<5) c=wood*.74;
+    float side=max(-q.x-66-y*.28,q.x-64-y*.86);
+    float rail=19+7*step(q.x,-39)+6*step(q.x,-55);
+    if(side<0 && y>0 && y<rail)
+    {
+        c=wood*(.69+.38*frac(y*.37)+.46*saturate(y/rail));
+        float trim=min(abs(y-6),abs(y-rail+1));
+        c=lerp(c,brass*.72,EdgeMask(trim-.88,aa));
+        float port=max(abs(frac(q.x/11)-.5)*11,abs(y-12));
+        c=lerp(c,brass*(.2+Lanterns()),EdgeMask(port-1.6,aa));
+        if(q.x<-43 && y>20 && y<24 && frac(q.x/5)>.35) c=brass*(.5+Lanterns());
+    }
+    if(reflectY<0) c=lerp(sea,c,.54*exp(reflectY*.013));
+    float wake=vnoise(float2(q.x*.21+Time,reflectY*.8+Time*.5));
+    c=lerp(c,SkyColor(.06),Bell((reflectY+1+2*wake)/2.5)*Bell(q.x/77)*wake);
+    return c;
+}
+
+// Meer: Bewegte Wellenkämme und Küstenlandschaft.
 float4 PS_Ocean(V2P i) : SV_Target
 {
     float aspect=Res.x/Res.y;
@@ -578,29 +791,10 @@ float4 PS_Ocean(V2P i) : SV_Target
         c=lerp(c,SkyColor(0),.49*exp(-d*23));
         c+=ScatteredLight(p-sun,0)*exp(-d*15);
     }
-    float2 boat=p-float2(aspect*(.337+.084*sin(Time*.028)),h-.047+.002*sin(Time*1.65));
-    if(abs(boat.x)<.065 && abs(boat.y)<.132)
-    {
-        float y=boat.y;
-        boat.y=abs(y);
-        boat.x+=boat.y*.06*sin(Time*1.63);
-        if(y<0) boat.x+=.034*(vnoise(float2(1,y*380+Time))-.5);
-        float hull=step(boat.y,.012)*step(abs(boat.x),.036+boat.y);
-        float arc=saturate((boat.y-.016)/.103);
-        float sail=step(.016,boat.y)*step(.003,abs(boat.x))*
-            step(abs(boat.x),(.121-boat.y)*(boat.x>0?.29:.38)+.005*sin(arc*3.14159));
-        hull=max(hull,step(abs(boat.x),.0014)*step(boat.y,.127));
-        float3 linen=lerp(SkyColor(.08),Lamp(),boat.x>0?.73:.15);
-        linen*=.82+.24*sin(boat.x*95+arc*2);
-        if(boat.y>.116 && boat.y<.126 && boat.x<0 && boat.x>-.021+abs(boat.y-.121)*4)
-        {
-            sail=1;
-            linen=float3(.94,.16,.09);
-        }
-        c=lerp(c,lerp(linen,float3(.035,.05,.106),hull),max(sail,hull)*(y<0?.29:1));
-    }
     // Warmes Streulicht im Dunst über dem Horizont.
     c=lerp(c,SkyColor(.08)+Lamp()*.12,Bell((p.y-h)*17)*.38*GoldF());
+    c=Privateer(c,p,aspect);
+    c=Castle(c,p,aspect);
     // Zwei zerklüftete Klippen mit bewegtem Schaum am Fuß.
     [unroll] for(int k=0;k<2;k++)
     {
