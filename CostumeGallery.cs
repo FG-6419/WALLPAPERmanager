@@ -102,7 +102,7 @@ internal sealed partial class CostumeEditor
             if (key.Length == 0) { name.Focus(); return; }
             if (entries.ContainsKey(key) && MessageBox.Show(this, $"„{key}“ ersetzen?", "Vorlagen",
                 MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-            entries[key] = new FigureSlot(Index, Result.Size(Number, defaultSize), Result.Name(Number, group, names)).Dress(Index, Current);
+            entries[key] = new FigureSlot(Index, Result.Size(Number, defaultSize), Result.Name(Number, group, names), SpeedPercent: Slot.SpeedPercent).Dress(Index, Current);
             Result = Result with { Templates = new(entries) };
             Reload();
             list.SelectedItem = entries.Keys.First(k => entries.Comparer.Equals(k, key));
@@ -112,7 +112,7 @@ internal sealed partial class CostumeEditor
             if (list.SelectedItem is not string key) return;
             var tpl = entries[key];
             if (tpl.Outfits == null || !tpl.Outfits.TryGetValue(tpl.Motif, out var outfit)) return;
-            UpdateSlot(Slot.Dress(tpl.Motif, outfit) with { Motif = tpl.Motif, Percent = tpl.Percent, Name = tpl.Name });
+            UpdateSlot(Slot.Dress(tpl.Motif, outfit) with { Motif = tpl.Motif, Percent = tpl.Percent, SpeedPercent = tpl.SpeedPercent, Name = tpl.Name });
             section.SelectedIndex = 0;
         };
         remove.Click += (_, _) =>

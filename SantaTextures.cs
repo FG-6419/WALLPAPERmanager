@@ -164,8 +164,10 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
     }
 }
 
-public sealed record FigureSlot(int Motif = -1, int Percent = 0, string? Name = null, Dictionary<int, Costume>? Outfits = null)
+public sealed record FigureSlot(int Motif = -1, int Percent = 0, string? Name = null, Dictionary<int, Costume>? Outfits = null, int SpeedPercent = 0)
 {
+    public float SpeedFactor(int fallback) => Math.Clamp(SpeedPercent == 0 ? fallback : SpeedPercent, 10, 300) / 100f;
+
     public FigureSlot Dress(int motif, Costume costume)
     {
         var next = Outfits == null ? new Dictionary<int, Costume>() : new(Outfits);
@@ -285,6 +287,25 @@ internal static partial class SantaArt
             FinishBody(body, original, c);
             bodyKey = (original, originalStyle);
             return body;
+        }
+
+        // Position relativ zur Beinachse, vor der Verformung durch die Kniegelenke.
+        private static Color Garter(Costume c, Color skin, float x, int y)
+        {
+            var fabric = Color.FromArgb(c.Tint);
+            float strap = Math.Abs(x - 20 + .075f * y);
+            float edge = y - 190 + .0018f * x * x;
+            if (edge < -18) return strap < 8 ? fabric : skin;
+            if (edge < 3 && strap < 11)
+                return strap > 7 || edge < -14 || edge > -2 ? Color.Goldenrod : fabric;
+            if (edge < 3 * MathF.Sin(x * .24f)) return skin;
+            if (edge < 34)
+            {
+                if (edge is > 7 and < 23 && MathF.Cos(x * .28f) + MathF.Cos(edge * .4f) > .85f)
+                    return skin;
+                return Color.FromArgb(fabric.R * 2 / 3, fabric.G * 2 / 3, fabric.B * 2 / 3);
+            }
+            return fabric;
         }
 
         public Bitmap Leg(int style, Costume c, int bodyType)
@@ -505,7 +526,7 @@ internal static partial class SantaArt
                             // Eine durchgehende Rundung ersetzt die gemalten Zuckerstangenstreifen.
                             float axis = axisX;
                             float light = Math.Clamp(1.05f - .35f * Square((sx - axis - 12) / 75), .52f, 1.05f);
-                            var color = Hosiery(c, skin, x, y);
+                            var color = c.Stockings == 4 ? Garter(c, skin, sx - axis, y) : Hosiery(c, skin, x, y);
                             r = color.R * light; g = color.G * light; b = color.B * light;
                         }
                         else if (!legs && c.Skin is > 0 and <= 5 && (c.Skin != 5 || i == 2) && r > g && g > b && g > r * .39f && b > g * .53f

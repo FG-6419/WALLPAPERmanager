@@ -9,6 +9,22 @@ internal static partial class SantaArt
     private static readonly Lazy<Bitmap> Coupe = new(() => LoadSheet("SceneCoupe.png"));
     private static readonly Lazy<Bitmap> RocketPack = new(() => LoadSheet("SceneRocket.png"));
 
+    private static readonly Lazy<Bitmap> Candy = new(() => LoadSheet("SceneCandy.png"));
+
+    private static void CandyCane(Graphics g, float time)
+    {
+        for (int i = 0; i < 32; i++)
+        {
+            float age = (time * .87f + i / 32f) % 1;
+            float x = 4 - 73 * age;
+            float y = 81 + MathF.Sin(i * 2.4f + 4 * age) * (4 + 17 * age);
+            Color tint = i % 3 == 0 ? Color.Gold : i % 2 == 0 ? Color.White : Color.LightCyan;
+            Sparkle(g, Color.FromArgb((int)(245 * (1-age)), tint), x, y, (1-age) * (2+i%4));
+        }
+        g.DrawImage(Candy.Value, new RectangleF(-13,31,178,59));
+        Sparkle(g, Color.White, 138, 36, 1.8f + 1.5f * MathF.Sin(time * 4));
+    }
+
     private static void Jet(Graphics g, float t)
     {
         // Kondensstreifen am Triebwerk weich auslaufen lassen.

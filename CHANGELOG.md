@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.084 · 2026-12-21 18:07
+
+- Eigene Geschwindigkeit je Laufplatz und Sonderszene, auch beim Kopieren und in Vorlagen.
+- Weihnachtsfrau auf fliegender Zuckerstange, angewinkelte Beine am Seil und kürzere Strümpfe mit Strapsen.
+
 ## 1.0.083 · 2026-12-21 17:37
 
 - Die Waitress trägt geschnürte Rollschuhe mit roten Rollen. Alle drei Tabletts haben neue, detailreiche Motive.

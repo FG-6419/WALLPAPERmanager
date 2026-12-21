@@ -85,14 +85,15 @@ internal sealed class SantaManager : IDisposable
             int motif = costumes.Motif(number, s.SantaFigures);
             var outfit = costumes.Outfit(number, motif);
             int size = costumes.Size(number, s.SantaSize);
+            float speed = costumes.Slot(number).SpeedFactor(number < Settings.MaxSantas ? 100 : options.Speed);
             var keyPair = (motif, outfit, outfit.AutoBlend ? number : -1);
             if (!_textures.TryGetValue(keyPair, out var images)) _textures[keyPair] = images = new();
             if (number >= Settings.MaxSantas)
-                Add(new Flight(areas, size, motif, playlist) { Outfit = outfit, Textures = images });
+                Add(new Flight(areas, size, motif, playlist) { Name = costumes.Name(number, s.SantaFigures, names), Outfit = outfit, Textures = images, SpeedFactor = speed });
             else
                 Add(new Walker(areas, size, motif < 2 ? -1 : motif - 2, motif == 1,
                     costumes.Name(number, s.SantaFigures, names), delay: number == 0 ? 0 : 0.5f + number * Math.Min(3f, 18f / count))
-                    { Outfit = outfit, Textures = images });
+                    { Outfit = outfit, Textures = images, SpeedFactor = speed });
         }
         _retryAfter = _figures.Count == expected ? 0 : Environment.TickCount64 + 5000;
         UpdateTimer();
@@ -193,6 +194,7 @@ internal sealed class SantaManager : IDisposable
         protected static readonly Random Rnd = Random.Shared;
         protected readonly Rectangle[] Areas;
         protected Rectangle Area;      // Bildschirm, auf dem die Figur gerade unterwegs ist
+        public float SpeedFactor { get; init; } = 1;
         public Costume Outfit { get; init; } = new();
         public required SantaArt.Textures Textures { get; init; }
         protected float K = 1;         // Größe × DPI
@@ -402,7 +404,7 @@ internal sealed class SantaManager : IDisposable
                     FirstFrame = false;
                     _pos = new PointF(left ? Area.Left + inset : Area.Right - inset, RandomY());
                     _facing = left ? 1 : -1;
-                    _speed = 38 + Rnd.NextSingle() * 22;
+                    _speed = (38 + Rnd.NextSingle() * 22) * SpeedFactor;
                     _stops = Rnd.Next(3, 8);
                     _leaving = false;
                     NextTarget();
@@ -490,6 +492,7 @@ internal sealed class SantaManager : IDisposable
 
     private sealed class Flight : Figure
     {
+        public string? Name { get; init; }
         private bool _flying, _waves, _cuePending;
         private float _wait, _x, _y0, _amp, _freq, _t, _dir = 1, _speed, _phase, _wave;
 
@@ -510,7 +513,7 @@ internal sealed class SantaManager : IDisposable
 
         public override void Step(float dt)
         {
-            Time += dt;
+            Time += dt * SpeedFactor;
             var options = playlist.Options;
             if (!_flying)
             {
@@ -519,10 +522,10 @@ internal sealed class SantaManager : IDisposable
                 _flying = true;
                 _cuePending = options.Sound && options.Volume > 0;
                 _dir = Rnd.Next(2) == 0 ? 1 : -1;
-                _speed = (_broom ? 155 + Rnd.NextSingle() * 65 : 110 + Rnd.NextSingle() * 60) * K * Math.Clamp(options.Speed, 25, 250) / 100f;
+                _speed = (_broom ? 155 + Rnd.NextSingle() * 65 : 110 + Rnd.NextSingle() * 60) * K * SpeedFactor;
                 float h0 = _units.Height * K;
                 _amp = (15 + Rnd.NextSingle() * 30) * K;
-                _freq = 0.5f + Rnd.NextSingle() * 0.4f;
+                _freq = (0.5f + Rnd.NextSingle() * 0.4f) * SpeedFactor;
                 _y0 = Area.Top + _amp + Rnd.NextSingle() * Math.Max(1, Area.Height * 0.66f - h0 - _amp);
                 _x = _dir > 0 ? Area.Left - _units.Width * K : Area.Right;
                 _t = Rnd.NextSingle() * 6;
@@ -531,7 +534,7 @@ internal sealed class SantaManager : IDisposable
             MovingTime += dt;
             _t += dt;
             _x += _dir * _speed * dt;
-            _phase = (_phase + dt * 8.5f) % MathF.Tau;
+            _phase = (_phase + dt * SpeedFactor * 8.5f) % MathF.Tau;
             float w = _units.Width * K;
             if (_dir > 0 ? _x > Area.Right : _x < Area.Left - w)
             {
@@ -562,7 +565,7 @@ internal sealed class SantaManager : IDisposable
                 y = Area.Top;
                 angle = 0;
             }
-            var pose = new SantaArt.Pose { Mirror = _dir < 0, Outfit = Outfit.AtTime(_motif, MovingTime), Textures = Textures, Phase = _phase, Walk = 1, Wave = _wave, Time = Time };
+            var pose = new SantaArt.Pose { Name = Name, Mirror = _dir < 0, Outfit = Outfit.AtTime(_motif, MovingTime), Textures = Textures, Phase = _phase, Walk = 1, Wave = _wave, Time = Time };
             Present(_x, y, _dir, angle, everyFrame: true, g =>
             {
                 if (_motif == Wardrobe.Pirate) SantaArt.DrawCannon(g, pose);

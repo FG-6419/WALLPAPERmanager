@@ -26,7 +26,7 @@ internal static partial class SantaArt
         return shade;
     });
 
-    private static void DrawLegs(Graphics g, in Pose p, int style, float top, bool skating = false, float ground = 114)
+    private static void DrawLegs(Graphics g, in Pose p, int style, float top, bool skating = false, float ground = 114, bool swinging = false)
     {
         var mode = g.InterpolationMode;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -75,12 +75,40 @@ internal static partial class SantaArt
             float ankleY = skating ? 106 : ground - foot - (skating ? 0 : lift * 5 + hop);
             float knee = (hip + ankle) / 2 + lift * 5 + hop;
             float kneeY = top + (ankleY - top) * .49f - stride * lift * 2;
+            if (swinging)
+            {
+                // Zwei starre Glieder pro Bein. Die Füße folgen dem Pendel zeitversetzt.
+                float length = Math.Max(10, (ground - top - foot) / 2);
+                float swing = MathF.Sin(p.Phase - .5f * side);
+                float thigh = .40f + .22f * side + .16f * swing;
+                float shin = -.64f + .24f * side + .22f * swing;
+                knee = hip + length * MathF.Sin(thigh);
+                kneeY = top + length * MathF.Cos(thigh);
+                ankle = knee + length * MathF.Sin(shin);
+                ankleY = kneeY + length * MathF.Cos(shin);
+            }
             var shade = side > 0 ? FarLeg.Value : null;
 
             // Die Schnittkanten bleiben waagerecht und überlappen sich leicht.
             // So folgt der Stoff dem Knie, während die Sohle beim Auftreten flach bleibt.
-            Segment(0, 270, hip, top, knee, kneeY, rig.Hip, rig.Knee);
-            Segment(270, 550, knee, kneeY, ankle, ankleY, rig.Knee, rig.Ankle);
+            if (swinging)
+            {
+                // Die Biegung auf einen kurzen Abschnitt um die Kniescheibe verteilen.
+                float ax = knee + .2f * (hip - knee), ay = kneeY + .2f * (top - kneeY);
+                float bx = knee + .2f * (ankle - knee), by = kneeY + .2f * (ankleY - kneeY);
+                int a = (int)MathF.Round(.8f * rig.Knee + .2f * rig.Hip);
+                int b = (int)MathF.Round(.8f * rig.Knee + .2f * rig.Ankle);
+                Segment(0, 216, hip, top, ax, ay, rig.Hip, a);
+                float mid = .25f * (ax + 2 * knee + bx);
+                Segment(216, 270, ax, ay, mid, kneeY, a, rig.Knee);
+                Segment(270, 326, mid, kneeY, bx, by, rig.Knee, b);
+                Segment(326, 550, bx, by, ankle, ankleY, b, rig.Ankle);
+            }
+            else
+            {
+                Segment(0, 270, hip, top, knee, kneeY, rig.Hip, rig.Knee);
+                Segment(270, 550, knee, kneeY, ankle, ankleY, rig.Knee, rig.Ankle);
+            }
             if (skating) Skate(g, p.Textures!.RollerBoot(p.Outfit!), ankle, p.Time, side > 0);
             else Segment(550, 724, ankle, ankleY, ankle, ankleY + foot, rig.Ankle, rig.Ankle);
 

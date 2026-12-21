@@ -139,7 +139,7 @@ internal static partial class SantaArt
                     {
                         if (c.Stockings != 0)
                         {
-                            var tights = Hosiery(c, skin, sy, 1050 - sx);
+                            var tights = c.Stockings == 4 ? Garter(c, skin, sy - 648, 1050 - sx) : Hosiery(c, skin, sy, 1050 - sx);
                             float shade = Math.Clamp(light / 75, .24f, 1.2f);
                             r = tights.R * shade; g = tights.G * shade; b = tights.B * shade;
                         }

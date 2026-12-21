@@ -15,7 +15,7 @@ internal static partial class SantaArt
         pose.Style = id - 2;
         pose.Wave = 0;
         pose.Walk = 0;
-        if (id is Wardrobe.Nurse or Wardrobe.Bunny or Wardrobe.Stewardess)
+        if (id is 2 or Wardrobe.Nurse or Wardrobe.Bunny or Wardrobe.Stewardess)
         {
             g.TranslateTransform(84, 15);
             DrawRider(g, pose, id);
@@ -47,10 +47,9 @@ internal static partial class SantaArt
             g.DrawLine(cable,85,-28,85+reach,78);
             g.DrawLine(gleam,84,-28,84+reach,78);
             g.DrawBezier(cable,85+reach,77,85,91,99,89,101,103);
-            p.Walk = .68f;
-            p.Phase = t*1.7f;
-            DrawLegs(g,p,1,73, ground: 114 + p.Extension);
             p.Walk = 0;
+            p.Phase = t*1.7f;
+            DrawLegs(g,p,1,73, ground: 114 + p.Extension, swinging: true);
             DrawBody(g,p,id,80,0);
         }
         else

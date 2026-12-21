@@ -15,7 +15,7 @@
     <RootNamespace>WALLPAPERmanager</RootNamespace>
     <!-- Versionierung: bei jeder Änderung zählt die letzte Stelle hoch (1.0.1 wird als 1.0.001 angezeigt).
          Der oberste Eintrag in CHANGELOG.md muss zu dieser Nummer passen, sonst bricht der Build ab. -->
-    <Version>1.0.83</Version>
+    <Version>1.0.84</Version>
     <Product>WALLPAPERmanager</Product>
     <AssemblyTitle>WALLPAPERmanager</AssemblyTitle>
     <Description>Videos und Bilder als Desktop-Hintergrund</Description>
@@ -36,7 +36,7 @@
     <EmbeddedResource Include="Footwear.png;Midriff.png;Clinic.png;Stewardess.png;Burgundy.png;Waitress.png;Blonde.png;Nurse.png;NurseClosed.png;Cat.png;Bunny.png;Props.png;Shoes.png;Sign.png;Hands.png;WitchCorset.png;BroomCorset.png;BroomHair.png;Broom.png;Witch.png;DarkWomen.png;DarkCorsets.png;DarkDriver.png;DarkDriverCorset.png;DarkWomenHair.png;DarkDriverHair.png;Corsets.png;DriverCorset.png;WomenHair.png;MenHair.png;DriverHair.png;Women.png;Sleigh.png;Reindeer.png" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Walkers.png" LogicalName="Walkers.png" />
     <EmbeddedResource Include="CHANGELOG.md" LogicalName="CHANGELOG.md" />
-    <EmbeddedResource Include="SeaCastle.png;SeaShip.png;Pirate.png;SceneJet.png;SceneInjector.png;SceneCoupe.png;SceneRocket.png;SceneSkate.png;SceneBeer.png;SceneBurger.png;SceneCoffee.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="SeaCastle.png;SeaShip.png;Pirate.png;SceneJet.png;SceneInjector.png;SceneCoupe.png;SceneRocket.png;SceneCandy.png;SceneSkate.png;SceneBeer.png;SceneBurger.png;SceneCoffee.png" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

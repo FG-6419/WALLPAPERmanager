@@ -216,6 +216,13 @@ internal sealed partial class CostumeEditor : Form
             size.SelectedIndex = Math.Clamp(Slot.Percent / 10, 0, size.Items.Count - 1);
             size.SelectedIndexChanged += (_, _) => UpdateSlot(Slot with { Percent = size.SelectedIndex * 10 });
             controls.Controls.Add(size);
+            LabelFor("Geschwindigkeit");
+            int fallback = Number < Settings.MaxSantas ? 100 : specials.Speed;
+            var speed = List($"Vorgabe · {fallback} %");
+            for (int n = 10; n <= 300; n += 10) speed.Items.Add($"{n} %");
+            speed.SelectedIndex = Math.Clamp(Slot.SpeedPercent / 10, 0, 30);
+            speed.SelectedIndexChanged += (_, _) => UpdateSlot(Slot with { SpeedPercent = speed.SelectedIndex * 10 });
+            controls.Controls.Add(speed);
             if (Index is >= 2 and <= 4)
             {
                 LabelFor("Name auf der Mütze");
@@ -382,7 +389,7 @@ internal sealed partial class CostumeEditor : Form
         }
         if (section.SelectedIndex == 2 && (Index is >= 2 and <= 4 || Witch || Index >= Wardrobe.Bunny))
         {
-            var socks = List("Original", "Einfarbig", "Ohne Strümpfe", "Netzstrümpfe", "Halterlose", "Strumpfhose");
+            var socks = List("Original", "Einfarbig", "Ohne Strümpfe", "Netzstrümpfe", "Strümpfe mit Strapsen", "Strumpfhose");
             Choice("Strümpfe", socks, c.Stockings, v => Current with { Stockings = v });
             var color = new Button { Text = "Farbe wählen …", Width = 290, Height = 32 };
             void Swatch()
@@ -419,7 +426,8 @@ internal sealed partial class CostumeEditor : Form
         g.FillRectangle(bg, new Rectangle(0,0,w,h));
         g.SmoothingMode = SmoothingMode.AntiAlias;
         int style = Math.Max(0, id - 2);
-        var pose = new SantaArt.Pose { Phase = phase * 5, Time = phase, Walk = 1, Style = style, Gift = id == 1,
+        float motion = phase * Result.Slot(number).SpeedFactor(number < Settings.MaxSantas ? 100 : specials.Speed);
+        var pose = new SantaArt.Pose { Phase = motion * 5, Time = motion, Walk = 1, Style = style, Gift = id == 1,
             Name = Result.Name(number, group, names), Outfit = Result.Outfit(number, id).AtTime(id, phase), Textures = cache };
         if (number > Wardrobe.CannonSlot)
         {
@@ -435,8 +443,8 @@ internal sealed partial class CostumeEditor : Form
             bool cannon = number == Wardrobe.CannonSlot;
             var bounds = cannon ? SantaArt.CannonSize : SantaArt.BroomSize;
             float k = Math.Min(w / bounds.Width, h / bounds.Height);
-            g.TranslateTransform(w / 2f, h / 2f + MathF.Sin(phase * 1.25f) * 9 * k);
-            g.RotateTransform(MathF.Cos(phase * 1.25f) * 5);
+            g.TranslateTransform(w / 2f, h / 2f + MathF.Sin(motion * 1.25f) * 9 * k);
+            g.RotateTransform(MathF.Cos(motion * 1.25f) * 5);
             g.ScaleTransform(k, k);
             g.TranslateTransform(-bounds.Width / 2, -bounds.Height / 2);
             if (cannon) SantaArt.DrawCannon(g, pose);
