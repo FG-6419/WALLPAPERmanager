@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.096 · 2026-12-22 16:52
+
+- Vorbeifahrender Oldtimer und New Yorker Taxi, Hubschrauber über Gotham und eine Yacht vor dem Krankenzimmer.
+- Sternschnuppen in der Weihnachtswelt und Schwenklicht am Eiffelturm.
+
 ## 1.0.095 · 2026-12-22 16:31
 
 - Weiße Metallic-Stiefel erhalten einen hellen Lackglanz mit weichen Schatten. Silber bleibt separat auswählbar.

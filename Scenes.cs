@@ -97,7 +97,7 @@ internal sealed class SceneRenderer : IDisposable
     private ID3D11RenderTargetView? _rtv;
     private ID3D11VertexShader? _vs;
     private ID3D11PixelShader? _ps;
-    private ID3D11ShaderResourceView? _backdrop, _ship;
+    private ID3D11ShaderResourceView? _backdrop, _movingObjects;
     private ID3D11SamplerState? _sampler;
     private SceneKind _psKind;
     private ID3D11Buffer? _cb;
@@ -134,7 +134,7 @@ internal sealed class SceneRenderer : IDisposable
     private void ReleaseTextures()
     {
         _backdrop?.Dispose(); _backdrop = null;
-        _ship?.Dispose(); _ship = null;
+        _movingObjects?.Dispose(); _movingObjects = null;
         _sampler?.Dispose(); _sampler = null;
     }
 
@@ -202,10 +202,10 @@ internal sealed class SceneRenderer : IDisposable
         _backdrop ??= LoadTexture(kind == SceneKind.Ocean ? "SeaCastle.png" : $"World{kind}.png");
         _ctx.PSSetSampler(0, _sampler);
         _ctx.PSSetShaderResource(0, _backdrop);
-        if (kind == SceneKind.Ocean)
+        if (kind is SceneKind.Ocean or SceneKind.Diner or SceneKind.Hospital or SceneKind.Gotham or SceneKind.Alley)
         {
-            _ship ??= LoadTexture("SeaShip.png");
-            _ctx.PSSetShaderResource(1, _ship);
+            _movingObjects ??= LoadTexture(kind == SceneKind.Ocean ? "SeaShip.png" : "WorldTraffic.png");
+            _ctx.PSSetShaderResource(1, _movingObjects);
         }
         _ctx.Draw(3, 0);
         _ctx.PSSetShaderResource(0, null!);
@@ -496,7 +496,7 @@ float Pines(float2 p,float root,float size,float seed)
 }
 
 Texture2D Chateau : register(t0);
-Texture2D Frigate : register(t1);
+Texture2D MovingObjects : register(t1);
 SamplerState SeaFilter : register(s0);
 
 // Die bernsteinfarbenen Scheiben sind Lichtquellen, unabhängig von
@@ -568,7 +568,7 @@ float3 Privateer(float3 sea,float2 p,float aspect)
     float2 uv=float2(.5+local.x,.914-local.y);
     if(any(uv<0) || any(uv>1)) return sea;
     float lod=max(0,log2(1254/(size*Res.y)));
-    float4 img=Frigate.SampleLevel(SeaFilter,uv,lod+depth*3);
+    float4 img=MovingObjects.SampleLevel(SeaFilter,uv,lod+depth*3);
     float windows=(1-smoothstep(.15,.245,uv.x))*smoothstep(.54,.65,uv.y);
     float3 ship=SeaLight(img,uv,.092,windows);
     float reflection=(.5+.19*water)*exp(-depth*4.6);
@@ -752,6 +752,124 @@ float3 worldLighting(float3 c, float2 uv, float bright, float warm, float sky)
     return lerp(room,skyColor,sky);
 }
 
+// Objektkoordinaten relativ zur Fahrzeugbreite, Ursprung unten in der Mitte.
+// Die vier Ausschnitte teilen sich eine Textur mit vormultipliziertem Alpha.
+float3 traffic(float3 scene, float2 uv, float night)
+{
+    float t = Time + Seed*17;
+    bool diner = World==6, boat = World==7, heli = World==10;
+    float period = diner ? 13 : boat ? 42 : heli ? 35 : 17;
+    float trip = t/period + (boat?.25:heli?.15:.04);
+    float dir = frac(trip*.5)<.5 ? 1 : -1;
+    float u = frac(trip);
+    float x, y, width, mask = 1;
+    float4 rect;
+    if (diner)
+    {
+        if (uv.x>.365 || uv.y>.515) return scene;
+        float travel = saturate(u*1.35);
+        float distanceAlong = dir>0 ? travel : 1-travel;
+        x = .425-.595*exp(-2.12*distanceAlong);
+        y = .493-.248*x;
+        width = .43*(.41-x);
+        mask = (windowBand(uv.x,-.1,.046)+windowBand(uv.x,.079,.218)
+              + windowBand(uv.x,.237,.29)+windowBand(uv.x,.304,.339));
+        mask *= 1-smoothstep(.312,.339,uv.x);
+        mask *= 1-smoothstep(.422,.431,uv.y+.21*(uv.x-.31));
+        rect = float4(.136,.022,.864,.248);
+    }
+    else if (boat)
+    {
+        if (uv.y<.33 || uv.y>.49 || uv.x<.29 || uv.x>.70) return scene;
+        x = .481+dir*(u-.5)*.57;
+        y = .414+.0014*sin(t*1.55);
+        width = .072;
+        mask = windowBand(uv.x,.297,.378)+windowBand(uv.x,.389,.545)+windowBand(uv.x,.557,.696);
+        mask *= 1-smoothstep(.61,.68,uv.x);
+        mask *= 1-smoothstep(.413,.421,uv.y)*(1-smoothstep(.40,.417,uv.x));
+        rect = float4(.118,.728,.882,.978);
+    }
+    else if (heli)
+    {
+        if (uv.y>.63) return scene;
+        x = .5+dir*(u*1.72-.86);
+        y = .154+.046*sin(t*.4)+.007*sin(t*1.15);
+        width = .107+.021*sin(t*.31);
+        rect = float4(.119,.505,.866,.727);
+        float depth = uv.y-y+.008;
+        float beam = uv.x-x-dir*(.022+depth*(.18+.34*sin(t*.71)));
+        scene += float3(.56,.76,1)*night*Bell(beam/(.004+.12*abs(depth)))
+            *smoothstep(0,.015,depth)*(1-smoothstep(.03,.46,depth))*.36;
+    }
+    else
+    {
+        x = .5+dir*(u*3.1-.94);
+        y = dir>0?.85:.78;
+        width = dir>0?.412:.347;
+        rect = float4(.14,.255,.86,.495);
+    }
+    float2 q = (uv-float2(x,y))*float2(dir,.563)/width;
+    if (abs(q.x)>1.3 || q.y<-.4 || q.y>.55 || mask<=0) return scene;
+    float3 c = scene;
+    float h = (rect.w-rect.y)/(rect.z-rect.x);
+    float2 local = q;
+    float opacity = 1;
+    if (boat)
+    {
+        float wake = saturate(-q.x-.34);
+        float water = vnoise(float2(uv.x*137-t*1.9,uv.y*860));
+        c += (.10+.35*water)*Bell((q.y-.035*wake)*47)*wake*(1-wake)*3;
+        if (q.y>0) { local.y=-q.y; local.x+=.12*(water-.5); opacity=.34*exp(-q.y*10); }
+    }
+    else if (heli)
+    {
+        float blink = pow(saturate(cos(t*5)),18);
+        c += float3(1,.08,.02)*blink*glowAt(q,float2(-.482,-.28),float2(.048,.048));
+    }
+    else
+    {
+        c *= 1-.65*glowAt(q,float2(0,0),float2(.46,.036));
+        if (q.y>0)
+        {
+            local.y = -q.y*1.3;
+            local.x += .048*(vnoise(float2(q.x*20,uv.y*350+t*2))-.5);
+            opacity = diner ? 0 : .46*exp(-q.y*5);
+        }
+    }
+    if (abs(local.x)<.5 && local.y<=0 && local.y>=-h && opacity>0)
+    {
+        // Die Radnaben drehen sich relativ zum Blech. Das Profil bleibt am Boden.
+        if (!diner && !heli && !boat)
+        {
+            float2 hub = float2(local.x<0 ? -.257 : .299,-.074);
+            float2 spoke = local-hub;
+            if (dot(spoke,spoke)<.003)
+            {
+                float angle = (u*3.1)/(width*.074);
+                float sn,cs;
+                sincos(angle,sn,cs);
+                local = hub+float2(cs*spoke.x+sn*spoke.y,-sn*spoke.x+cs*spoke.y);
+            }
+        }
+        float2 tex = lerp(rect.xy,rect.zw,float2(local.x+.5,1+local.y/h));
+        float lod = max(0,log2(1254*(rect.z-rect.x)/(width*min(Res.x,Res.y*1.777))));
+        float4 sprite = MovingObjects.SampleLevel(SeaFilter,tex,lod);
+        float3 tint = lerp(float3(1,.97,.94),float3(.48,.53,.73),night);
+        if (!diner && !boat && !heli) tint += float3(.28,.03,.13)*saturate(.6-q.x);
+        c = c*(1-opacity*sprite.a)+sprite.rgb*tint*opacity;
+    }
+    if (!heli && !boat)
+    {
+        float3 headlights = float3(1,.88,.62);
+        float3 tail = float3(1,.035,.01);
+        c += (.22+.86*night)*(headlights*glowAt(q,float2(.467,-.131),float2(.056,.043))
+                           +tail*glowAt(q,float2(-.47,-.15),float2(.049,.04)));
+        c += night*headlights*.29*glowAt(q,float2(.71,.004),float2(.28,.055));
+        c += night*tail*.26*glowAt(q,float2(-.46,.064),float2(.045,.126));
+    }
+    return lerp(scene,c,mask);
+}
+
 float4 PS_World(V2P i) : SV_Target
 {
     float aspect = (Res.x/Res.y)/(1672.0/941.0);
@@ -772,8 +890,7 @@ float4 PS_World(V2P i) : SV_Target
         float neon = .6+.35*sin(t*2.7)+.05*sin(t*38);
         c += float3(1,.08,.04)*glowAt(uv,float2(.88,.12),float2(.12,.15))*neon*.29;
         c += bright*(.08*shimmer+.14*neon)*saturate(abs(c.r-c.b)*3);
-        float beam = Bell((uv.x-frac(t*.11)*1.6+.6)*12);
-        c += float3(1,.68,.32)*beam*(.35*Bell((uv.y-.4)*40)*step(uv.x,.58)+.14*Bell((uv.y-.72)*8));
+        c = traffic(c,uv,nightLights);
     }
     else if (World == 7)
     {
@@ -781,6 +898,7 @@ float4 PS_World(V2P i) : SV_Target
         float rays = vnoise(float2((uv.x+.28*uv.y)*37+.38*t,t*.11));
         c += float3(1,.75,.34)*sun*(.14*rays+.08+.06*sin(t*.71));
         c += dust(p,11,float2(-.009,-.017),.029,1)*sun*.9;
+        c = traffic(c,uv,nightLights);
         float sweep = frac(t*.65);
         c += float3(.1,1,.6)*glowAt(uv,float2(.249+.044*sweep,.30),float2(.003,.026))*.68;
     }
@@ -788,6 +906,9 @@ float4 PS_World(V2P i) : SV_Target
     {
         c += float3(1,.7,.25)*warm*bright*(.43*twinkle+.08*shimmer);
         c += float3(1,.69,.22)*glowAt(uv,float2(.18,.06),float2(.05,.085))*(.2+.16*sin(2*t));
+        float meteor = frac(t/23)*12;
+        float2 d = uv-float2(.35+meteor*.43,.01+meteor*.14);
+        c += nightLights*float3(.8,.9,1)*Bell((d.y-.326*d.x)*600)*Bell(d.x*19)*step(d.x,0)*(1-smoothstep(.75,1,meteor));
         float snow = dust(p,26,float2(.018,.056),.06,1.3)*.65
                    + dust(p,14,float2(.027,.10),.049,1.4)*.83
                    + dust(p,6,float2(.05,.17),.04,1.3)*.72;
@@ -817,11 +938,10 @@ float4 PS_World(V2P i) : SV_Target
         }
         else
         {
-            float beam = uv.x-.54-(.6-uv.y)*.65*sin(t*.39);
-            c += nightLights*float3(.48,.68,1)*Bell(beam/(.013+.09*abs(.6-uv.y)))*saturate(.58-uv.y)*.45;
             c += float3(.45,.6,.85)*fbm3(float2(p.x*7-t*.17,p.y*16))*Bell((uv.y-.49)*9)*.3;
             c += warm*bright*twinkle*.2;
         }
+        c = traffic(c,uv,nightLights);
         float2 rain = float2(p.x+.14*p.y,p.y*.25);
         c += float3(.68,.82,1)*dust(rain,48,float2(0,.29),.032,5)*.32;
     }
@@ -835,6 +955,9 @@ float4 PS_World(V2P i) : SV_Target
     else
     {
         c += float3(1,.76,.35)*bright*(twinkle*.52+.06*shimmer);
+        float2 tower = uv-float2(.252,.17);
+        float shaft = tower.y+.018-abs(tower.x)*(.32+.45*sin(t*.54));
+        c += float3(1,.81,.52)*nightLights*.32*Bell(shaft/(.004+.08*abs(tower.x)))*outside;
         float glint = Bell((uv.x-.53-.45*sin(.47*t)+uv.y*.14)*15);
         c += float3(1,.67,.28)*glint*(.06+.21*bright);
         c += float3(1,.75,.39)*dust(p,7,float2(.006,-.025),.029,1)*.52;
