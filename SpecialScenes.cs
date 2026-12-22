@@ -13,7 +13,8 @@ public sealed record SpecialScenes(int Mask = 0, bool Solo = false, int Speed = 
         (Wardrobe.Stewardess, "Stewardess auf Düsenjet"),
         (Wardrobe.Waitress, "Waitress auf Rollschuhen"),
         (2, "Weihnachtsfrau auf Zuckerstange"),
-        (Wardrobe.Police, "Policewoman auf Streifenwagen")
+        (Wardrobe.Police, "Policewoman auf Streifenwagen"),
+        (Wardrobe.Cyber, "Cybergirl auf Neonboard")
     };
     internal static int LastSlot => Wardrobe.CannonSlot + Items.Length;
     internal bool Active(int slot) => (Mask & (1 << (slot - Wardrobe.CannonSlot - 1))) != 0;

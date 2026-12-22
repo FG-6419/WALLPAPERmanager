@@ -7,7 +7,7 @@ namespace WALLPAPERmanager;
 /// Einstellungsfenster mit Navigation links (wie die Windows-Einstellungen).
 /// Bearbeitet eine Kopie; "Übernehmen"/"OK" geben sie an die App, "Abbrechen" verwirft sie.
 /// </summary>
-internal sealed class SettingsForm : Form
+internal sealed partial class SettingsForm : Form
 {
     private const string IconFont = "Segoe Fluent Icons";
     private static readonly Color Accent = Color.FromArgb(0, 103, 192);
@@ -75,7 +75,7 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _chkFlyingWitch = Check("Hexe auf dem Besen vorbeifliegen lassen");
     private readonly CheckBox _chkSleigh = Check("Ab und zu fliegt ein Schlitten mit Rentieren vorbei");
     private readonly NumericUpDown _numSantas = new() { Minimum = 1, Maximum = Settings.MaxSantas, Width = 70 };
-    private readonly CheckBox[] _types = { Check("Weihnachtsmann"), Check("Weihnachtsfrau"), Check("Hexe"), Check("Bunny"), Check("Krankenschwester"), Check("Catwoman"), Check("Stewardess"), Check("Waitress"), Check("Piratin"), Check("Policewoman") };
+    private readonly CheckBox[] _types = { Check("Weihnachtsmann"), Check("Weihnachtsfrau"), Check("Hexe"), Check("Bunny"), Check("Krankenschwester"), Check("Catwoman"), Check("Stewardess"), Check("Waitress"), Check("Piratin"), Check("Policewoman"), Check("Cybergirl") };
     private SantaFigures SelectedTypes => (SantaFigures)(Wardrobe.SelectionMarker | _types.Select((box, i) => box.Checked ? 1 << i : 0).Sum());
     private readonly TextBox _txtSantaNames = new() { Width = 240, MaxLength = 200 };
     private readonly ComboBox _cmbSantaSize = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
@@ -113,6 +113,8 @@ internal sealed class SettingsForm : Form
         AddPage("", "Energie sparen", PageEnergy());
         AddPage("", "Info", PageInfo());
 
+        AddPage("\uE774", "Welten", PageWorlds());
+        _nav.AutoScroll = true;
         LoadValues();
         MarkBaseline();
         WireChanges();
@@ -341,6 +343,9 @@ internal sealed class SettingsForm : Form
     private readonly Label _speedText = new() { AutoSize = true };
     private readonly Label _frequencyText = new() { AutoSize = true };
     private readonly Label _sceneEffect = Hint("");
+    private readonly ComboBox _weather = new() { Width=230, DropDownStyle=ComboBoxStyle.DropDownList };
+    private readonly TrackBar _strength = new() { Minimum=0, Maximum=100, TickFrequency=10, Width=285, Height=32, AutoSize=false };
+    private readonly Label _strengthText = new() { AutoSize=true };
     private bool _readingAnimation;
 
     private static TrackBar AnimationBar(int min) => new()
@@ -357,6 +362,8 @@ internal sealed class SettingsForm : Form
         _readingAnimation = true;
         _sceneSpeed.Value = Math.Clamp(a.Speed, 10, 300);
         _sceneFrequency.Value = Math.Clamp(a.Frequency, 0, 300);
+        _weather.SelectedIndex = Math.Clamp(a.Weather,0,5);
+        _strength.Value = Math.Clamp(a.Strength,0,100);
         _readingAnimation = false;
         AnimationLabels(kind, a);
     }
@@ -366,13 +373,15 @@ internal sealed class SettingsForm : Form
         _speedText.Text = $"{_sceneSpeed.Value} %";
         _frequencyText.Text = _sceneFrequency.Value == 0 ? "Aus" : $"{_sceneFrequency.Value} %";
         _sceneEffect.Text = a.Description(kind);
+        _strengthText.Text = $"{_strength.Value} %";
+        _strength.Enabled = _weather.SelectedIndex is >=1 and <=4;
     }
 
     private void EditAnimation()
     {
         if (_readingAnimation || _loading || _cmbScene.SelectedIndex < 0) return;
         var kind = Scenes.All[_cmbScene.SelectedIndex];
-        var a = new SceneAnimation(_sceneSpeed.Value, _sceneFrequency.Value);
+        var a = new SceneAnimation(_sceneSpeed.Value, _sceneFrequency.Value, _weather.SelectedIndex, _strength.Value);
         if (a == SceneAnimation.Default) _s.SceneAnimations.Remove(kind);
         else _s.SceneAnimations[kind] = a;
         AnimationLabels(kind, a);
@@ -397,8 +406,12 @@ internal sealed class SettingsForm : Form
         AddSlider("Häufigkeit", _sceneFrequency, _frequencyText);
         _cmbScene.SelectedIndexChanged += (_, _) => ReadAnimation();
         p.Controls.Add(_sceneEffect);
+        _weather.Items.AddRange(new[] { "Wie im Motiv", "Regen", "Schnee", "Gewitter mit Blitzen", "Nebel", "Ohne Niederschlag" });
+        _weather.SelectedIndexChanged += (_,_) => EditAnimation();
+        p.Controls.Add(Row(new Label { Text="Wetter", Width=132 },_weather));
+        AddSlider("Intensität",_strength,_strengthText);
         var reset = new Button { Text = "Diese Szene zurücksetzen", AutoSize = true };
-        reset.Click += (_, _) => { _sceneSpeed.Value = 100; _sceneFrequency.Value = 100; };
+        reset.Click += (_, _) => { _sceneSpeed.Value = 100; _sceneFrequency.Value = 100; _weather.SelectedIndex=0; _strength.Value=65; };
         p.Controls.Add(reset);
         p.Controls.Add(Section("Tageszeit"));
         p.Controls.Add(Row(new Label { Text = "Licht:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _cmbSceneTime));
@@ -530,6 +543,7 @@ internal sealed class SettingsForm : Form
     private void LoadValues()
     {
         _loading = true;
+        RefreshWorlds();
         _rbClassic.Checked = _s.Mode == WallpaperMode.Classic;
         _rbPinboard.Checked = _s.Mode == WallpaperMode.Pinboard;
         _rbSingle.Checked = _s.Mode == WallpaperMode.Single;

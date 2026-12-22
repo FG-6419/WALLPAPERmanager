@@ -35,7 +35,7 @@ internal static partial class SantaArt
         var rig = Rigs[style];
         bool bunny = style != 0 && p.Style == Wardrobe.Bunny - 2;
         bool cat = style != 0 && p.Style == Wardrobe.Cat - 2;
-        var image = p.Textures?.DisplayLeg(style, p.Outfit!, p.Style == Wardrobe.Police - 2 ? Wardrobe.Police : cat ? Wardrobe.Cat : bunny ? Wardrobe.Bunny : 0) ?? Legs.Value;
+        var image = p.Textures?.DisplayLeg(style, p.Outfit!, (p.Style == Wardrobe.Police - 2 || p.Style == Wardrobe.Cyber - 2) ? Wardrobe.Police : cat ? Wardrobe.Cat : bunny ? Wardrobe.Bunny : 0) ?? Legs.Value;
         float scaleY = image.Height / 724f;
         int sourceX = p.Textures == null ? style * 543 : 0;
         float foot = 174 * rig.Scale * (1 + ((p.Outfit?.Heel ?? 100) - 100) * .006f);
@@ -56,7 +56,7 @@ internal static partial class SantaArt
                 hip = 55 + side * (6 + 1.3f * p.CorsetFit) * Math.Min(1.45f, thickness);
             else if (style != 0 && p.Style == Wardrobe.Pirate - 2)
                 hip = 52.4f + side * 6.8f;
-            else if (style != 0 && p.Style == Wardrobe.Police - 2)
+            else if (style != 0 && (p.Style == Wardrobe.Police - 2 || p.Style == Wardrobe.Cyber - 2))
                 hip = 55.4f + side * 7.1f * (1 + (p.Outfit!.Hips - 100) * .002f);
             else if (p.Style >= Wardrobe.Nurse - 2)
                 hip = 55 + side * 7.3f;

@@ -10,12 +10,12 @@ using FeatureLevel = Vortice.Direct3D.FeatureLevel;
 namespace WALLPAPERmanager;
 
 /// <summary>Live auf der Grafikkarte gerechnete Hintergründe (keine Dateien, kein Download).</summary>
-public enum SceneKind { None, Aurora, Mountains, Ocean, Clouds, Flow, Diner, Hospital, Christmas, Cabin, Gotham, Alley, Witch, Lounge }
+public enum SceneKind { None, Aurora, Mountains, Ocean, Clouds, Flow, Diner, Hospital, Christmas, Cabin, Gotham, Alley, Witch, Lounge, Cyber }
 
 /// <summary>Tageszeit der Szenen: nach der Uhr (Sonnenstand) oder fest.</summary>
 public enum SceneTime { Auto, Morning, Day, Evening, Night }
 
-public sealed record SceneAnimation(int Speed = 100, int Frequency = 100)
+public sealed record SceneAnimation(int Speed = 100, int Frequency = 100, int Weather = 0, int Strength = 65)
 {
     internal static readonly SceneAnimation Default = new();
     internal float Rate => Math.Clamp(Speed, 10, 300) / 100f;
@@ -38,7 +38,7 @@ public sealed record SceneAnimation(int Speed = 100, int Frequency = 100)
             SceneKind.Ocean => "Piratenschiff", SceneKind.Diner => "Oldtimer",
             SceneKind.Hospital => "Yacht", SceneKind.Gotham => "Hubschrauber",
             SceneKind.Alley => "Taxi", SceneKind.Christmas => "Schneefall und Sternschnuppen bei Nacht",
-            SceneKind.Cabin => "Wolken vor den Fenstern", SceneKind.Witch => "Glühwürmchen",
+            SceneKind.Cyber => "Neonimpulse und Funken", SceneKind.Cabin => "Wolken vor den Fenstern", SceneKind.Witch => "Glühwürmchen",
             _ => "Lichtschimmer und schwebende Partikel"
         };
         if (Density == 0) return $"{effect} aus. Die Grundanimation läuft weiter.";
@@ -50,7 +50,7 @@ public sealed record SceneAnimation(int Speed = 100, int Frequency = 100)
 
 internal static class Scenes
 {
-    public static readonly SceneKind[] All = { SceneKind.Ocean, SceneKind.Christmas, SceneKind.Witch, SceneKind.Lounge, SceneKind.Hospital, SceneKind.Gotham, SceneKind.Cabin, SceneKind.Diner, SceneKind.Alley };
+    public static readonly SceneKind[] All = { SceneKind.Ocean, SceneKind.Christmas, SceneKind.Witch, SceneKind.Lounge, SceneKind.Hospital, SceneKind.Gotham, SceneKind.Cabin, SceneKind.Diner, SceneKind.Alley, SceneKind.Cyber };
     public static readonly SceneTime[] Times = { SceneTime.Auto, SceneTime.Morning, SceneTime.Day, SceneTime.Evening, SceneTime.Night };
 
     // Alte Nummern sind auch in Profilen und Pinwänden gespeichert.
@@ -58,6 +58,7 @@ internal static class Scenes
 
     public static string Name(SceneKind k) => Resolve(k) switch
     {
+        SceneKind.Cyber => "Neon City",
         SceneKind.Ocean => "Piratenwelt",
         SceneKind.Christmas => "Weihnachtswelt",
         SceneKind.Witch => "Hexenwald",
@@ -120,7 +121,8 @@ internal sealed class SceneRenderer : IDisposable
     {
         public float ResX, ResY, Time, SunElev;
         public float SunX, Seed, Morning, World;
-        public float Cycle, Gap, Density, Padding;
+        public float Cycle, Gap, Density, Weather;
+        public float Strength, WeatherTime, Reserved1, Reserved2;
     }
 
     private static readonly ConcurrentDictionary<string, byte[]?> Bytecode = new();
@@ -228,7 +230,8 @@ internal sealed class SceneRenderer : IDisposable
         {
             ResX = _w, ResY = _h,
             Cycle = (float)(cycle - 2 * Math.Floor(cycle / 2)),
-            Gap = events > 0 ? anim.Rate / events : 0, Density = anim.Density,
+            Gap = events > 0 ? anim.Rate / events : 0, Density = anim.Density, Weather = anim.Weather,
+            Strength = Math.Clamp(anim.Strength,0,100)/100f, WeatherTime = (float)(time%20000),
             Time = (float)(time * anim.Rate % 20000.0),   // Gleitkomma-Genauigkeit der Rauschfunktionen
             SunElev = sun.Elev, SunX = sun.X, Morning = sun.Morning ? 1 : 0, Seed = seed, World = (int)kind,
         };
@@ -364,7 +367,8 @@ cbuffer P : register(b0)
     float Cycle;
     float Gap;
     float Density;
-    float Padding;
+    float Weather;
+    float Strength, WeatherTime, Reserved1, Reserved2;
 };
 
 struct V2P { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
@@ -628,6 +632,7 @@ float3 Privateer(float3 sea,float2 p,float aspect,float phase)
 }
 
 // Meer: Bewegte Wellenkämme und Küstenlandschaft.
+float3 weatherLayer(float3 c, float2 uv, float exposure);
 float4 PS_Ocean(V2P i) : SV_Target
 {
     float aspect=Res.x/Res.y;
@@ -699,7 +704,7 @@ float4 PS_Ocean(V2P i) : SV_Target
             c=lerp(c,stone,rock);
         }
     }
-    return Out(c,i.pos);
+    return Out(weatherLayer(c,float2(i.uv.x,1-i.uv.y),1),i.pos);
 }
 
 // Alle Effekte sind am Bild verankert, auch auf Hochformat- und Ultrawide-Monitoren.
@@ -761,6 +766,7 @@ float skyMask(float2 uv, float3 rgb)
         float haze = smoothstep(.10,.45,rgb.b)*smoothstep(.0,.11,rgb.b-min(rgb.r,rgb.g));
         return haze*(1-smoothstep(.17,.57,y))*(1-smoothstep(.43,.69,x));
     }
+    if (World==14) return cool*(1-smoothstep(.15,.55,y))*windowBand(x,.35,.82);
     float panes = max(windowBand(x,.138,.307),windowBand(x,.389,.464)*smoothstep(.1,.18,y));
     return panes*(1-smoothstep(.306,.408,y))*smoothstep(.15,.37,rgb.b);
 }
@@ -935,6 +941,47 @@ float3 traffic(float3 scene, float2 uv, float night)
     return scene;
 }
 
+float3 weatherLayer(float3 c, float2 uv, float exposure)
+{
+    if (Weather==0 || Strength<=0) return c;
+    float2 p=uv*float2(1.777,1);
+    float t=WeatherTime;
+    float gust=.12+.08*sin(t*.71);
+    float power=Strength*exposure;
+    if (Weather==1 || Weather==3)
+    {
+        float2 q=float2(p.x+gust*p.y,p.y*.19);
+        float rain=dust(q,52,float2(0,.35),.043,5)+dust(q,27,float2(0,.48),.035,5);
+        c=c*(1-.18*power)+power*float3(.63,.78,1)*rain*.59;
+        if (Weather==3)
+        {
+            float cycle=t/9;
+            float h=hash12(float2(floor(cycle),Seed));
+            float age=frac(cycle)*9-1-h*5;
+            float flash=Bell(age*9)+.44*Bell((age-.29)*13);
+            float x=.15+.7*frac(h*8);
+            float y=uv.y;
+            float path=x+.08*y+.11*(fbm3(float2(y*13,h*16))-.5)+.013*(vnoise(float2(y*170,h*65))-.5);
+            float branch=path+.33*(y-.18)+.02*sin(y*54);
+            float bolt=Bell((uv.x-path)*870)+.36*Bell((uv.x-path)*117);
+            bolt+=.61*Bell((uv.x-branch)*1000)*windowBand(y,.18,.38);
+            c+=float3(.68,.77,1)*flash*Strength*(.23+.46*exposure*Bell((uv.x-x)*5)+
+                exposure*bolt*(1-smoothstep(.28,.61,y)));
+        }
+    }
+    else if (Weather==2)
+    {
+        float snow=dust(p,26,float2(.025,.056),.06,1.3)+dust(p,12,float2(.035,.11),.056,1.4);
+        c=lerp(c,float3(.94,.97,1),saturate(power*snow));
+    }
+    else if (Weather==4)
+    {
+        float f=fbm3(float2(p.x*4-t*.15,p.y*9+t*.06));
+        c=lerp(c,lerp(float3(.29,.34,.45),float3(.84,.9,.95),DayF()),power*f*.93);
+    }
+    return c;
+}
+
 float4 PS_World(V2P i) : SV_Target
 {
     float aspect = (Res.x/Res.y)/(1672.0/941.0);
@@ -978,7 +1025,7 @@ float4 PS_World(V2P i) : SV_Target
         float snow = dust(p,26*count,float2(.018,.056),.06,1.3)*.65
                    + dust(p,14*count,float2(.027,.10),.049,1.4)*.83
                    + dust(p,6*count,float2(.05,.17),.04,1.3)*.72;
-        c = lerp(c,float3(.96,.98,1),saturate(snow)*step(.001,Density));
+        c = lerp(c,float3(.96,.98,1),saturate(snow)*step(.001,Density)*(Weather==0?1:0));
     }
     else if (World == 9)
     {
@@ -1009,7 +1056,16 @@ float4 PS_World(V2P i) : SV_Target
         }
         c = traffic(c,uv,nightLights);
         float2 rain = float2(p.x+.14*p.y,p.y*.25);
-        c += float3(.68,.82,1)*dust(rain,48,float2(0,.29),.032,5)*.32;
+        if (Weather==0) c += float3(.68,.82,1)*dust(rain,48,float2(0,.29),.032,5)*.32;
+    }
+    else if (World == 14)
+    {
+        float beam = frac(t*.094)-uv.x;
+        float3 neon = lerp(float3(.08,.72,1),float3(1,.04,.57),.5+.5*sin(t*.91));
+        float rail = .59-.49*(uv.x-.65);
+        float pulse = Bell((uv.y-rail)*38)*smoothstep(.64,.74,uv.x);
+        c += neon*step(.001,Density)*(pulse*Bell(beam*12)+.33*bright*(.5+.5*sin(t*Density*3+uv.x*11)));
+        c += neon*step(.001,Density)*dust(p,9*sqrt(max(.01,Density)),float2(.012,-.06),.039,1.7);
     }
     else if (World == 12)
     {
@@ -1029,7 +1085,8 @@ float4 PS_World(V2P i) : SV_Target
         c += float3(1,.67,.28)*glint*(.06+.21*bright);
         c += step(.001,Density)*float3(1,.75,.39)*dust(p,7*sqrt(max(.01,Density)),float2(.006,-.025),.029,1)*.52;
     }
-    return float4(saturate(c),1);
+    float exposure = (World==6 || World==7 || World==9 || World==13) ? outside : 1;
+    return float4(saturate(weatherLayer(c,uv,exposure)),1);
 }
 """;
 }

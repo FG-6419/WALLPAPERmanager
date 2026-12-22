@@ -81,7 +81,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
     Dictionary<int, FigureSlot>? Slots = null, Dictionary<string, FigureSlot>? Templates = null)
 {
     public Costume Get(int i) => (i switch { 0 => Sack, 1 => Gift, 2 => Red, 3 => Elf, 4 => Wreath, DriverIndex => Driver, _ => null }) ?? new();
-    public const int DriverIndex = 5, Witch = 6, Broom = 7, Bunny = 8, Nurse = 9, Cat = 10, Stewardess = 11, Waitress = 12, Pirate = 13, Police = 14;
+    public const int DriverIndex = 5, Witch = 6, Broom = 7, Bunny = 8, Nurse = 9, Cat = 10, Stewardess = 11, Waitress = 12, Pirate = 13, Police = 14, Cyber = 15;
     public static bool SupportsBikini(int id) => id is >= 2 and <= Police and not DriverIndex and not Broom;
     public const int CannonSlot = Settings.MaxSantas + 2;
     public const int BroomSlot = Settings.MaxSantas + 1;
@@ -96,9 +96,10 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
         return this with { Slots = next.Count == 0 ? null : next };
     }
 
-    // Das Markierungsbit steht jeweils hinter den 10, 9, 8, 6 bzw. 4 Auswahlbits.
-    public const int SelectionMarker = 1024;
+    // Das Markierungsbit steht jeweils hinter den 11, 10, 9, 8, 6 bzw. 4 Auswahlbits.
+    public const int SelectionMarker = 2048;
     public static int Mask(SantaFigures group) => ((int)group & SelectionMarker) != 0 ? (int)group & (SelectionMarker - 1) :
+        ((int)group & 1024) != 0 ? (int)group & 1023 :
         ((int)group & 512) != 0 ? (int)group & 511 :
         ((int)group & 256) != 0 ? (int)group & 255 :
         ((int)group & 64) != 0 ? (int)group & 63 :
@@ -108,7 +109,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
         SantaFigures.WomenAndWitches => 6, _ => 3
     };
     public static int TypeOf(int id) => id switch { 1 => 0, 3 or 4 => 2, _ => id };
-    private static readonly int[] Types = { 0, 2, Witch, Bunny, Nurse, Cat, Stewardess, Waitress, Pirate, Police };
+    private static readonly int[] Types = { 0, 2, Witch, Bunny, Nurse, Cat, Stewardess, Waitress, Pirate, Police, Cyber };
     public static bool Enabled(int id, SantaFigures group)
     {
         int bit = Array.IndexOf(Types, TypeOf(id));
@@ -147,6 +148,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
             Nurse => new Costume(Stockings: 3, Tint: Color.Firebrick.ToArgb(), Shoe: 0, BootMode: 1, BootColor: Color.White.ToArgb()),
             Cat => new Costume(Shoe: 4),
             Stewardess => new Costume(Shoe: 5, Stockings: 5),
+            Cyber => new Costume(Shoe: 1, BootLength: 87, Stockings: 2),
             Police => new Costume(OutfitStyle: 1, Shoe: 1, Stockings: 2, BootLength: 57),
             Pirate => new Costume(OutfitStyle: 1, Shoe: 1, BootLength: 76, HeelType: 1, Accessory: 13),
             Waitress => new Costume(Shoe: 2, Stockings: 4, Accessory: number > CannonSlot ? 8 : -1),
@@ -170,7 +172,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
     }
 }
 
-public sealed record FigureSlot(int Motif = -1, int Percent = 0, string? Name = null, Dictionary<int, Costume>? Outfits = null, int SpeedPercent = 0, FigureMotion? Motion = null)
+public sealed record FigureSlot(int Motif = -1, int Percent = 0, string? Name = null, Dictionary<int, Costume>? Outfits = null, int SpeedPercent = 0, FigureMotion? Motion = null, int ChangeSeconds = 0)
 {
     public float SpeedFactor(int fallback) => Math.Clamp(SpeedPercent == 0 ? fallback : SpeedPercent, 10, 300) / 100f;
 

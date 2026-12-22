@@ -15,7 +15,33 @@ internal static partial class SantaArt
         pose.Style = id - 2;
         pose.Wave = 0;
         pose.Walk = 0;
-        if (id == Wardrobe.Police)
+        if (id == Wardrobe.Cyber)
+        {
+            g.TranslateTransform(85, 40 + 3*MathF.Sin(t*2));
+            for (int j=0;j<7;j++)
+            {
+                float u = (t*1.6f+j/7f)%1;
+                using var trail = new Pen(Color.FromArgb((int)(210*(1-u)),0,220,255), 1.4f);
+                g.DrawLine(trail,-8-62*u,118+j,-24-62*u,118+j);
+            }
+            for (int j=1;j<=6;j++)
+                Ellipse(g,Color.FromArgb(22,0,190,255),54,121,63+j,3+j*1.6f);
+            using var metal = new LinearGradientBrush(new Point(0,110),new Point(0,124),Color.SlateGray,Color.Black);
+            using var deck = new GraphicsPath();
+            deck.AddBezier(-13,110,15,118,92,118,121,110);
+            deck.AddBezier(121,110,113,127,7,130,-13,110);
+            g.FillPath(metal,deck);
+            using var rim = new Pen(Color.Cyan,1.3f);
+            g.DrawBezier(rim,-11,113,20,126,97,125,119,113);
+            foreach (int x in new[]{17,88})
+            {
+                Ellipse(g,Color.FromArgb(18,21,49),x,121,12,4);
+                Ellipse(g,Color.DeepSkyBlue,x,123,10,2);
+                Ellipse(g,Color.White,x,123,7,1);
+            }
+            DrawWoman(g,pose);
+        }
+        else if (id == Wardrobe.Police)
         {
             g.TranslateTransform(99, 28);
             DrawRider(g, pose, id);

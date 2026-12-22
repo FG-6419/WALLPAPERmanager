@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.098 · 2026-12-22 17:30
+
+- Welten speichern, laden und gemeinsam mit Figuren in Bewegung ansehen.
+- Wetter mit Intensitätsregler, zufälliger Outfitwechsel je Platz und Cybergirl mit Neonboard und Neon City.
+
 ## 1.0.097 · 2026-12-22 17:02
 
 - Geschwindigkeit und Häufigkeit der Hintergrundanimationen je Szene einstellen und einzeln zurücksetzen.

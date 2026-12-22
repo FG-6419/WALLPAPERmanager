@@ -117,6 +117,7 @@ internal static partial class SantaArt
             };
         }
 
+        private static readonly Lazy<Bitmap> CyberSheet = new(() => LoadSheet("WorldGirl.png"));
         private static Bitmap Uniform(int id, Costume c)
         {
             bool nurse = id == Wardrobe.Nurse;
@@ -130,6 +131,7 @@ internal static partial class SantaArt
                 {
                     var sheet = (id switch
                     {
+                        Wardrobe.Cyber => CyberSheet,
                         Wardrobe.Pirate => Pirate,
                         Wardrobe.Waitress => Waitress,
                         Wardrobe.Stewardess => c.Burgundy ? Burgundy : Cabin,
@@ -182,6 +184,7 @@ internal static partial class SantaArt
                     bool hat = nurse ? sy < 83 - (sx-315)*.24f && sx > 251 && sx < 420 && sy < 82 :
                         sy < 46 || sy < 99 && sx is > 293 and < 356 && sx < 392-sy;
                     if (nurse && c.Clinic) hat = sy < 84 && sx < 343 && sy < 44 + (340-sx)*.36f;
+                    if (id == Wardrobe.Cyber) hat = false;
                     if (id == Wardrobe.Waitress) hat = sy < 132 && sx < 396 && sy < 44 + Square((sx-325)/11f);
                     if (id == Wardrobe.Stewardess)
                         hat = sx is > 200 and < 378 && sy < (c.Burgundy ? 50 : 57) + Square((sx-333)/18f) && sy < 94;
@@ -269,6 +272,12 @@ internal static partial class SantaArt
                             continue;
                         }
                     }
+                    if (id == Wardrobe.Cyber)
+                    {
+                        if (sy > (style == 2 ? 651 : 685) && skin && r-b > 32 && r-g > 24) continue;
+                        if (style == 2 && sy > 684 && sy > 713 - Square((sx-365)/20f)) continue;
+                        hair = sy < 368 && (sx < 289 || sy < 67 || sx < 340 && sy < 238);
+                    }
                     if (hat && c.Hat)
                     {
                         if (c.HatMode > 0) Dye(c.HatMode,c.HatColor,light/(nurse ? 220 : 62),x,y,ref r,ref g,ref b);
@@ -303,12 +312,13 @@ internal static partial class SantaArt
 
         private static void FinishBody(Bitmap image, int id, Costume c)
         {
-            if (c.TwoPiece && id >= 2 && id != Wardrobe.Police) DrawMidriff(image, id, c);
+            if (c.TwoPiece && id >= 2 && id != Wardrobe.Police && id != Wardrobe.Cyber) DrawMidriff(image, id, c);
             if (c.Portrait == 0 && c.Face == 0 && c.Eyes == 0 && c.Makeup == 0 && c.Necklace == 0 && !c.Earrings && !c.Bracelet &&
                 c.Waist == 100 && c.Hips == 100 && c.Shoulders == 100 && c.Arms == 100) return;
             Landmarks p = id switch
             {
                 Wardrobe.Nurse when c.Clinic => new(348,126,24,336,271,550,680,568,583),
+                Wardrobe.Cyber => new(421,95,24,361,250,529,666,640,543),
                 Wardrobe.Police => new(350,104,25,306,275,540,675,647,536),
                 Wardrobe.Pirate => new(387,142,22,355,285,537,676,640,556),
                 Wardrobe.Waitress => new(378,151,23,354,285,565,686,590,570),

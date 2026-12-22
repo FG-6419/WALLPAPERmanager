@@ -67,6 +67,7 @@ public sealed class Settings
     public bool FlyingWitch { get; set; }
     /// <summary>Prozentwert. Alte Profile verwenden die Indizes 0 bis 3.</summary>
     public int SantaSize { get; set; } = 100;
+    public Dictionary<string, SavedWorld> Worlds { get; set; } = new();
     public Wardrobe Costumes { get; set; } = new();
 
     // ---- Bild oder Ordner im Vollbild ----
@@ -128,7 +129,7 @@ public sealed class Settings
     };
     public static readonly string[] CommonFields =
     {
-        nameof(SceneAnimations), nameof(Costumes), nameof(AllMonitors), nameof(PinboardFps), nameof(PinboardMouseControl), nameof(Mute), nameof(Volume), nameof(PauseWhenCovered), nameof(PauseOnBattery),
+        nameof(Worlds), nameof(SceneAnimations), nameof(Costumes), nameof(AllMonitors), nameof(PinboardFps), nameof(PinboardMouseControl), nameof(Mute), nameof(Volume), nameof(PauseWhenCovered), nameof(PauseOnBattery),
     };
 
     /// <summary>

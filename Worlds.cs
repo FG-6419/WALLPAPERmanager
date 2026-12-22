@@ -1,0 +1,200 @@
+using System.Diagnostics;
+using System.Drawing.Drawing2D;
+using Vortice.Direct3D;
+using Vortice.Direct3D11;
+using Vortice.DXGI;
+using FeatureLevel = Vortice.Direct3D.FeatureLevel;
+
+namespace WALLPAPERmanager;
+
+public sealed record SavedWorld(SceneKind Scene, SceneTime Time, SceneAnimation Animation, DesktopExtras Figures, Wardrobe Wardrobe)
+{
+    public static SavedWorld Capture(Settings s) => new(s.Scene,s.SceneTime,
+        s.SceneAnimations.GetValueOrDefault(s.Scene) ?? SceneAnimation.Default,
+        DesktopExtras.Take(s),s.Costumes with { Templates=null });
+
+    public void Load(Settings s)
+    {
+        s.Mode = WallpaperMode.Scene;
+        s.Scene = Scenes.Resolve(Scene);
+        s.SceneTime = Time;
+        s.SceneAnimations[s.Scene] = Animation;
+        (Figures with { NotesEnabled=s.NotesEnabled }).Put(s);
+        s.Costumes = Wardrobe with { Templates=s.Costumes.Templates };
+    }
+}
+
+internal sealed partial class SettingsForm
+{
+    private readonly ListBox worlds = new() { Width=480, Height=145 };
+    private void RefreshWorlds()
+    {
+        var previous=worlds.SelectedItem;
+        worlds.Items.Clear();
+        worlds.Items.AddRange(_s.Worlds.Keys.OrderBy(x=>x).ToArray());
+        if (worlds.Items.Count>0) worlds.SelectedIndex=previous==null ? 0 : Math.Max(0,worlds.Items.IndexOf(previous));
+    }
+
+    private Control PageWorlds()
+    {
+        var p=Page("Welten");
+        var name=new TextBox { Width=285, MaxLength=70, PlaceholderText="Name der Welt" };
+        Button ButtonFor(string caption, Action run)
+        {
+            var b=new Button { Text=caption, AutoSize=true };
+            b.Click+=(_,_)=>run();
+            return b;
+        }
+        void ShowWorld(Settings settings)
+        {
+            try { using var preview=new WorldPreview(settings); preview.ShowDialog(this); }
+            catch(Exception ex) { MessageBox.Show(this,ex.Message,"Vorschau nicht verfügbar"); }
+        }
+        void Stage(SavedWorld world)
+        {
+            ReadValues();
+            world.Load(_s);
+            LoadValues();
+            Changed();
+        }
+        p.Controls.Add(Hint("Eine Welt verbindet das gewählte Szenenmotiv mit Wetter, Tageszeit, Figuren und Sonderszenen. Änderungen werden mit „Übernehmen“ aktiv."));
+        p.Controls.Add(Row(ButtonFor("Aktuelle Auswahl live ansehen",()=>{ReadValues();ShowWorld(_s.Copy());}),
+            ButtonFor("Neon City mit Cybergirl laden",()=>{
+                ReadValues();
+                var sample=_s.Copy();
+                sample.Scene=SceneKind.Cyber;
+                sample.SceneTime=SceneTime.Evening;
+                sample.SantaEnabled=true;
+                sample.SantaCount=1;
+                sample.SantaFigures=(SantaFigures)(Wardrobe.SelectionMarker | 1024);
+                sample.SantaSleigh=sample.FlyingWitch=sample.FlyingPirate=false;
+                sample.Specials=new SpecialScenes(Mask:1<<(SpecialScenes.Items.Length-1));
+                var slot=sample.Costumes.Slot(0);
+                sample.Costumes=sample.Costumes.Update(0,slot with { Motif=Wardrobe.Cyber,
+                    Motion=(slot.Motion ?? FigureMotion.Default) with { Zone=WalkZone.Ground } });
+                Stage(SavedWorld.Capture(sample));
+            })));
+        p.Controls.Add(Section("Aktuelle Auswahl speichern"));
+        p.Controls.Add(Row(name,ButtonFor("Speichern",()=>{
+            string key=name.Text.Trim();
+            if(key.Length==0){name.Focus();return;}
+            if(_s.Worlds.ContainsKey(key) && MessageBox.Show(this,$"„{key}“ ersetzen?","Welten",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+            ReadValues();
+            _s.Worlds[key]=SavedWorld.Capture(_s);
+            RefreshWorlds();
+            worlds.SelectedItem=key;
+            Changed();
+        })));
+        p.Controls.Add(Section("Gespeicherte Welten"));
+        p.Controls.Add(worlds);
+        p.Controls.Add(Row(ButtonFor("Laden",()=>{
+            if(worlds.SelectedItem is string key) Stage(_s.Worlds[key]);
+        }),ButtonFor("Live-Vorschau",()=>{
+            if(worlds.SelectedItem is not string key)return;
+            var copy=_s.Copy();
+            _s.Worlds[key].Load(copy);
+            ShowWorld(copy);
+        }),ButtonFor("Löschen",()=>{
+            if(worlds.SelectedItem is not string key || MessageBox.Show(this,$"„{key}“ löschen?","Welten",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+            _s.Worlds.Remove(key);
+            RefreshWorlds();
+            Changed();
+        })));
+        p.Controls.Add(Hint("Wetter und Tageszeit findest du unter „Szenen“. Den Outfitwechsel stellst du unter „Figuren bearbeiten“ → „Kleidung und Schuhe“ ein. Die Vorschau läuft ohne Ton."));
+        return p;
+    }
+}
+
+internal sealed class WorldPreview : Form
+{
+    private readonly Settings settings;
+    private readonly SantaManager figures = new();
+    private readonly System.Windows.Forms.Timer timer = new() { Interval=42 };
+    private readonly Stopwatch clock = new();
+    private double last;
+    private const int W=960,H=540;
+    private readonly Bitmap frame=new(W,H,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+    private ID3D11Device? device;
+    private SceneRenderer? renderer;
+    private ID3D11Texture2D? staging;
+
+    public WorldPreview(Settings s)
+    {
+        settings=s;
+        Text="Live-Vorschau · "+Scenes.Name(s.Scene);
+        DoubleBuffered=true;
+        StartPosition=FormStartPosition.CenterParent;
+        ClientSize=new Size(W,H);
+        BackColor=Color.Black;
+        KeyPreview=true;
+        KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape)Close();};
+        timer.Tick+=(_,_)=>Invalidate();
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        try
+        {
+            var levels=new[]{FeatureLevel.Level_11_0,FeatureLevel.Level_10_1,FeatureLevel.Level_10_0};
+            if(D3D11.D3D11CreateDevice(IntPtr.Zero,DriverType.Hardware,DeviceCreationFlags.BgraSupport,levels,out device).Failure)
+                D3D11.D3D11CreateDevice(IntPtr.Zero,DriverType.Warp,DeviceCreationFlags.BgraSupport,levels,out device).CheckError();
+            renderer=new SceneRenderer(device!);
+            renderer.EnsureSize(W,H);
+            staging=device!.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm,W,H,1,1,BindFlags.None,ResourceUsage.Staging,CpuAccessFlags.Read));
+            settings.DesktopInactive=false;
+            figures.StartPreview(settings,new Rectangle(0,0,1920,1080));
+            clock.Start();
+            timer.Start();
+        }
+        catch(Exception ex){ Fail(ex); }
+    }
+
+    private void Fail(Exception ex)
+    {
+        timer.Stop();
+        MessageBox.Show(this,ex.Message,"Vorschau nicht verfügbar");
+        Close();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        if(!timer.Enabled || renderer==null || staging==null)return;
+        try
+        {
+            double now=clock.Elapsed.TotalSeconds;
+            if(!renderer.Render(settings.Scene,40+now,settings.SceneTime,0,settings.SceneAnimations.GetValueOrDefault(settings.Scene)))
+                throw new InvalidOperationException("Das Szenenmotiv konnte nicht geladen werden.");
+            var ctx=device!.ImmediateContext;
+            ctx.CopyResource(staging,renderer.Texture!);
+            var map=ctx.Map(staging,0,MapMode.Read);
+            try
+            {
+                using var surface=new Bitmap(W,H,(int)map.RowPitch,frame.PixelFormat,map.DataPointer);
+                using var canvas=Graphics.FromImage(frame);
+                canvas.DrawImageUnscaled(surface,0,0);
+            }
+            finally { ctx.Unmap(staging,0); }
+            using(var g=Graphics.FromImage(frame))
+            {
+                g.SmoothingMode=SmoothingMode.AntiAlias;
+                g.ScaleTransform(.5f,.5f);
+                figures.DrawPreview(g,(float)Math.Min(.15,now-last));
+            }
+            last=now;
+            float k=Math.Min(ClientSize.Width/(float)W,ClientSize.Height/(float)H);
+            e.Graphics.DrawImage(frame,(ClientSize.Width-W*k)/2,(ClientSize.Height-H*k)/2,W*k,H*k);
+        }
+        catch(Exception ex){ Fail(ex); }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if(disposing)
+        {
+            timer.Dispose();figures.Dispose();frame.Dispose();
+            staging?.Dispose();renderer?.Dispose();device?.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+}

@@ -106,6 +106,7 @@ internal sealed class FigureCopyDialog : Form
                 if (replace) slot = slot with { Motif = from };
                 if (behavior.Checked && n < Settings.MaxSantas) slot = slot with { Motion = initial.Slot(source).Motion };
                 if (speed.Checked) slot = slot with { SpeedPercent = initial.Slot(source).SpeedPercent };
+                if (clothing.Checked) slot = slot with { ChangeSeconds = initial.Slot(source).ChangeSeconds };
                 if (size.Checked) slot = slot with { Percent = initial.Slot(source).Percent };
                 if (appearance.Checked || clothing.Checked || proportions.Checked)
                     slot = slot.Dress(to, Transfer(original, from, initial.Outfit(n, to), to));
@@ -170,6 +171,8 @@ internal sealed class FigureCopyDialog : Form
             if (legs) dst = dst with { Legs = src.Legs, LegOffset = src.LegOffset, LegSpacing = src.LegSpacing, Thickness = src.Thickness, Boot = to == Wardrobe.Broom ? src.Boot : dst.Boot };
             if (to == Wardrobe.Broom && legs && women) dst = dst with { Heel = src.Heel };
         }
+        if (to == Wardrobe.Cyber) dst = dst with { AutoBlend=false, TwoPiece=false, Bikini=false,
+            Transparency=0, BlendTenths=null, OutfitBlend=null, OutfitStyle=Math.Clamp(dst.OutfitStyle,0,2) };
         return dst;
     }
 }

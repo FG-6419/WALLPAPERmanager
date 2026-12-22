@@ -5,7 +5,7 @@ namespace WALLPAPERmanager;
 internal sealed partial class CostumeEditor : Form
 {
     public Wardrobe Result { get; private set; }
-    private static readonly string[] Motifs = { "Weihnachtsmann", "Weihnachtsmann", "Weihnachtsfrau", "Weihnachtsfrau", "Weihnachtsfrau", "Schlittenfahrerin", "Hexe", "Hexe auf dem Besen", "Bunny", "Krankenschwester", "Catwoman", "Stewardess", "Waitress", "Piratin", "Policewoman" };
+    private static readonly string[] Motifs = { "Weihnachtsmann", "Weihnachtsmann", "Weihnachtsfrau", "Weihnachtsfrau", "Weihnachtsfrau", "Schlittenfahrerin", "Hexe", "Hexe auf dem Besen", "Bunny", "Krankenschwester", "Catwoman", "Stewardess", "Waitress", "Piratin", "Policewoman", "Cybergirl" };
     private readonly ComboBox figure = List();
     private readonly SantaFigures group;
     private readonly int defaultSize;
@@ -227,7 +227,7 @@ internal sealed partial class CostumeEditor : Form
             if (Number < Settings.MaxSantas)
             {
                 LabelFor("Motiv");
-                int[] ids = { -1, 0, 2, Wardrobe.Witch, Wardrobe.Bunny, Wardrobe.Nurse, Wardrobe.Cat, Wardrobe.Stewardess, Wardrobe.Waitress, Wardrobe.Pirate, Wardrobe.Police };
+                int[] ids = { -1, 0, 2, Wardrobe.Witch, Wardrobe.Bunny, Wardrobe.Nurse, Wardrobe.Cat, Wardrobe.Stewardess, Wardrobe.Waitress, Wardrobe.Pirate, Wardrobe.Police, Wardrobe.Cyber };
                 var motif = List(ids.Select(id => id == -1 ? $"Vorgabe · {Motifs[Wardrobe.DefaultMotif(Number, group)]}" : Motifs[id]).ToArray());
                 motif.SelectedIndex = Math.Max(0, Array.IndexOf(ids, Wardrobe.TypeOf(Slot.Motif)));
                 motif.SelectedIndexChanged += (_, _) =>
@@ -309,6 +309,8 @@ internal sealed partial class CostumeEditor : Form
                 colors.SelectedIndex = 5;
                 return Current with { HairColor = value };
             });
+            if (Index != Wardrobe.Cyber)
+            {
             var hat = new CheckBox { Text = Index == Wardrobe.Pirate ? "Dreispitz anzeigen" : Index == Wardrobe.Waitress ? "Haarreif anzeigen" : Index == Wardrobe.Nurse ? "Haube anzeigen" : Index == Wardrobe.Cat ? "Katzenohren anzeigen" : Index == Wardrobe.Bunny ? "Hasenohren anzeigen" : Witch ? "Hexenhut anzeigen" : "Mütze anzeigen", Checked = c.Hat, AutoSize = true };
             hat.CheckedChanged += (_, _) => Change(Current with { Hat = hat.Checked });
             controls.Controls.Add(hat);
@@ -316,6 +318,7 @@ internal sealed partial class CostumeEditor : Form
             int color = c.HatMode < 0 ? c.ClothColor : c.HatColor;
             Palette(Index == Wardrobe.Pirate ? "Dreispitzfarbe" : Index == Wardrobe.Waitress ? "Haarreiffarbe" : Index == Wardrobe.Nurse ? "Haubenfarbe" : Index is Wardrobe.Bunny or Wardrobe.Cat ? "Ohrenfarbe" : Witch ? "Hutfarbe" : "Mützenfarbe", mode, v => Current with { HatMode = v, HatColor = Current.HatMode < 0 ? color : Current.HatColor },
                 () => Current.HatMode < 0 ? color : Current.HatColor, v => Current with { HatMode = 1, HatColor = v });
+            }
         }
         else if (section.SelectedIndex == 3)
         {
@@ -373,7 +376,14 @@ internal sealed partial class CostumeEditor : Form
             }
             ComboBox? outfit = null;
             bool supportsBikini = Wardrobe.SupportsBikini(Index);
-            if (Index >= 2)
+            var interval = new NumericUpDown { Minimum=0, Maximum=3600, Width=130, Value=Math.Clamp(Slot.ChangeSeconds,0,3600) };
+            LabelFor("Outfitwechsel in Sekunden (0 = aus)");
+            interval.ValueChanged += (_,_) => UpdateSlot(Slot with { ChangeSeconds = (int)interval.Value });
+            controls.Controls.Add(interval);
+            if (Index == Wardrobe.Cyber)
+                Choice("Rüstung", List("Onyx", "Perlmutt", "Neonviolett"), Math.Clamp(c.OutfitStyle,0,2),
+                    v => Current with { OutfitStyle = v, TwoPiece=false, Bikini=false });
+            else if (Index >= 2)
             {
                 outfit = Index == Wardrobe.Police
                     ? List("Langarmhemd", "Poloshirt", "Einsatzweste", "Mit Dekolleté", "Dessous I · Corsage", "Knotenbluse mit Faltenrock", "Dessous II · Zweiteiler")
@@ -402,16 +412,16 @@ internal sealed partial class CostumeEditor : Form
                     HatColor = Current.HatMode < 0 ? Current.ClothColor : Current.HatColor });
             Choice("Stoff", List("Original", "Matt", "Glänzend", "Leder", "Latex", "Samt", "Spitze", "Satin", "Metallic"), c.Fabric, v => Current with { Fabric = v });
             var auto = new CheckBox { Text = "Automatisch bei Bewegung überblenden", AutoSize = true, Checked = c.AutoBlend };
-            if (Index >= 2) controls.Controls.Add(auto);
+            if (Index >= 2 && Index != Wardrobe.Cyber) controls.Controls.Add(auto);
             auto.CheckedChanged += (_, _) =>
             {
                 var next = Current with { AutoBlend = auto.Checked };
                 Change(auto.Checked && next.FineBlend(Index) == 0 ? next.WithBlend(Index, 1000) : next);
                 Populate();
             };
-            if (Index >= 2 && c.AutoBlend && SantaArt.Textures.CanBlend(Index, c))
+            if (Index >= 2 && Index != Wardrobe.Cyber && c.AutoBlend && SantaArt.Textures.CanBlend(Index, c))
                 Slider("Überblendgeschwindigkeit", c.BlendSpeed, 10, v => Current with { BlendSpeed = v }, 300);
-            Slider(c.AutoBlend ? "Maximale Transparenz" : "Transparenz der Kleidung", c.FineBlend(Index), 0,
+            if (Index != Wardrobe.Cyber) Slider(c.AutoBlend ? "Maximale Transparenz" : "Transparenz der Kleidung", c.FineBlend(Index), 0,
                 v => Current.WithBlend(Index, v), 1000);
             if (outfit != null)
             {

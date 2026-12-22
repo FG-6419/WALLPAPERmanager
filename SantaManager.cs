@@ -59,13 +59,27 @@ internal sealed class SantaManager : IDisposable
     }
 
     /// <summary>Figuren passend zu den Einstellungen und Bildschirmen anlegen; ohne Änderung passiert nichts.</summary>
+    private Rectangle? previewArea;
+    public void StartPreview(Settings s, Rectangle area)
+    {
+        previewArea = area;
+        Apply(s);
+    }
+
+    public void DrawPreview(Graphics output, float dt)
+    {
+        foreach (var f in _figures) f.Output = output;
+        try { Advance(dt); }
+        finally { foreach (var f in _figures) f.Output = null; }
+    }
+
     public void Apply(Settings s)
     {
         int expected = Expected(s);
         if (expected == 0) { Clear(); return; }
-        var owner = DesktopOwner();
+        var owner = previewArea.HasValue ? new IntPtr(1) : DesktopOwner();
         if (owner == IntPtr.Zero) { Clear(); Log.Write("Figuren: Desktop nicht gefunden"); return; }
-        var areas = (s.AllMonitors ? Screen.AllScreens : new[] { Screen.PrimaryScreen! }).Select(x => x.WorkingArea).ToArray();
+        var areas = previewArea is Rectangle bounds ? new[]{bounds} : (s.AllMonitors ? Screen.AllScreens : new[] { Screen.PrimaryScreen! }).Select(x => x.WorkingArea).ToArray();
         var costumes = s.Costumes ?? new();
         var options = s.Specials ?? new();
         string key = $"{options}|{System.Text.Json.JsonSerializer.Serialize(costumes)}|{owner}|{s.SantaEnabled}|{s.FlyingPirate}|{s.FlyingWitch}|{s.SantaCount}|{s.SantaSleigh}|{s.SantaSize}|{s.SantaFigures}|{s.SantaNames}|{string.Join(";", areas)}";
@@ -88,22 +102,25 @@ internal sealed class SantaManager : IDisposable
             var outfit = costumes.Outfit(number, motif);
             int size = costumes.Size(number, s.SantaSize);
             float speed = costumes.Slot(number).SpeedFactor(number < Settings.MaxSantas ? 100 : options.Speed);
-            var keyPair = (motif, outfit, outfit.AutoBlend ? number : -1);
+            var keyPair = (motif, outfit, outfit.AutoBlend || costumes.Slot(number).ChangeSeconds > 0 ? number : -1);
             if (!_textures.TryGetValue(keyPair, out var images)) _textures[keyPair] = images = new();
             if (number >= Settings.MaxSantas)
-                Add(new Flight(areas, size, motif, playlist) { Name = costumes.Name(number, s.SantaFigures, names), Outfit = outfit, Textures = images, SpeedFactor = speed });
+                Add(number, new Flight(areas, size, motif, playlist) { Name = costumes.Name(number, s.SantaFigures, names), Outfit = outfit, Textures = images, SpeedFactor = speed });
             else
-                Add(new Walker(areas, size, motif < 2 ? -1 : motif - 2, motif == 1,
+                Add(number, new Walker(areas, size, motif < 2 ? -1 : motif - 2, motif == 1,
                     costumes.Name(number, s.SantaFigures, names), delay: number == 0 ? 0 : 0.5f + number * Math.Min(3f, 18f / count))
                     { Outfit = outfit, Textures = images, SpeedFactor = speed, Motion = costumes.Slot(number).Motion ?? FigureMotion.Default });
         }
         _retryAfter = _figures.Count == expected ? 0 : Environment.TickCount64 + 5000;
-        UpdateTimer();
+        if (!previewArea.HasValue) UpdateTimer();
 
-        void Add(Figure f)
+        void Add(int number, Figure f)
         {
-            if (f.Create(owner))
+            f.Preview = previewArea.HasValue;
+            if (f.Preview || f.Create(owner))
             {
+                int id = costumes.Motif(number, s.SantaFigures);
+                f.ConfigureOutfits(id,costumes.Slot(number).ChangeSeconds,costumes);
                 _figures.Add(f);
                 if (f is Flight flight) playlist.Members.Add(flight);
             }
@@ -144,11 +161,18 @@ internal sealed class SantaManager : IDisposable
         double now = _clock.Elapsed.TotalSeconds;
         float dt = (float)Math.Min(0.1, now - _last);   // nach Aussetzern nicht springen
         _last = now;
+        Advance(dt);
+    }
+
+    private void Advance(float dt)
+    {
+        double now = _clock.Elapsed.TotalSeconds;
         try
         {
             foreach (var f in _figures)
             {
                 f.ReduceRedraws = _reduceRedraws;
+                f.UpdateOutfit(dt);
                 f.Step(dt);
             }
             for (int i = 0; i < _figures.Count; i++)
@@ -161,7 +185,7 @@ internal sealed class SantaManager : IDisposable
             if (_renderMs > 11) _reduceRedraws = true;
             else if (_renderMs < 4) _reduceRedraws = false;
         }
-        catch (Exception ex) { DrawingFailed(ex); }
+        catch (Exception ex) when (!previewArea.HasValue) { DrawingFailed(ex); }
     }
 
     private void DrawingFailed(Exception ex)
@@ -214,7 +238,44 @@ internal sealed class SantaManager : IDisposable
         protected Rectangle Area;      // Bildschirm, auf dem die Figur gerade unterwegs ist
         public bool ReduceRedraws { get; set; }
         public float SpeedFactor { get; init; } = 1;
-        public Costume Outfit { get; init; } = new();
+        public bool Preview;
+        public Graphics? Output;
+        public Costume Outfit { get; set; } = new();
+        private Costume[] looks = Array.Empty<Costume>();
+        private float untilChange;
+        private int interval, look;
+
+        public void ConfigureOutfits(int id, int seconds, Wardrobe wardrobe)
+        {
+            if (seconds <= 0) return;
+            untilChange = interval = Math.Clamp(seconds,1,3600);
+            var variants = new List<Costume>{Outfit};
+            if (wardrobe.Templates != null)
+                foreach (var template in wardrobe.Templates.Values)
+                    if (template.Motif == id && template.Outfits?.TryGetValue(id,out var item) == true)
+                        variants.Add(Outfit with { OutfitStyle=item.OutfitStyle, ClothMode=item.ClothMode,
+                            ClothColor=item.ClothColor, Fabric=item.Fabric, Corset=item.Corset, TwoPiece=item.TwoPiece,
+                            Bikini=item.Bikini, BootMode=item.BootMode, BootColor=item.BootColor, BootMetallic=item.BootMetallic,
+                            Stockings=item.Stockings, Tint=item.Tint, Shoe=item.Shoe });
+            if (variants.Distinct().Count()==1)
+            {
+                if (id >= Wardrobe.Nurse)
+                    for (int i=0;i<3;i++) variants.Add(Outfit with { OutfitStyle=i, TwoPiece=false, Bikini=false,
+                        ClothMode=0, Transparency=0, OutfitBlend=null, BlendTenths=null, AutoBlend=false });
+                else
+                    foreach (var color in new[]{Color.DarkRed,Color.MidnightBlue,Color.DarkGreen,Color.Indigo})
+                        variants.Add(Outfit with { ClothMode=1, ClothColor=color.ToArgb() });
+            }
+            looks = variants.Distinct().ToArray();
+        }
+
+        public void UpdateOutfit(float dt)
+        {
+            if (looks.Length < 2 || (untilChange -= dt) > 0) return;
+            untilChange = interval;
+            look = (look + Rnd.Next(1,looks.Length)) % looks.Length;
+            Outfit = looks[look];
+        }
         public required SantaArt.Textures Textures { get; init; }
         protected float K = 1;         // Größe × DPI
         protected float MovingTime;
@@ -259,6 +320,7 @@ internal sealed class SantaManager : IDisposable
         protected void PickArea()
         {
             Area = Areas[Rnd.Next(Areas.Length)];
+            if (Preview) { K = _size; return; }
             float dpi = 96;
             try
             {
@@ -309,6 +371,17 @@ internal sealed class SantaManager : IDisposable
         /// <param name="everyFrame">false: Bei hoher Last die Pose nur jedes zweite Mal neu zeichnen, dazwischen nur das Fenster verschieben (halbe Last).</param>
         protected void Present(float x, float y, float facing, float angle, bool everyFrame, Action<Graphics> draw)
         {
+            if (Output is { } g)
+            {
+                var state = g.Save();
+                g.TranslateTransform(x+_units.Width*K/2,y+_units.Height*K/2);
+                g.ScaleTransform(K*MathF.CopySign(Math.Max(.12f,Math.Abs(facing)),facing),K);
+                g.RotateTransform(angle);
+                g.TranslateTransform(-_units.Width/2,-_units.Height/2);
+                draw(g);
+                g.Restore(state);
+                return;
+            }
             if (_g == null || !Alive) return;
             _skip = !_skip;
             if (ReduceRedraws && !everyFrame && _skip && _shown)
@@ -608,7 +681,7 @@ internal sealed class SantaManager : IDisposable
             if (_cuePending && (_dir > 0 ? mid >= 0 : mid <= 1))
             {
                 _cuePending = false;
-                SceneCue.Play(_motif, options.Volume);
+                if (!Preview) SceneCue.Play(_motif, options.Volume);
             }
             _wave = Toward(_wave, _waves && mid is > 0.35f and < 0.65f ? 1 : 0, dt * 3);
             float y = _y0 + MathF.Sin(_t * _freq * 2) * _amp;
@@ -620,6 +693,8 @@ internal sealed class SantaManager : IDisposable
                 y = Area.Bottom - (SantaArt.SpecialSize.Height - 6) * K;
                 angle = 0;
             }
+            if (_motif == Wardrobe.Cyber)
+                y = Math.Min(y, Area.Top + Math.Max(0, Area.Height*.65f - 156*K));
             if (_motif == Wardrobe.Cat)
             {
                 y = Area.Top;

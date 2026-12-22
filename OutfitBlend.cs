@@ -13,7 +13,7 @@ internal static partial class SantaArt
         private PointF[,]? motion;
 
         internal static bool CanBlend(int id, Costume style) =>
-            id >= 2 && !style.Bikini && (!style.TwoPiece || Wardrobe.SupportsBikini(id));
+            id >= 2 && id != Wardrobe.Cyber && !style.Bikini && (!style.TwoPiece || Wardrobe.SupportsBikini(id));
 
         // Beide Ansichten bleiben beim Ziehen im Cache. Die Mischung erfolgt
         // mit vormultipliziertem Alpha, damit keine dunklen Ränder entstehen.
