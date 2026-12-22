@@ -361,6 +361,8 @@ internal sealed partial class CostumeEditor : Form
                 Change(auto.Checked && next.FineBlend(Index) == 0 ? next.WithBlend(Index, 1000) : next);
                 Populate();
             };
+            if (Index >= 2 && c.AutoBlend && SantaArt.Textures.CanBlend(Index, c))
+                Slider("Überblendgeschwindigkeit", c.BlendSpeed, 10, v => Current with { BlendSpeed = v }, 300);
             Slider(c.AutoBlend ? "Maximale Transparenz" : "Transparenz der Kleidung", c.FineBlend(Index), 0,
                 v => Current.WithBlend(Index, v), 1000);
             if (outfit != null)

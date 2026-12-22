@@ -15,7 +15,7 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     bool Clinic = false, bool Burgundy = false, int LegOffset = 0, bool TwoPiece = false,
     [property: System.Text.Json.Serialization.JsonPropertyName("Unclothed")] bool Bikini = false,
     [property: System.Text.Json.Serialization.JsonPropertyName("ComicTransparency")] int? OutfitBlend = null,
-    int LegSpacing = 0, int HeelType = -1, int? BootLength = null, int? BlendTenths = null, bool AutoBlend = false)
+    int LegSpacing = 0, int HeelType = -1, int? BootLength = null, int? BlendTenths = null, bool AutoBlend = false, int BlendSpeed = 100)
 {
     internal const int MaxLegOffset = 20;
     internal int HorizontalOffset => Math.Clamp(LegOffset, -MaxLegOffset, MaxLegOffset);
@@ -34,9 +34,9 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
     public Costume AtTime(int id, float seconds)
     {
         if (!AutoBlend || !SantaArt.Textures.CanBlend(id, this)) return this;
-        // 30 Sekunden pro Richtung. Nur bei sichtbaren Änderungen neu mischen.
+        // Bei 100 % dauert eine Richtung 30 Sekunden. Nur bei sichtbaren Änderungen neu mischen.
         int max = FineBlend(id);
-        float fraction = .5f - .5f * MathF.Cos(seconds * MathF.PI / 30);
+        float fraction = .5f - .5f * MathF.Cos(seconds * (Math.Clamp(BlendSpeed, 10, 300) / 100f) * MathF.PI / 30);
         int steps = Math.Max(1, (max + 4) / 5);
         return WithBlend(id, (int)MathF.Round(MathF.Round(fraction * steps) * max / steps));
     }
