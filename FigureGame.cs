@@ -15,67 +15,6 @@ internal sealed partial class FigureGame(int effect) : IDisposable
         public float Cooldown;
     }
 
-    private sealed class Burst(Fx kind, Target target, PointF hit)
-    {
-        public float Age;
-        public bool Draw(Graphics g, float dt)
-        {
-            Age += dt;
-            if (Age >= 1) return false;
-            float t = Age;
-            int alpha = (int)(255*Math.Min(1, (1-t)*2));
-            using var brush = new SolidBrush(Color.White);
-            for (int i=0; i<36; i++)
-            {
-                float a = i*2.4f, r = (45+i%7*32)*t;
-                float dx = MathF.Cos(a)*r, dy = MathF.Sin(a)*r;
-                float x = hit.X+dx, y = hit.Y+dy+170*t*t;
-                if (kind == Fx.Puzzle)
-                {
-                    float w = target.Image.Width/(6f*target.Density), h = target.Image.Height/(6f*target.Density);
-                    float u = i%6*w, v = i/6*h;
-                    var state = g.Save();
-                    g.TranslateTransform(target.Origin.X+u+w/2+dx,target.Origin.Y+v+h/2+dy+900*t*t);
-                    g.RotateTransform(55*dx/100);
-                    g.ScaleTransform(1-t*t,1-t*t);
-                    g.DrawImage(target.Image,new RectangleF(-w/2,-h/2,w,h),new RectangleF(u*target.Density,v*target.Density,w*target.Density,h*target.Density),GraphicsUnit.Pixel);
-                    g.Restore(state);
-                    continue;
-                }
-                if (kind == Fx.Smoke)
-                {
-                    float size = 28+80*t;
-                    brush.Color = Color.FromArgb(alpha/4,i%2==0 ? Color.MediumPurple : Color.Indigo);
-                    g.FillEllipse(brush,x-size/2,hit.Y+dy*.6f-155*t-size/2,size,size);
-                }
-                else if (kind == Fx.Gold)
-                {
-                    float w = 3+16*Math.Abs(MathF.Cos(a+t*16));
-                    brush.Color = Color.FromArgb(alpha,Color.DarkOrange);
-                    g.FillEllipse(brush,x,y-80*t,w,21);
-                    brush.Color = Color.FromArgb(alpha,Color.Gold);
-                    g.FillEllipse(brush,x,y-80*t,w*.83f,18);
-                }
-                else if (kind == Fx.Pixels)
-                {
-                    brush.Color = Color.FromArgb(alpha,i%2==0 ? Color.Cyan : Color.DeepPink);
-                    g.FillRectangle(brush,x,hit.Y+dy,13,13);
-                }
-                else if (kind == Fx.Boom)
-                {
-                    brush.Color = Color.FromArgb(alpha,i%2==0 ? Color.OrangeRed : Color.Yellow);
-                    g.FillPolygon(brush,new PointF[]{new(x,hit.Y+dy),new(x-dx*.65f-8,hit.Y+dy*.35f),new(x-dx*.65f+8,hit.Y+dy*.35f+10)});
-                }
-                else
-                {
-                    brush.Color = Color.FromArgb(alpha,kind==Fx.Hearts ? Color.HotPink : kind==Fx.Snow ? Color.White : Color.Gold);
-                    g.DrawString(kind==Fx.Hearts ? "♥" : kind==Fx.Snow ? "❄" : "★",SystemFonts.DefaultFont,brush,x,y);
-                }
-            }
-            return true;
-        }
-    }
-
     private readonly Dictionary<object,Target> targets = new();
     private readonly List<Target> visible = new();
     private readonly List<Burst> bursts = new();
@@ -84,7 +23,8 @@ internal sealed partial class FigureGame(int effect) : IDisposable
     private int hits, shots;
     public float PixelScale = 1;
     public int Volume;
-    public bool Muted;
+    private readonly GameAudio audio = new();
+    public bool Muted { get => audio.Muted; set => audio.Muted = value; }
 
     public void BeginFrame(float dt)
     {
@@ -155,7 +95,7 @@ internal sealed partial class FigureGame(int effect) : IDisposable
             hits++;
             break;
         }
-        if (!Muted && Volume > 0) PlayShot(sound, Volume);
+        if (!Muted && Volume > 0) audio.Play(sound, Volume, x/960f-1);
     }
 
     public void Paint(Graphics g)
@@ -169,6 +109,7 @@ internal sealed partial class FigureGame(int effect) : IDisposable
 
     public void Dispose()
     {
+        audio.Dispose();
         font.Dispose();
         foreach (var t in targets.Values) t.Image.Dispose();
         targets.Clear();
