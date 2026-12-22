@@ -15,6 +15,39 @@ public enum SceneKind { None, Aurora, Mountains, Ocean, Clouds, Flow, Diner, Hos
 /// <summary>Tageszeit der Szenen: nach der Uhr (Sonnenstand) oder fest.</summary>
 public enum SceneTime { Auto, Morning, Day, Evening, Night }
 
+public sealed record SceneAnimation(int Speed = 100, int Frequency = 100)
+{
+    internal static readonly SceneAnimation Default = new();
+    internal float Rate => Math.Clamp(Speed, 10, 300) / 100f;
+    internal float Density => Math.Clamp(Frequency, 0, 300) / 100f;
+
+    internal static int Period(SceneKind kind) => kind switch
+    {
+        SceneKind.Ocean => 100, SceneKind.Diner => 13, SceneKind.Hospital => 42,
+        SceneKind.Gotham => 35, SceneKind.Alley => 17, SceneKind.Christmas => 23,
+        _ => 0
+    };
+
+    // Maximal drei gleichzeitige Durchfahrten, damit langsame Objekte nicht überlappen.
+    internal float Events(SceneKind kind) => kind == SceneKind.Christmas ? Density : Math.Min(Density, 3 * Rate);
+
+    internal string Description(SceneKind kind)
+    {
+        string effect = kind switch
+        {
+            SceneKind.Ocean => "Piratenschiff", SceneKind.Diner => "Oldtimer",
+            SceneKind.Hospital => "Yacht", SceneKind.Gotham => "Hubschrauber",
+            SceneKind.Alley => "Taxi", SceneKind.Christmas => "Schneefall und Sternschnuppen bei Nacht",
+            SceneKind.Cabin => "Wolken vor den Fenstern", SceneKind.Witch => "Glühwürmchen",
+            _ => "Lichtschimmer und schwebende Partikel"
+        };
+        if (Density == 0) return $"{effect} aus. Die Grundanimation läuft weiter.";
+        if (Period(kind) == 0) return $"Die Häufigkeit regelt die Dichte der Effekte ({effect}).";
+        return $"{effect} · etwa alle {Period(kind) / Events(kind):0.#} s" +
+            (Events(kind) < Density ? " (Abstand bei niedrigem Tempo begrenzt)" : "");
+    }
+}
+
 internal static class Scenes
 {
     public static readonly SceneKind[] All = { SceneKind.Ocean, SceneKind.Christmas, SceneKind.Witch, SceneKind.Lounge, SceneKind.Hospital, SceneKind.Gotham, SceneKind.Cabin, SceneKind.Diner, SceneKind.Alley };
@@ -87,6 +120,7 @@ internal sealed class SceneRenderer : IDisposable
     {
         public float ResX, ResY, Time, SunElev;
         public float SunX, Seed, Morning, World;
+        public float Cycle, Gap, Density, Padding;
     }
 
     private static readonly ConcurrentDictionary<string, byte[]?> Bytecode = new();
@@ -158,7 +192,7 @@ internal sealed class SceneRenderer : IDisposable
     }
 
     /// <summary>Zeichnet die Szene; false, wenn der Shader nicht übersetzt werden konnte.</summary>
-    public bool Render(SceneKind kind, double time, SceneTime sceneTime, float seed = 0)
+    public bool Render(SceneKind kind, double time, SceneTime sceneTime, float seed = 0, SceneAnimation? animation = null)
     {
         if (_tex == null || kind == SceneKind.None) return false;
         kind = Scenes.Resolve(kind);
@@ -180,10 +214,22 @@ internal sealed class SceneRenderer : IDisposable
         }
 
         var sun = Scenes.Sun(sceneTime, DateTime.Now);
+        var anim = animation ?? SceneAnimation.Default;
+        int period = SceneAnimation.Period(kind);
+        float events = anim.Events(kind);
+        double offset = kind switch
+        {
+            SceneKind.Ocean => .064, SceneKind.Hospital => .25, SceneKind.Gotham => .15,
+            SceneKind.Diner or SceneKind.Alley => .04, _ => 0
+        };
+        if (period > 0 && kind is not (SceneKind.Ocean or SceneKind.Christmas)) offset += seed * 17 / period;
+        double cycle = period == 0 ? 0 : time * events / period + offset;
         var p = new Params
         {
             ResX = _w, ResY = _h,
-            Time = (float)(time % 20000.0),   // Gleitkomma-Genauigkeit der Rauschfunktionen
+            Cycle = (float)(cycle - 2 * Math.Floor(cycle / 2)),
+            Gap = events > 0 ? anim.Rate / events : 0, Density = anim.Density,
+            Time = (float)(time * anim.Rate % 20000.0),   // Gleitkomma-Genauigkeit der Rauschfunktionen
             SunElev = sun.Elev, SunX = sun.X, Morning = sun.Morning ? 1 : 0, Seed = seed, World = (int)kind,
         };
         _ctx.UpdateSubresource(in p, _cb!);
@@ -315,6 +361,10 @@ cbuffer P : register(b0)
     float Seed;
     float Morning;   // 1 = Vormittag
     float World;
+    float Cycle;
+    float Gap;
+    float Density;
+    float Padding;
 };
 
 struct V2P { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
@@ -541,10 +591,10 @@ float3 Castle(float3 c,float2 p,float aspect)
 
 // Die Periode teilt den Zeitzyklus der Szene. Der Rücksprung liegt
 // hinter dem rechten Rand, der Neubeginn links hinter dem Schloss.
-float3 Privateer(float3 sea,float2 p,float aspect)
+float3 Privateer(float3 sea,float2 p,float aspect,float phase)
 {
     float size=min(.38,aspect*.244);
-    float phase=frac(Time/100+.064);
+    if (phase>=1) return sea;
     float x=lerp(-size*.59,aspect+size*.99,phase);
     float swell=sin(Time*1.16+1.4*x);
     float heave=.006*swell+.002*sin(Time*2.07);
@@ -616,7 +666,13 @@ float4 PS_Ocean(V2P i) : SV_Target
     }
     // Warmes Streulicht im Dunst über dem Horizont.
     c=lerp(c,SkyColor(.08)+Lamp()*.12,Bell((p.y-h)*17)*.38*GoldF());
-    c=Privateer(c,p,aspect);
+    if (Gap>0)
+    {
+        float phase = frac(Cycle)*Gap;
+        c=Privateer(c,p,aspect,phase);
+        if (Gap<1) c=Privateer(c,p,aspect,phase+Gap);
+        if (Gap<.5) c=Privateer(c,p,aspect,phase+2*Gap);
+    }
     c=Castle(c,p,aspect);
     // Zwei zerklüftete Klippen mit bewegtem Schaum am Fuß.
     [unroll] for(int k=0;k<2;k++)
@@ -754,14 +810,11 @@ float3 worldLighting(float3 c, float2 uv, float bright, float warm, float sky)
 
 // Objektkoordinaten relativ zur Fahrzeugbreite, Ursprung unten in der Mitte.
 // Die vier Ausschnitte teilen sich eine Textur mit vormultipliziertem Alpha.
-float3 traffic(float3 scene, float2 uv, float night)
+float3 vehicle(float3 scene, float2 uv, float night, float u, float dir)
 {
     float t = Time + Seed*17;
     bool diner = World==6, boat = World==7, heli = World==10;
-    float period = diner ? 13 : boat ? 42 : heli ? 35 : 17;
-    float trip = t/period + (boat?.25:heli?.15:.04);
-    float dir = frac(trip*.5)<.5 ? 1 : -1;
-    float u = frac(trip);
+    if (u>=1) return scene;
     float x, y, width, mask = 1;
     float4 rect;
     if (diner)
@@ -870,6 +923,18 @@ float3 traffic(float3 scene, float2 uv, float night)
     return lerp(scene,c,mask);
 }
 
+float3 traffic(float3 scene, float2 uv, float night)
+{
+    if (Gap<=0) return scene;
+    float u = frac(Cycle)*Gap;
+    // Bei dichtem Verkehr alle Fahrzeuge in derselben Spur in eine Richtung bewegen.
+    float dir = Gap<1 || Cycle<1 ? 1 : -1;
+    scene = vehicle(scene,uv,night,u,dir);
+    if (Gap<1) scene = vehicle(scene,uv,night,u+Gap,dir);
+    if (Gap<.5) scene = vehicle(scene,uv,night,u+2*Gap,dir);
+    return scene;
+}
+
 float4 PS_World(V2P i) : SV_Target
 {
     float aspect = (Res.x/Res.y)/(1672.0/941.0);
@@ -906,19 +971,20 @@ float4 PS_World(V2P i) : SV_Target
     {
         c += float3(1,.7,.25)*warm*bright*(.43*twinkle+.08*shimmer);
         c += float3(1,.69,.22)*glowAt(uv,float2(.18,.06),float2(.05,.085))*(.2+.16*sin(2*t));
-        float meteor = frac(t/23)*12;
+        float meteor = Gap>0 ? frac(Cycle)*max(1,12*Gap) : 12;
         float2 d = uv-float2(.35+meteor*.43,.01+meteor*.14);
         c += nightLights*float3(.8,.9,1)*Bell((d.y-.326*d.x)*600)*Bell(d.x*19)*step(d.x,0)*(1-smoothstep(.75,1,meteor));
-        float snow = dust(p,26,float2(.018,.056),.06,1.3)*.65
-                   + dust(p,14,float2(.027,.10),.049,1.4)*.83
-                   + dust(p,6,float2(.05,.17),.04,1.3)*.72;
-        c = lerp(c,float3(.96,.98,1),saturate(snow));
+        float count = sqrt(max(.01,Density));
+        float snow = dust(p,26*count,float2(.018,.056),.06,1.3)*.65
+                   + dust(p,14*count,float2(.027,.10),.049,1.4)*.83
+                   + dust(p,6*count,float2(.05,.17),.04,1.3)*.72;
+        c = lerp(c,float3(.96,.98,1),saturate(snow)*step(.001,Density));
     }
     else if (World == 9)
     {
         float sky = outside;
         float clouds = fbm3(float2((abs(uv.x-.5)+t*.048)*13,uv.y*47));
-        c = lerp(c,lerp(float3(1,.97,.94),float3(.14,.20,.32),NightF()),sky*.65*smoothstep(.32,.68,clouds));
+        c = lerp(c,lerp(float3(1,.97,.94),float3(.14,.20,.32),NightF()),sky*.65*min(1,Density)*smoothstep(.32,.68,clouds+.1*(Density-1)));
         c += float3(1,.83,.57)*(.045+.044*sin(t*1.1+uv.y*7))*abs(uv.x-.5)*3;
     }
     // Gotham und Hinterhof: Regen, nasse Reflexe, wandernde Lichtkegel bzw. Blaulicht.
@@ -950,7 +1016,8 @@ float4 PS_World(V2P i) : SV_Target
         float fog = fbm3(float2(p.x*6+t*.26,p.y*14-t*.13));
         c += float3(.42,.34,.72)*fog*Bell((uv.y-.67)*9)*.42;
         c += warm*bright*(.14+.09*shimmer);
-        c += float3(.22,1,.79)*(dust(p,6,float2(.014,-.032),.041,1)+.52*dust(p,10,float2(-.021,-.026),.029,1));
+        float count = sqrt(max(.01,Density));
+        c += step(.001,Density)*float3(.22,1,.79)*(dust(p,6*count,float2(.014,-.032),.041,1)+.52*dust(p,10*count,float2(-.021,-.026),.029,1));
     }
     else
     {
@@ -958,9 +1025,9 @@ float4 PS_World(V2P i) : SV_Target
         float2 tower = uv-float2(.252,.17);
         float shaft = tower.y+.018-abs(tower.x)*(.32+.45*sin(t*.54));
         c += float3(1,.81,.52)*nightLights*.32*Bell(shaft/(.004+.08*abs(tower.x)))*outside;
-        float glint = Bell((uv.x-.53-.45*sin(.47*t)+uv.y*.14)*15);
+        float glint = step(.001,Density)*Bell((uv.x-.53-.45*sin(.47*t*Density)+uv.y*.14)*15);
         c += float3(1,.67,.28)*glint*(.06+.21*bright);
-        c += float3(1,.75,.39)*dust(p,7,float2(.006,-.025),.029,1)*.52;
+        c += step(.001,Density)*float3(1,.75,.39)*dust(p,7*sqrt(max(.01,Density)),float2(.006,-.025),.029,1)*.52;
     }
     return float4(saturate(c),1);
 }

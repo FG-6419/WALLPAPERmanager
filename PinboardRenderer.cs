@@ -62,6 +62,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     private ID2D1Bitmap1? _sceneBitmap;
     private bool _sceneFailed;
     private SceneTime _sceneTime;
+    private Dictionary<SceneKind, SceneAnimation> _animations;
     private double _sceneClock = 40;   // Sekunden Szenenzeit (läuft nur, solange nicht pausiert)
     private long _sceneLast;
     private readonly Dictionary<Guid, Slot> _slots = new();
@@ -81,6 +82,7 @@ internal sealed class PinboardRenderer : IWallpaperSurface
         _volume = s.Volume;
         _fps = Math.Clamp(s.PinboardFps, 10, 60);
         _sceneTime = s.SceneTime;
+        _animations = new(s.SceneAnimations);
     }
 
     public bool Start()
@@ -149,7 +151,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
     public void ApplySettings(Settings s)
     {
         bool mute = s.Mute; double vol = s.Volume; var st = s.SceneTime;
-        Post(() => { _mute = mute; _volume = vol; _sceneTime = st; _dirty = true; foreach (var sl in _slots.Values) sl.ApplyAudio(); });
+        var animations = new Dictionary<SceneKind, SceneAnimation>(s.SceneAnimations);
+        Post(() => { _mute = mute; _volume = vol; _animations = animations; _sceneTime = st; _dirty = true; foreach (var sl in _slots.Values) sl.ApplyAudio(); });
     }
     public void Next() => Post(() => { foreach (var sl in _slots.Values) if (!sl.Frozen) sl.Advance(); _dirty = true; });
 
@@ -469,7 +472,8 @@ internal sealed class PinboardRenderer : IWallpaperSurface
                     new PixelFormat(Format.B8G8R8A8_UNorm, AlphaMode.Ignore), 96, 96, BitmapOptions.None));
             }
             float seed = (_bounds.X + _bounds.Y) * 0.0137f;   // weitere Monitore zeigen eine andere Ansicht
-            if (_scene.Render(_layout.BackgroundScene, _sceneClock, _sceneTime, seed)) return true;
+            var kind = Scenes.Resolve(_layout.BackgroundScene);
+            if (_scene.Render(kind, _sceneClock, _sceneTime, seed, _animations.GetValueOrDefault(kind))) return true;
         }
         catch (Exception ex) { Log.Write("Szene: " + ex.Message); }
         _sceneFailed = true;   // nicht bei jedem Bild erneut versuchen; Farbe/Bild bleibt sichtbar

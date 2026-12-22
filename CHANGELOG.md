@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.097 · 2026-12-22 17:02
+
+- Geschwindigkeit und Häufigkeit der Hintergrundanimationen je Szene einstellen und einzeln zurücksetzen.
+
 ## 1.0.096 · 2026-12-22 16:52
 
 - Vorbeifahrender Oldtimer und New Yorker Taxi, Hubschrauber über Gotham und eine Yacht vor dem Krankenzimmer.

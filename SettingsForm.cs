@@ -336,6 +336,49 @@ internal sealed class SettingsForm : Form
         return p;
     }
 
+    private readonly TrackBar _sceneSpeed = AnimationBar(10);
+    private readonly TrackBar _sceneFrequency = AnimationBar(0);
+    private readonly Label _speedText = new() { AutoSize = true };
+    private readonly Label _frequencyText = new() { AutoSize = true };
+    private readonly Label _sceneEffect = Hint("");
+    private bool _readingAnimation;
+
+    private static TrackBar AnimationBar(int min) => new()
+    {
+        Minimum = min, Maximum = 300, Value = 100, Width = 285, TickFrequency = 50, LargeChange = 10,
+        AutoSize = false, Height = 32
+    };
+
+    private void ReadAnimation()
+    {
+        if (_cmbScene.SelectedIndex < 0) return;
+        var kind = Scenes.All[_cmbScene.SelectedIndex];
+        var a = _s.SceneAnimations.GetValueOrDefault(kind) ?? SceneAnimation.Default;
+        _readingAnimation = true;
+        _sceneSpeed.Value = Math.Clamp(a.Speed, 10, 300);
+        _sceneFrequency.Value = Math.Clamp(a.Frequency, 0, 300);
+        _readingAnimation = false;
+        AnimationLabels(kind, a);
+    }
+
+    private void AnimationLabels(SceneKind kind, SceneAnimation a)
+    {
+        _speedText.Text = $"{_sceneSpeed.Value} %";
+        _frequencyText.Text = _sceneFrequency.Value == 0 ? "Aus" : $"{_sceneFrequency.Value} %";
+        _sceneEffect.Text = a.Description(kind);
+    }
+
+    private void EditAnimation()
+    {
+        if (_readingAnimation || _loading || _cmbScene.SelectedIndex < 0) return;
+        var kind = Scenes.All[_cmbScene.SelectedIndex];
+        var a = new SceneAnimation(_sceneSpeed.Value, _sceneFrequency.Value);
+        if (a == SceneAnimation.Default) _s.SceneAnimations.Remove(kind);
+        else _s.SceneAnimations[kind] = a;
+        AnimationLabels(kind, a);
+        Changed();
+    }
+
     private Control PageScenes()
     {
         var p = Page("Szenen");
@@ -344,6 +387,19 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(Section("Motiv"));
         p.Controls.Add(Row(new Label { Text = "Szene:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _cmbScene));
         p.Controls.Add(Hint("Gilt, wenn unter „Allgemein“ die Szene gewählt ist. Eine Szene kann auch Hintergrund einer Pinwand sein (Pinwand-Editor → Hintergrund)."));
+        p.Controls.Add(Section("Animation der gewählten Szene"));
+        void AddSlider(string title, TrackBar bar, Label value)
+        {
+            p.Controls.Add(Row(new Label { Text = title, Width = 132, Margin = new Padding(3,5,0,0) }, bar, value));
+            bar.ValueChanged += (_, _) => EditAnimation();
+        }
+        AddSlider("Geschwindigkeit", _sceneSpeed, _speedText);
+        AddSlider("Häufigkeit", _sceneFrequency, _frequencyText);
+        _cmbScene.SelectedIndexChanged += (_, _) => ReadAnimation();
+        p.Controls.Add(_sceneEffect);
+        var reset = new Button { Text = "Diese Szene zurücksetzen", AutoSize = true };
+        reset.Click += (_, _) => { _sceneSpeed.Value = 100; _sceneFrequency.Value = 100; };
+        p.Controls.Add(reset);
         p.Controls.Add(Section("Tageszeit"));
         p.Controls.Add(Row(new Label { Text = "Licht:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _cmbSceneTime));
         p.Controls.Add(Hint("Licht und Farben folgen der Uhrzeit oder einer festen Tageszeit. In der Piratenwelt wandert auch die Sonne."));
@@ -479,6 +535,7 @@ internal sealed class SettingsForm : Form
         _rbSingle.Checked = _s.Mode == WallpaperMode.Single;
         _rbScene.Checked = _s.Mode == WallpaperMode.Scene;
         _cmbScene.SelectedIndex = Math.Max(0, Array.IndexOf(Scenes.All, _s.Scene));
+        ReadAnimation();
         _cmbSceneTime.SelectedIndex = Math.Max(0, Array.IndexOf(Scenes.Times, _s.SceneTime));
         _txtSource.Text = _s.Source ?? "";
         _chkShuffle.Checked = _s.Shuffle;

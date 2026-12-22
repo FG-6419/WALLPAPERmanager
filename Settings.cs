@@ -76,6 +76,7 @@ public sealed class Settings
 
     // ---- Szene (live gerechnet) ----
     public SceneKind Scene { get; set; } = SceneKind.Ocean;
+    public Dictionary<SceneKind, SceneAnimation> SceneAnimations { get; set; } = new();
     /// <summary>Tageszeit aller Szenen (auch einer Szene als Pinwand-Hintergrund).</summary>
     public SceneTime SceneTime { get; set; } = SceneTime.Auto;
 
@@ -127,7 +128,7 @@ public sealed class Settings
     };
     public static readonly string[] CommonFields =
     {
-        nameof(Costumes), nameof(AllMonitors), nameof(PinboardFps), nameof(PinboardMouseControl), nameof(Mute), nameof(Volume), nameof(PauseWhenCovered), nameof(PauseOnBattery),
+        nameof(SceneAnimations), nameof(Costumes), nameof(AllMonitors), nameof(PinboardFps), nameof(PinboardMouseControl), nameof(Mute), nameof(Volume), nameof(PauseWhenCovered), nameof(PauseOnBattery),
     };
 
     /// <summary>
