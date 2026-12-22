@@ -4,8 +4,8 @@ namespace WALLPAPERmanager;
 
 internal sealed partial class FigureGame(int effect) : IDisposable
 {
-    public static readonly string[] Effects = ["Passend zur Figur", "Comic-Explosion", "Puzzle", "Zufall"];
-    private enum Fx { Boom, Puzzle, Smoke, Gold, Pixels, Snow, Hearts, Stars }
+    public static readonly string[] Effects = ["Passend zur Figur", "Comic-Explosion", "Puzzle", "Zufall", "Auflösen"];
+    private enum Fx { Boom, Puzzle, Smoke, Gold, Pixels, Snow, Hearts, Stars, Dissolve }
     private sealed class Target(Bitmap image)
     {
         public readonly Bitmap Image = image;
@@ -13,6 +13,8 @@ internal sealed partial class FigureGame(int effect) : IDisposable
         public float Density;
         public int Motif;
         public float Cooldown;
+        public Action<float>? RenderPose;
+        public bool Blendable;
     }
 
     private readonly Dictionary<object,Target> targets = new();
@@ -33,11 +35,12 @@ internal sealed partial class FigureGame(int effect) : IDisposable
         foreach (var target in targets.Values) target.Cooldown -= dt;
     }
 
-    public void DrawTarget(object key, int motif, Graphics output, float x, float y, SizeF units, float scale,
-        float facing, float angle, Action<Graphics> draw)
+    public void DrawTarget(object key, int motif, bool blendable, Graphics output, float x, float y, SizeF units, float scale,
+        float facing, float angle, Action<Graphics,float> draw)
     {
         // Keep the actual pose for alpha testing and for the falling puzzle pieces.
-        if (!targets.TryGetValue(key,out var target) || target.Density != PixelScale)
+        if (targets.TryGetValue(key,out var target) && target.Cooldown > 0) return;
+        if (target == null || target.Density != PixelScale)
         {
             target?.Image.Dispose();
             int side = (int)Math.Ceiling(PixelScale*scale*Math.Sqrt(units.Width*units.Width+units.Height*units.Height))+4;
@@ -45,13 +48,13 @@ internal sealed partial class FigureGame(int effect) : IDisposable
             target.Density = PixelScale;
             targets[key] = target;
         }
-        if (target.Cooldown > 0) return;
         var image = target.Image;
         float center = image.Width/(2*PixelScale);
         target.Origin = new PointF(x+units.Width*scale/2-center,y+units.Height*scale/2-center);
         target.Motif = motif;
-        using (var g = Graphics.FromImage(image))
+        void Render(float amount)
         {
+            using var g = Graphics.FromImage(image);
             g.Clear(Color.Transparent);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.ScaleTransform(PixelScale,PixelScale);
@@ -59,8 +62,11 @@ internal sealed partial class FigureGame(int effect) : IDisposable
             g.ScaleTransform(scale*MathF.CopySign(Math.Max(.12f,Math.Abs(facing)),facing),scale);
             g.RotateTransform(angle);
             g.TranslateTransform(-units.Width/2,-units.Height/2);
-            draw(g);
+            draw(g,amount);
         }
+        Render(0);
+        target.RenderPose = Render;
+        target.Blendable = blendable;
         output.DrawImage(image,target.Origin.X,target.Origin.Y,image.Width/PixelScale,image.Height/PixelScale);
         visible.Add(target);
     }
@@ -76,7 +82,7 @@ internal sealed partial class FigureGame(int effect) : IDisposable
             if (u<0 || v<0 || u>=target.Image.Width || v>=target.Image.Height || target.Image.GetPixel(u,v).A<80) continue;
             var kind = effect switch
             {
-                1 => Fx.Boom, 2 => Fx.Puzzle, 3 => (Fx)Random.Shared.Next(Enum.GetValues<Fx>().Length),
+                1 => Fx.Boom, 2 => Fx.Puzzle, 4 => Fx.Dissolve, 3 => (Fx)Random.Shared.Next(Enum.GetValues<Fx>().Length),
                 _ => target.Motif switch
                 {
                     Wardrobe.Witch or Wardrobe.Broom => Fx.Smoke,
@@ -89,7 +95,7 @@ internal sealed partial class FigureGame(int effect) : IDisposable
                 }
             };
             bursts.Add(new Burst(kind,target,new PointF(x,y)));
-            target.Cooldown = 2;
+            target.Cooldown = kind == Fx.Dissolve ? Burst.DissolveTime(target)+.5f : 2;
             visible.RemoveAt(i);
             sound = kind;
             hits++;

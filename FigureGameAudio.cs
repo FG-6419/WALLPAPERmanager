@@ -83,6 +83,7 @@ internal sealed partial class FigureGame
                         Note(1568,.15,18,true)+Note(2093,.205,13,true)),
                     Fx.Hearts => .78*(Note(523)+Note(659,.09)+Note(784,.18)+Note(1047,.27,6)),
                     Fx.Snow => .62*(Note(1568,0,6)+Note(2093,.082,6)+Note(2637,.166,7)+Note(3136,.24,6)),
+                    Fx.Dissolve => .48*(Note(784,0,4)+Note(1175,.13,5)+Note(1568,.26,6)),
                     Fx.Stars => .75*(Note(880)+Note(1319,.08)+Note(1760,.145)+Note(2217,.235,6)),
                     _ => 0
                 };

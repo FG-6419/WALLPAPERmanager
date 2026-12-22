@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.104 · 2026-12-22 19:07
+
+- Neuer Treffereffekt „Auflösen“ mit Kleidungsüberblendung und anschließendem langsamen Ausblenden.
+
 ## 1.0.103 · 2026-12-22 19:00
 
 - Figurenspiel mit Leuchtspuren, Funken, rotierenden Münzen und individuellen Partikeleffekten.

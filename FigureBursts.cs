@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 
 namespace WALLPAPERmanager;
 
@@ -14,6 +15,33 @@ internal sealed partial class FigureGame
             Fx.Boom => Color.OrangeRed, Fx.Puzzle => Color.Turquoise, _ => Color.Gold
         };
         private float age;
+        private const float BlendSeconds = 1.2f, FadeSeconds = 2.4f;
+        public static float DissolveTime(Target t) => FadeSeconds+(t.Blendable ? BlendSeconds : 0);
+        private bool blended;
+
+        private static float Smooth(float p) => p*p*(3-2*p);
+
+        private bool Dissolve(Graphics g, float t)
+        {
+            float end = DissolveTime(target);
+            if (t >= end) return false;
+            if (target.Blendable && !blended)
+            {
+                float amount = Math.Min(1,t/BlendSeconds);
+                target.RenderPose?.Invoke(Smooth(amount));
+                blended = amount >= 1;
+            }
+            float fade = Math.Clamp(1-(end-t)/FadeSeconds,0,1);
+            using var opacity = new ImageAttributes();
+            opacity.SetColorMatrix(new ColorMatrix { Matrix33=1-Smooth(fade) });
+            var image = target.Image;
+            var state = g.Save();
+            g.TranslateTransform(target.Origin.X,target.Origin.Y);
+            g.ScaleTransform(1/target.Density,1/target.Density);
+            g.DrawImage(image,new Rectangle(0,0,image.Width,image.Height),0,0,image.Width,image.Height,GraphicsUnit.Pixel,opacity);
+            g.Restore(state);
+            return true;
+        }
 
         private static void Glow(Graphics g, Color color, float r, int alpha)
         {
@@ -31,6 +59,7 @@ internal sealed partial class FigureGame
         {
             float t = age;
             age += dt;
+            if (kind == Fx.Dissolve) return Dissolve(g,t);
             if (t >= 1.45f) return false;
             var state = g.Save();
             g.TranslateTransform(hit.X,hit.Y);

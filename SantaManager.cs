@@ -376,13 +376,21 @@ internal sealed class SantaManager : IDisposable
         public FigureGame? Game;
         public int Motif;
 
-        protected void Present(float x, float y, float facing, float angle, bool everyFrame, Action<Graphics> draw)
+        private protected SantaArt.Pose HitPose(SantaArt.Pose pose, float amount)
+        {
+            if (amount <= 0 || pose.Outfit is not { } style || !SantaArt.Textures.CanBlend(Motif,style)) return pose;
+            int start = style.FineBlend(Motif);
+            pose.Outfit = style.WithBlend(Motif,start+(int)MathF.Round((1000-start)*amount)) with { AutoBlend=true };
+            return pose;
+        }
+
+        protected void Present(float x, float y, float facing, float angle, bool everyFrame, Action<Graphics,float> draw)
         {
             if (Output is { } g)
             {
                 if (Game != null)
                 {
-                    Game.DrawTarget(this, Motif, g, x, y, _units, K, facing, angle, draw);
+                    Game.DrawTarget(this, Motif, SantaArt.Textures.CanBlend(Motif,Outfit), g, x, y, _units, K, facing, angle, draw);
                     return;
                 }
                 var state = g.Save();
@@ -390,7 +398,7 @@ internal sealed class SantaManager : IDisposable
                 g.ScaleTransform(K*MathF.CopySign(Math.Max(.12f,Math.Abs(facing)),facing),K);
                 g.RotateTransform(angle);
                 g.TranslateTransform(-_units.Width/2,-_units.Height/2);
-                draw(g);
+                draw(g,0);
                 g.Restore(state);
                 return;
             }
@@ -414,7 +422,7 @@ internal sealed class SantaManager : IDisposable
             _g.ScaleTransform(K * facing, K);
             _g.RotateTransform(angle);
             _g.TranslateTransform(-_units.Width / 2, -_units.Height / 2);
-            draw(_g);
+            draw(_g,0);
             _g.Flush(FlushIntention.Sync);
 
             var pos = new Native.POINT { X = ix, Y = iy };
@@ -603,10 +611,10 @@ internal sealed class SantaManager : IDisposable
             };
             // Zeichenfläche wird um die Mitte gespiegelt; die Füße stehen genau dort
             Present(_pos.X - HalfW, _pos.Y - SantaArt.WalkerFeet.Y * K, _facing, 0,
-                everyFrame: resting || MathF.Abs(_facing) < 1, g =>
+                everyFrame: resting || MathF.Abs(_facing) < 1, (g,amount) =>
                 {
                     g.TranslateTransform(0, SantaArt.Headroom);
-                    Motion.Draw(g, pose, _woman, action, progress);
+                    Motion.Draw(g, HitPose(pose,amount), _woman, action, progress);
                 });
         }
     }
@@ -713,12 +721,13 @@ internal sealed class SantaManager : IDisposable
                 angle = 0;
             }
             var pose = new SantaArt.Pose { Name = Name, Mirror = _dir < 0, Outfit = Outfit.AtTime(_motif, MovingTime), Textures = Textures, Phase = _motif == Wardrobe.Police ? _phaseWheel : _phase, Walk = 1, Wave = _wave, Time = Time };
-            Present(_x, y, _dir, angle, everyFrame: true, g =>
+            Present(_x, y, _dir, angle, everyFrame: true, (g,amount) =>
             {
-                if (_motif == Wardrobe.Pirate) SantaArt.DrawCannon(g, pose);
-                else if (_broom) SantaArt.DrawBroom(g, pose);
-                else if (_motif == Wardrobe.DriverIndex) SantaArt.DrawSleigh(g, pose);
-                else SantaArt.DrawSpecial(g, pose, _motif);
+                var current = HitPose(pose,amount);
+                if (_motif == Wardrobe.Pirate) SantaArt.DrawCannon(g, current);
+                else if (_broom) SantaArt.DrawBroom(g, current);
+                else if (_motif == Wardrobe.DriverIndex) SantaArt.DrawSleigh(g, current);
+                else SantaArt.DrawSpecial(g, current, _motif);
             });
         }
     }
