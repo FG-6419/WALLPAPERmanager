@@ -66,8 +66,10 @@ internal sealed class SantaManager : IDisposable
         Apply(s);
     }
 
+    public FigureGame? Game { get; set; }
     public void DrawPreview(Graphics output, float dt)
     {
+        Game?.BeginFrame(dt);
         foreach (var f in _figures) f.Output = output;
         try { Advance(dt); }
         finally { foreach (var f in _figures) f.Output = null; }
@@ -108,7 +110,7 @@ internal sealed class SantaManager : IDisposable
                 Add(number, new Flight(areas, size, motif, playlist) { Name = costumes.Name(number, s.SantaFigures, names), Outfit = outfit, Textures = images, SpeedFactor = speed });
             else
                 Add(number, new Walker(areas, size, motif < 2 ? -1 : motif - 2, motif == 1,
-                    costumes.Name(number, s.SantaFigures, names), delay: number == 0 ? 0 : 0.5f + number * Math.Min(3f, 18f / count))
+                    costumes.Name(number, s.SantaFigures, names), delay: Game != null || number == 0 ? 0 : 0.5f + number * Math.Min(3f, 18f / count))
                     { Outfit = outfit, Textures = images, SpeedFactor = speed, Motion = costumes.Slot(number).Motion ?? FigureMotion.Default });
         }
         _retryAfter = _figures.Count == expected ? 0 : Environment.TickCount64 + 5000;
@@ -116,10 +118,12 @@ internal sealed class SantaManager : IDisposable
 
         void Add(int number, Figure f)
         {
+            f.Game = Game;
+            f.Motif = costumes.Motif(number, s.SantaFigures);
             f.Preview = previewArea.HasValue;
             if (f.Preview || f.Create(owner))
             {
-                int id = costumes.Motif(number, s.SantaFigures);
+                int id = f.Motif;
                 f.ConfigureOutfits(id,costumes.Slot(number).ChangeSeconds,costumes);
                 _figures.Add(f);
                 if (f is Flight flight) playlist.Members.Add(flight);
@@ -369,10 +373,18 @@ internal sealed class SantaManager : IDisposable
         /// Umdrehen schmal. Am Bildschirmrand wird ausgeblendet, damit sie nicht auf dem Nachbarbildschirm abreißt.
         /// </summary>
         /// <param name="everyFrame">false: Bei hoher Last die Pose nur jedes zweite Mal neu zeichnen, dazwischen nur das Fenster verschieben (halbe Last).</param>
+        public FigureGame? Game;
+        public int Motif;
+
         protected void Present(float x, float y, float facing, float angle, bool everyFrame, Action<Graphics> draw)
         {
             if (Output is { } g)
             {
+                if (Game != null)
+                {
+                    Game.DrawTarget(this, Motif, g, x, y, _units, K, facing, angle, draw);
+                    return;
+                }
                 var state = g.Save();
                 g.TranslateTransform(x+_units.Width*K/2,y+_units.Height*K/2);
                 g.ScaleTransform(K*MathF.CopySign(Math.Max(.12f,Math.Abs(facing)),facing),K);

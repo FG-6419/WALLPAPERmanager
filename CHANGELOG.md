@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.101 · 2026-12-22 18:33
+
+- Figurenspiel im Tray-Menü mit Monitorauswahl, Trefferzähler und wählbaren Effekten. Escape beendet das Spiel.
+
 ## 1.0.100 · 2026-12-22 18:24
 
 - Gespeicherte Welten werden beim Laden direkt aktiviert. Die beiden oberen Schaltflächen entfallen.

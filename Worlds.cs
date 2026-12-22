@@ -94,6 +94,7 @@ internal sealed partial class SettingsForm
 
 internal sealed class WorldPreview : Form
 {
+    private readonly FigureGame? game;
     private readonly Settings settings;
     private readonly SantaManager figures = new();
     private readonly System.Windows.Forms.Timer timer = new() { Interval=42 };
@@ -104,6 +105,31 @@ internal sealed class WorldPreview : Form
     private ID3D11Device? device;
     private SceneRenderer? renderer;
     private ID3D11Texture2D? staging;
+
+    public WorldPreview(Settings s, Screen screen, int effect) : this(s)
+    {
+        game = new FigureGame(effect);
+        figures.Game = game;
+        s.SantaEnabled = true;
+        s.SantaCount = Math.Max(1, s.SantaCount);
+        if (Wardrobe.Mask(s.SantaFigures) == 0) s.SantaFigures = SantaFigures.Mixed;
+        s.Specials = (s.Specials ?? new()) with { Solo = false };
+        Text = "Figurenspiel";
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        Bounds = screen.Bounds;
+        TopMost = true;
+        Cursor = Cursors.Cross;
+        timer.Interval = 20;
+        SetStyle(ControlStyles.StandardDoubleClick, false);
+        MouseDown += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Left) return;
+            float k = Math.Min(ClientSize.Width/(float)W, ClientSize.Height/(float)H);
+            game.Shoot(960+(e.X-ClientSize.Width*.5f)*2/k, 540+(e.Y-ClientSize.Height*.5f)*2/k);
+            Invalidate();
+        };
+    }
 
     public WorldPreview(Settings s)
     {
@@ -167,6 +193,7 @@ internal sealed class WorldPreview : Form
                 g.SmoothingMode=SmoothingMode.AntiAlias;
                 g.ScaleTransform(.5f,.5f);
                 figures.DrawPreview(g,(float)Math.Min(.15,now-last));
+                game?.Paint(g);
             }
             last=now;
             float k=Math.Min(ClientSize.Width/(float)W,ClientSize.Height/(float)H);
@@ -179,7 +206,7 @@ internal sealed class WorldPreview : Form
     {
         if(disposing)
         {
-            timer.Dispose();figures.Dispose();frame.Dispose();
+            game?.Dispose();timer.Dispose();figures.Dispose();frame.Dispose();
             staging?.Dispose();renderer?.Dispose();device?.Dispose();
         }
         base.Dispose(disposing);

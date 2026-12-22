@@ -91,6 +91,7 @@ internal sealed class App : ApplicationContext, IProfileHost
     /// <summary>Läuft im Hook-Thread: nur entscheiden (verschlucken ja/nein), Aktion an den UI-Thread geben.</summary>
     private bool OnDesktopMouse(Point pt, DesktopMouseHook.Kind kind, int delta, bool shift, bool ctrl)
     {
+        if (_game != null && _game.Bounds.Contains(pt)) return false;
         if (kind == DesktopMouseHook.Kind.LeftDouble)
         {
             // Doppelklick auf freie Desktopfläche → neue Notiz (Prüfung auf Symbol im UI-Thread, nicht im Hook)
@@ -1124,6 +1125,28 @@ internal sealed class App : ApplicationContext, IProfileHost
 
         var settings = new ToolStripMenuItem("Einstellungen…", null, (_, _) => OpenSettings());
         menu.Items.Add(settings);
+        var play = new ToolStripMenuItem("Figurenspiel");
+        menu.Items.Add(play);
+        play.DropDownOpening += (_, _) =>
+        {
+            while (play.DropDownItems.Count > 0) play.DropDownItems[0].Dispose();
+            int number = 0;
+            foreach (var screen in Screen.AllScreens)
+            {
+                var b = screen.Bounds;
+                var monitor = new ToolStripMenuItem($"Monitor {++number} · {b.Width} × {b.Height}" + (screen.Primary ? " (Hauptbildschirm)" : ""));
+                play.DropDownItems.Add(monitor);
+                foreach (var (label, index) in FigureGame.Effects.Select((text,i) => (text,i)))
+                    monitor.DropDownItems.Add(label, null, (_, _) =>
+                    {
+                        if (_game != null) { _game.Activate(); return; }
+                        _game = new WorldPreview(_s.Copy(), screen, index);
+                        _game.FormClosed += (_, _) => _game = null;
+                        _game.Show();
+                        _game?.Activate();
+                    });
+            }
+        };
         menu.Items.Add(new ToolStripSeparator());
 
         // Windows-Hintergrund: eigene Anzeige aus- und wieder einschalten, ohne die App zu beenden
@@ -1244,6 +1267,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         _settingsForm?.Reload(_s);   // zeigt den Stand, den die Auswahl je Desktop ergeben hat
     }
 
+    private WorldPreview? _game;
     private AboutForm? _about;
 
     private void ShowAbout()
@@ -1464,6 +1488,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         _windows.Clear();
         _shellWatcher.DestroyHandle();
         _notes.Dispose();
+        _game?.Close();
         _santas.Dispose();
         _mouseHook?.Dispose();
         _mouseHook = null;
