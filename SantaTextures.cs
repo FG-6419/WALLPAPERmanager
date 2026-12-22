@@ -201,9 +201,49 @@ internal static partial class SantaArt
     internal sealed partial class Textures : IDisposable
     {
         private Bitmap? body, leg;
+        private Bitmap? smallBody, smallLeg;
+        private Bitmap? bodySource, legSource;
+
+        // Einmal hochwertig verkleinern. Bei Bewegung nur die vorbereiteten Pixel interpolieren.
+        internal static Bitmap Downsample(Bitmap source, int width, int height)
+        {
+            var result = new Bitmap(width, height, PixelFormat.Format32bppPArgb);
+            using var g = Graphics.FromImage(result);
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.DrawImage(source, new Rectangle(0, 0, width, height));
+            return result;
+        }
+
+        public Bitmap DisplayBody(int id, Costume outfit)
+        {
+            var source = Body(id, outfit);
+            if (outfit.AutoBlend && CanBlend(id, outfit)) return source;
+            if (smallBody == null || source != bodySource)
+            {
+                var next = Downsample(source, source.Width / 3, source.Height / 3);
+                smallBody?.Dispose();
+                smallBody = next;
+                bodySource = source;
+            }
+            return smallBody;
+        }
+
+        public Bitmap DisplayLeg(int style, Costume outfit, int bodyType)
+        {
+            var source = Leg(style, outfit, bodyType);
+            if (smallLeg == null || source != legSource)
+            {
+                var next = Downsample(source, 181, 242);
+                smallLeg?.Dispose();
+                smallLeg = next;
+                legSource = source;
+            }
+            return smallLeg;
+        }
         private (int, Costume?) bodyKey;
         private (int, Costume?, int) legKey;
-        public void Dispose() { body?.Dispose(); leg?.Dispose(); skate?.Dispose(); outer?.Dispose(); inner?.Dispose(); }
+        public void Dispose() { smallBody?.Dispose(); smallLeg?.Dispose(); body?.Dispose(); leg?.Dispose(); skate?.Dispose(); outer?.Dispose(); inner?.Dispose(); }
 
         // Große Ausschläge abflachen, damit die inverse Abbildung keine
         // Texturbereiche umkehrt. Der bisherige Einstellbereich bleibt linear.

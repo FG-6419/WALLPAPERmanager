@@ -6,11 +6,14 @@ internal static partial class SantaArt
 {
     private static readonly Lazy<Bitmap> Cruiser = new(() => LoadSheet("SceneCruiser.png"));
 
+    private static readonly Lazy<Bitmap> RoadSprite = new(() => Textures.Downsample(Cruiser.Value, 750, 250));
+
     private static void PatrolCar(Graphics g, float angle, float time)
     {
         var original = g.Save();
         g.TranslateTransform(6, 0);
-        var car = Cruiser.Value;
+        using var transform = g.Transform;
+        var car = Math.Abs(transform.Elements[0]) <= 3.5f ? RoadSprite.Value : Cruiser.Value;
         var bounds = new RectangleF(-90, 68, 250, 83.33f);
         Ellipse(g, Color.FromArgb(65,0,0,0), 35, 151, 113, 3.2f);
         g.DrawImage(car, bounds);

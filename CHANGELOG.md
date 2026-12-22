@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.091 · 2026-12-21 19:47
+
+- Vorbereitete Grafiken für Streifenwagen, Figuren und Beine reduzieren die Zeichenzeit während der Bewegung.
+
 ## 1.0.090 · 2026-12-21 19:41
 
 - Beinversatz X von −20 bis +20 % für Figuren und Szenen mit einstellbaren Beinen.

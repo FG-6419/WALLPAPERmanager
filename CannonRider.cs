@@ -21,10 +21,10 @@ internal static partial class SantaArt
         rider.Wave = 0;
         var p = Dress(rider);
         var c = p.Outfit!;
-        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.InterpolationMode = InterpolationMode.Bilinear;
         int style = 1 + c.ShoeTexture(id);
         var rig = Rigs[style];
-        var leg = p.Textures!.Leg(style, c, 0);
+        var leg = p.Textures!.DisplayLeg(style, c, 0);
         SeatedLeg(1);
         switch (id)
         {
@@ -69,7 +69,7 @@ internal static partial class SantaArt
                 PointF Edge(float cx, float cy, int offset) => new(cx + dx * offset, cy + dy * offset);
                 int left = style * 543 - pivot;
                 PointF[] corners = { Edge(x, top, left), Edge(x, top, left + 543), Edge(tx, ty + 1, style * 543 - next) };
-                g.DrawImage(leg, corners, new RectangleF(0, start, 543, end - start + (end == 724 ? 0 : 14)),
+                g.DrawImage(leg, corners, new RectangleF(0, start * leg.Height / 724f, leg.Width, (end - start + (end == 724 ? 0 : 14)) * leg.Height / 724f),
                     GraphicsUnit.Pixel, side > 0 ? FarLeg.Value : null);
             }
         }

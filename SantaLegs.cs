@@ -29,13 +29,14 @@ internal static partial class SantaArt
     private static void DrawLegs(Graphics g, in Pose p, int style, float top, bool skating = false, float ground = 114, bool swinging = false)
     {
         var mode = g.InterpolationMode;
-        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.InterpolationMode = InterpolationMode.Bilinear;
         if (p.Outfit != null && p.Textures != null)
             style = style == 0 ? 0 : 1 + p.Outfit.ShoeTexture(p.Style + 2);
         var rig = Rigs[style];
         bool bunny = style != 0 && p.Style == Wardrobe.Bunny - 2;
         bool cat = style != 0 && p.Style == Wardrobe.Cat - 2;
-        var image = p.Textures?.Leg(style, p.Outfit!, p.Style == Wardrobe.Police - 2 ? Wardrobe.Police : cat ? Wardrobe.Cat : bunny ? Wardrobe.Bunny : 0) ?? Legs.Value;
+        var image = p.Textures?.DisplayLeg(style, p.Outfit!, p.Style == Wardrobe.Police - 2 ? Wardrobe.Police : cat ? Wardrobe.Cat : bunny ? Wardrobe.Bunny : 0) ?? Legs.Value;
+        float scaleY = image.Height / 724f;
         int sourceX = p.Textures == null ? style * 543 : 0;
         float foot = 174 * rig.Scale * (1 + ((p.Outfit?.Heel ?? 100) - 100) * .006f);
         float thickness = Math.Clamp(p.Outfit?.Thickness ?? 100, 60, 200) / 100f;
@@ -121,7 +122,7 @@ internal static partial class SantaArt
                 points[0] = new(origin, y);
                 points[1] = new(origin + 543 * rig.Scale, y);
                 points[2] = new(nextX - (nextPivot - left) * rig.Scale, nextY + (end == 724 ? 0 : .8f));
-                g.DrawImage(image, points, new RectangleF(sourceX, start, 543, end - start + (end == 724 ? 0 : 14)),
+                g.DrawImage(image, points, new RectangleF(sourceX, start * scaleY, Math.Min(543, image.Width), (end - start + (end == 724 ? 0 : 14)) * scaleY),
                     GraphicsUnit.Pixel, shade);
             }
         }

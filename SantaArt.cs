@@ -76,20 +76,20 @@ internal static partial class SantaArt
         if (index >= Wardrobe.Nurse)
         {
             float left = index == Wardrobe.Police ? -32 : -38;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.InterpolationMode = InterpolationMode.Bilinear;
             float reach = (p.Outfit!.Arms - 100) * .045f;
             float handY = index == Wardrobe.Police ? -19 : index == Wardrobe.Pirate ? -18 : index == Wardrobe.Cat ? -9 : index == Wardrobe.Nurse && !p.Outfit.Clinic ? -18 : -15;
             bool behindHand = index == Wardrobe.Police && p.Outfit.Hand(index) is 14 or 15;
             if (behindHand) DrawPoliceItem(g, p, 37 + reach, handY + reach);
-            g.DrawImage(p.Textures!.Body(index, p.Outfit!), new RectangleF(left, -76, 76, 76));
+            g.DrawImage(p.Textures!.DisplayBody(index, p.Outfit!), new RectangleF(left, -76, 76, 76));
             if (!behindHand) DrawAccessory(g, p, index, (index == Wardrobe.Police ? 37 : index is Wardrobe.Cat or Wardrobe.Pirate ? 30 : 28) + reach, handY + reach);
             g.Restore(state);
             return;
         }
         if (index is Wardrobe.Witch or Wardrobe.Bunny)
         {
-            var witch = p.Textures!.Body(index, p.Outfit!);
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            var witch = p.Textures!.DisplayBody(index, p.Outfit!);
+            g.InterpolationMode = InterpolationMode.Bilinear;
             float size = hem - 4;
             g.DrawImage(witch, new RectangleF(-.4f * size, -size, .75f * size, size));
             if (index == Wardrobe.Bunny) DrawAccessory(g, p, index, 22, -19);
@@ -108,9 +108,17 @@ internal static partial class SantaArt
         float height = hem - 4;
         float scale = height / sheet.Height;
         float w = width * scale;
-        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        g.DrawImage(sheet, new RectangleF((Cuts[slot] - center) * scale, -height, w, height),
-            new RectangleF(p.Textures == null ? Cuts[slot] : 0, 0, width, sheet.Height), GraphicsUnit.Pixel);
+        var destination = new RectangleF((Cuts[slot] - center) * scale, -height, w, height);
+        if (p.Textures != null)
+        {
+            g.InterpolationMode = InterpolationMode.Bilinear;
+            g.DrawImage(p.Textures.DisplayBody(index, p.Outfit!), destination);
+        }
+        else
+        {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.DrawImage(sheet, destination, new RectangleF(Cuts[slot], 0, width, sheet.Height), GraphicsUnit.Pixel);
+        }
         if (free) DrawAccessory(g, p, index, woman ? 28 : 38, woman ? -27 : -34);
         if (p.Wave > 0)
             Sparkle(g, Gold, w / 2 + 3, -height * 0.7f, p.Wave * (4 + MathF.Sin(p.Time * 9)));
