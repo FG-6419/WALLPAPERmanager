@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.093 · 2026-12-22 13:46
+
+- Tageslicht, Dämmerung und Nacht für Himmel, Fenster und Umgebung der acht Themenwelten getrennt berechnet.
+
 ## 1.0.092 · 2026-12-22 10:17
 
 - Überblendgeschwindigkeit der Kleidung pro Figur von 10 bis 300 % einstellbar.

@@ -665,6 +665,93 @@ float dust(float2 p, float cells, float2 velocity, float size, float stretch)
     return (1-smoothstep(0,r,length(d)))*(.55+.45*sin(Time*1.6+43*h));
 }
 
+// Fenster und Himmel aus Bildposition und Farbe bestimmen. Die Koordinaten
+// liegen vor dem Monitorbeschnitt, damit Rahmen und Horizont deckungsgleich bleiben.
+float windowBand(float x, float a, float b)
+{
+    return smoothstep(a-.004,a+.004,x)*(1-smoothstep(b-.004,b+.004,x));
+}
+
+float skyMask(float2 uv, float3 rgb)
+{
+    float x=uv.x, y=uv.y;
+    float blue = rgb.b-rgb.r;
+    float cool = smoothstep(.015,.11,blue)*smoothstep(.10,.30,rgb.b);
+    if (World==6) // Diner
+    {
+        float pane = max(windowBand(x,0,.39)*smoothstep(.09,.24,y), windowBand(x,.423,.635)*smoothstep(.27,.30,y));
+        float glass = smoothstep(.14,.31,rgb.b)*smoothstep(.10,.26,rgb.g);
+        return pane*glass*(1-smoothstep(.35,.404,y));
+    }
+    if (World==7) // Krankenzimmer
+    {
+        float pane = windowBand(x,.295,.846)*smoothstep(.054-.073*x,.071-.073*x,y);
+        float horizon = .38-.054*smoothstep(.47,.80,x);
+        return pane*(1-smoothstep(horizon-.025,horizon+.035,y))*smoothstep(.24,.56,rgb.g);
+    }
+    if (World==8) // Schnee und Gebirgskamm behalten ihre Struktur
+        return cool*(1-smoothstep(.13,.41,y))*smoothstep(.18,.48,rgb.b);
+    if (World==9)
+    {
+        float glass = smoothstep(-.032,.058,blue)*smoothstep(.48,.84,rgb.b);
+        return glass*windowBand(y,.13,.43)*smoothstep(.21,.32,abs(x-.5));
+    }
+    if (World==10)
+        return cool*(1-smoothstep(.115,.47,y))*windowBand(x,.156,.926);
+    if (World==11)
+        return cool*windowBand(x,.584,.754)*(1-smoothstep(.115,.37,y));
+    if (World==12)
+    {
+        float haze = smoothstep(.10,.45,rgb.b)*smoothstep(.0,.11,rgb.b-min(rgb.r,rgb.g));
+        return haze*(1-smoothstep(.17,.57,y))*(1-smoothstep(.43,.69,x));
+    }
+    float panes = max(windowBand(x,.138,.307),windowBand(x,.389,.464)*smoothstep(.1,.18,y));
+    return panes*(1-smoothstep(.306,.408,y))*smoothstep(.15,.37,rgb.b);
+}
+
+float3 worldLighting(float3 c, float2 uv, float bright, float warm, float sky)
+{
+    float day = smoothstep(0,11,SunElev);
+    float dark = 1-smoothstep(-9,0,SunElev);
+    float dusk = 1-day-dark;
+    float luma = dot(c,float3(.26,.64,.10));
+    float indoor = (World==6 || World==7 || World==9 || World==13) ? 1 : 0;
+    float3 daylight = lerp(float3(.29,.64,.96),float3(.88,.94,1),smoothstep(0,.42,uv.y));
+    float cloud = smoothstep(.16,.94,luma);
+    daylight = lerp(daylight,float3(.98,.99,1),cloud*.78);
+    float3 horizon = lerp(float3(1,.38,.14),float3(1,.76,.53),Morning);
+    float3 twilight = lerp(float3(.26,.25,.56),horizon,smoothstep(.0,.33,uv.y));
+    twilight += .23*cloud;
+    float3 midnight = float3(.008,.025,.085)+float3(.07,.12,.21)*(luma+.34*uv.y);
+    // Vollmond nur in den beiden Nachtmotiven erhalten.
+    if (World==10 || World==12)
+    {
+        float2 center = World==10 ? float2(.762,.075) : float2(.247,.092);
+        float moon = glowAt(uv,center,float2(.055,.098));
+        sky = max(sky,saturate(moon*3)*smoothstep(.46,.79,luma));
+        midnight = lerp(midnight,c,cloud*saturate(moon*1.8));
+        daylight = lerp(daylight,float3(.48,.75,.98),saturate(moon*1.7));
+    }
+    float3 skyColor = daylight*day + twilight*dusk + midnight*dark;
+    float lamp = bright*max(warm,smoothstep(.24,.64,max(c.r,c.b)-c.g));
+    if (World==7 || World==9) lamp *= .12;
+    float3 night = c*lerp(float3(.25,.34,.55),float3(.49,.51,.65),indoor);
+    night = lerp(night,c*float3(1.09,1,.95),lamp);
+    if (World==7)
+    {
+        // Direktes Sonnenlicht auf Wasser und Boden verschwindet nachts.
+        float reflection = glowAt(uv,float2(.409,.455),float2(.085,.24));
+        night = lerp(night, float3(.24,.29,.43)*luma, reflection*.87);
+    }
+    float3 noon = c*float3(1.02,1.05,1.1);
+    // Indirektes Tageslicht auf dunklen Fassaden, Böden und Möbeln.
+    float bounce = World==7 || World==9 ? .035 : lerp(.22,.105,indoor);
+    noon += bounce*float3(.75,.91,1)*smoothstep(.015,.24,luma)*(1-luma);
+    float3 evening = c*lerp(float3(1.04,.78,.70),float3(1.06,.94,.87),Morning);
+    float3 room = noon*day+evening*dusk+night*dark;
+    return lerp(room,skyColor,sky);
+}
+
 float4 PS_World(V2P i) : SV_Target
 {
     float aspect = (Res.x/Res.y)/(1672.0/941.0);
@@ -674,6 +761,9 @@ float4 PS_World(V2P i) : SV_Target
     float3 c = Chateau.Sample(SeaFilter,uv).rgb;
     float bright = smoothstep(.60,.98,max(c.r,max(c.g,c.b)));
     float warm = smoothstep(.03,.38,c.r-c.b);
+    float nightLights = 1-smoothstep(-2,10,SunElev);
+    float outside = skyMask(uv,c);
+    c = worldLighting(c,uv,bright,warm,outside);
     float shimmer = sin(4*t+uv.x*29+uv.y*8);
     float twinkle = pow(saturate(.5+.5*sin(2*t+29*hash12(floor(p*95)))),6);
     // SceneKind: Diner, Krankenzimmer, Weihnachtswelt, Flugzeug
@@ -687,7 +777,7 @@ float4 PS_World(V2P i) : SV_Target
     }
     else if (World == 7)
     {
-        float sun = glowAt(uv,float2(.412,.322),float2(.25,.36));
+        float sun = smoothstep(-4,3,SunElev)*glowAt(uv,float2(.412,.322),float2(.25,.36));
         float rays = vnoise(float2((uv.x+.28*uv.y)*37+.38*t,t*.11));
         c += float3(1,.75,.34)*sun*(.14*rays+.08+.06*sin(t*.71));
         c += dust(p,11,float2(-.009,-.017),.029,1)*sun*.9;
@@ -705,9 +795,9 @@ float4 PS_World(V2P i) : SV_Target
     }
     else if (World == 9)
     {
-        float sky = smoothstep(.04,.21,c.b-c.r)*smoothstep(.35,.76,c.b);
+        float sky = outside;
         float clouds = fbm3(float2((abs(uv.x-.5)+t*.048)*13,uv.y*47));
-        c = lerp(c,float3(1,.97,.94),sky*.85*smoothstep(.32,.68,clouds));
+        c = lerp(c,lerp(float3(1,.97,.94),float3(.14,.20,.32),NightF()),sky*.65*smoothstep(.32,.68,clouds));
         c += float3(1,.83,.57)*(.045+.044*sin(t*1.1+uv.y*7))*abs(uv.x-.5)*3;
     }
     // Gotham und Hinterhof: Regen, nasse Reflexe, wandernde Lichtkegel bzw. Blaulicht.
@@ -717,7 +807,7 @@ float4 PS_World(V2P i) : SV_Target
         float floorMask = smoothstep(alley?.55:.73,alley?.69:.79,uv.y);
         float ripple = vnoise(float2(uv.x*54,uv.y*240+t*6))-.5;
         float2 wet = uv+float2(.005,.012)*ripple*floorMask;
-        c = lerp(c,Chateau.Sample(SeaFilter,wet).rgb,.58);
+        c = lerp(c,Chateau.Sample(SeaFilter,wet).rgb,.58*floorMask*(1-nightLights*.65));
         if (alley)
         {
             float pulse = sin(t*5);
@@ -728,7 +818,7 @@ float4 PS_World(V2P i) : SV_Target
         else
         {
             float beam = uv.x-.54-(.6-uv.y)*.65*sin(t*.39);
-            c += float3(.48,.68,1)*Bell(beam/(.013+.09*abs(.6-uv.y)))*saturate(.58-uv.y)*.45;
+            c += nightLights*float3(.48,.68,1)*Bell(beam/(.013+.09*abs(.6-uv.y)))*saturate(.58-uv.y)*.45;
             c += float3(.45,.6,.85)*fbm3(float2(p.x*7-t*.17,p.y*16))*Bell((uv.y-.49)*9)*.3;
             c += warm*bright*twinkle*.2;
         }
@@ -749,9 +839,7 @@ float4 PS_World(V2P i) : SV_Target
         c += float3(1,.67,.28)*glint*(.06+.21*bright);
         c += float3(1,.75,.39)*dust(p,7,float2(.006,-.025),.029,1)*.52;
     }
-    float3 light = lerp(float3(.64,.73,.92),float3(1.04,1.02,1),smoothstep(-22,30,SunElev));
-    light += GoldF()*lerp(float3(.15,.02,-.05),float3(.12,.09,.04),Morning);
-    return float4(saturate(c*lerp(light,1,bright*.65)),1);
+    return float4(saturate(c),1);
 }
 """;
 }
