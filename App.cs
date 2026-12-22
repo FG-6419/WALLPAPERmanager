@@ -1075,7 +1075,7 @@ internal sealed class App : ApplicationContext, IProfileHost
         {
             bool on = _s.Mode == WallpaperMode.Scene && !_s.UseWindowsWallpaper;
             scenes.Checked = on;
-            foreach (var (mi, k) in sceneItems) mi.Checked = on && _s.Scene == k;
+            foreach (var (mi, k) in sceneItems) mi.Checked = on && Scenes.Resolve(_s.Scene) == k;
             foreach (var (mi, t) in timeItems) mi.Checked = _s.SceneTime == t;
         };
         menu.Items.Add(new ToolStripSeparator());

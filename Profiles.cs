@@ -30,7 +30,7 @@ public sealed class WallpaperProfile
     // Pinwand
     public PinboardLayout Pinboard { get; set; } = new();
     // Szene
-    public SceneKind Scene { get; set; } = SceneKind.Aurora;
+    public SceneKind Scene { get; set; } = SceneKind.Ocean;
     public SceneTime SceneTime { get; set; } = SceneTime.Auto;
 
     [JsonIgnore]

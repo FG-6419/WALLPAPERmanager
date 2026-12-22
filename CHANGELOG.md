@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.092 · 2026-12-22 10:17
+
+- Überblendgeschwindigkeit der Kleidung pro Figur von 10 bis 300 % einstellbar.
+- Piratenwelt und acht animierte Themenwelten. Alte Szenenauswahlen fallen auf die Piratenwelt zurück.
+
 ## 1.0.091 · 2026-12-21 19:47
 
 - Vorbereitete Grafiken für Streifenwagen, Figuren und Beine reduzieren die Zeichenzeit während der Bewegung.

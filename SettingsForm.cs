@@ -201,7 +201,7 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(_rbSingle);
         p.Controls.Add(Hint("Ein Bild oder ein Ordner mit Videos und Bildern über den ganzen Bildschirm. Am einfachsten in der Wallpaper-Sammlung einzustellen."));
         p.Controls.Add(_rbScene);
-        p.Controls.Add(Hint("Polarlicht, Berge im Nebel, Meer, Wolken oder Farbfluss – auf der Grafikkarte gerechnet, mit Tagesverlauf. Auswahl unter „Szenen“."));
+        p.Controls.Add(Hint("Animierte Themenwelten mit Tagesverlauf. Auswahl unter „Szenen“."));
 
         p.Controls.Add(Section("Video oder Ordner"));
         p.Controls.Add(_lblGeneralHint);
@@ -346,8 +346,7 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(Hint("Gilt, wenn unter „Allgemein“ die Szene gewählt ist. Eine Szene kann auch Hintergrund einer Pinwand sein (Pinwand-Editor → Hintergrund)."));
         p.Controls.Add(Section("Tageszeit"));
         p.Controls.Add(Row(new Label { Text = "Licht:", AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(3, 7, 6, 3) }, _cmbSceneTime));
-        p.Controls.Add(Hint("Tagesverlauf: Licht und Farben folgen dem Sonnenstand (für Mitteleuropa gerechnet) – Morgenrot, heller Tag, Abendrot, " +
-                            "Nacht mit Mond und Sternen, beim Polarlicht nur nachts. Oder eine Tageszeit fest wählen."));
+        p.Controls.Add(Hint("Licht und Farben folgen der Uhrzeit oder einer festen Tageszeit. In der Piratenwelt wandert auch die Sonne."));
         p.Controls.Add(Section("Leistung"));
         p.Controls.Add(Hint("Höchstens 30 Bilder pro Sekunde in höchstens 1080 Zeilen, hochskaliert. Ist der Desktop verdeckt oder der PC gesperrt, steht die Szene still und kostet nichts."));
         return p;

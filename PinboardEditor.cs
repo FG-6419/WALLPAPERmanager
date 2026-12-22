@@ -174,7 +174,7 @@ internal sealed class PinboardEditor : Form
         bg.DropDownItems.Add(sceneMenu);
         bg.DropDownOpening += (_, _) =>
         {
-            foreach (var (mi, k) in sceneItems) mi.Checked = _canvas.Board.BackgroundScene == k;
+            foreach (var (mi, k) in sceneItems) mi.Checked = Scenes.Resolve(_canvas.Board.BackgroundScene) == k;
         };
         ts.Items.Add(bg);
         ts.Items.Add(new ToolStripSeparator());

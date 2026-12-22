@@ -75,7 +75,7 @@ public sealed class Settings
     public int ImageSeconds { get; set; } = 10;
 
     // ---- Szene (live gerechnet) ----
-    public SceneKind Scene { get; set; } = SceneKind.Aurora;
+    public SceneKind Scene { get; set; } = SceneKind.Ocean;
     /// <summary>Tageszeit aller Szenen (auch einer Szene als Pinwand-Hintergrund).</summary>
     public SceneTime SceneTime { get; set; } = SceneTime.Auto;
 
