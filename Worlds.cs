@@ -95,6 +95,8 @@ internal sealed partial class SettingsForm
 internal sealed class WorldPreview : Form
 {
     private readonly FigureGame? game;
+    private readonly Cursor? sight;
+    private float GameScale => Math.Min(ClientSize.Width/1920f, ClientSize.Height/1080f);
     private readonly Settings settings;
     private readonly SantaManager figures = new();
     private readonly System.Windows.Forms.Timer timer = new() { Interval=42 };
@@ -119,14 +121,19 @@ internal sealed class WorldPreview : Form
         StartPosition = FormStartPosition.Manual;
         Bounds = screen.Bounds;
         TopMost = true;
-        Cursor = Cursors.Cross;
+        sight = FigureGame.CreateSight();
+        Cursor = sight;
+        game.Volume = s.Specials.Volume;
+        KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.M) game.Muted = !game.Muted;
+        };
         timer.Interval = 20;
         SetStyle(ControlStyles.StandardDoubleClick, false);
         MouseDown += (_, e) =>
         {
             if (e.Button != MouseButtons.Left) return;
-            float k = Math.Min(ClientSize.Width/(float)W, ClientSize.Height/(float)H);
-            game.Shoot(960+(e.X-ClientSize.Width*.5f)*2/k, 540+(e.Y-ClientSize.Height*.5f)*2/k);
+            game.Shoot(960+(e.X-ClientSize.Width*.5f)/GameScale, 540+(e.Y-ClientSize.Height*.5f)/GameScale);
             Invalidate();
         };
     }
@@ -188,16 +195,31 @@ internal sealed class WorldPreview : Form
                 canvas.DrawImageUnscaled(surface,0,0);
             }
             finally { ctx.Unmap(staging,0); }
-            using(var g=Graphics.FromImage(frame))
+            float dt = (float)Math.Min(.15,now-last);
+            last = now;
+            float k = GameScale;
+            float left = (ClientSize.Width-1920*k)/2, top = (ClientSize.Height-1080*k)/2;
+            if (game == null)
             {
-                g.SmoothingMode=SmoothingMode.AntiAlias;
+                using var g = Graphics.FromImage(frame);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.ScaleTransform(.5f,.5f);
-                figures.DrawPreview(g,(float)Math.Min(.15,now-last));
-                game?.Paint(g);
+                figures.DrawPreview(g,dt);
             }
-            last=now;
-            float k=Math.Min(ClientSize.Width/(float)W,ClientSize.Height/(float)H);
-            e.Graphics.DrawImage(frame,(ClientSize.Width-W*k)/2,(ClientSize.Height-H*k)/2,W*k,H*k);
+            e.Graphics.DrawImage(frame,left,top,1920*k,1080*k);
+            if (game != null && k > 0)
+            {
+                var g = e.Graphics;
+                var state = g.Save();
+                g.SetClip(new RectangleF(left,top,1920*k,1080*k));
+                g.TranslateTransform(left,top);
+                g.ScaleTransform(k,k);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                game.PixelScale = k;
+                figures.DrawPreview(g,dt);
+                game.Paint(g);
+                g.Restore(state);
+            }
         }
         catch(Exception ex){ Fail(ex); }
     }
@@ -206,6 +228,7 @@ internal sealed class WorldPreview : Form
     {
         if(disposing)
         {
+            sight?.Dispose();
             game?.Dispose();timer.Dispose();figures.Dispose();frame.Dispose();
             staging?.Dispose();renderer?.Dispose();device?.Dispose();
         }

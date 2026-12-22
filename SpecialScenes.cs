@@ -24,7 +24,9 @@ public sealed record SpecialScenes(int Mask = 0, bool Solo = false, int Speed = 
 internal static class SceneCue
 {
     // Kurze Mono-Effekte. Die Lautstärke wird direkt in die Samples eingerechnet.
-    public static void Play(int id, int volume) => _ = Task.Run(() =>
+    public static void Play(int id, int volume) => Play(id, volume, null);
+
+    internal static void Play(int id, int volume, Func<double,double,double>? gameSample) => _ = Task.Run(() =>
     {
         try
         {
@@ -41,7 +43,7 @@ internal static class SceneCue
                 double t = (double)i / rate;
                 noise = noise * .88 + (Random.Shared.NextDouble() - .5) * .35;
                 double Tone(double hz) => Math.Sin(Math.Tau * hz * t);
-                double v = id switch
+                double v = gameSample != null ? gameSample(t,noise) : id switch
                 {
                     Wardrobe.Pirate => (2 * noise + Tone(85 - t * 70)) * Math.Exp(-6*t),
                     Wardrobe.Stewardess or 0 => (noise + .13 * Tone(300 + 350*t)) * Math.Sin(t * 4.18),

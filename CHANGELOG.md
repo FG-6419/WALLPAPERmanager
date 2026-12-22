@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.102 · 2026-12-22 18:54
+
+- Schärfere Figuren im Spiel, eigenes Fadenkreuz und Schuss- und Treffertöne. M schaltet den Spielton um.
+
 ## 1.0.101 · 2026-12-22 18:33
 
 - Figurenspiel im Tray-Menü mit Monitorauswahl, Trefferzähler und wählbaren Effekten. Escape beendet das Spiel.
