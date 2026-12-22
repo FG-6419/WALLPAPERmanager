@@ -12,6 +12,40 @@ internal static partial class SantaArt
 
     private static readonly Lazy<Bitmap> PoliceItems = new(() => LoadSheet("SceneOfficerItems.png"));
 
+    private static readonly Lazy<Bitmap> CyberItems = new(() =>
+    {
+        using var source = LoadSheet("WorldGear.png");
+        return Textures.Downsample(source,600,600);
+    });
+
+    private static void DrawCyberItem(Graphics g, in Pose pose, int item, float x, float y)
+    {
+        var state = g.Save();
+        g.TranslateTransform(x,y);
+        float swing = MathF.Sin(pose.Phase)*pose.Walk;
+        var sheet = CyberItems.Value;
+        if (item == 16)
+        {
+            g.RotateTransform(14+5*swing);
+            g.DrawImage(sheet,new RectangleF(-6.5f,-49,12.5f,60),new RectangleF(0,0,125,600),GraphicsUnit.Pixel);
+        }
+        else if (item == 17)
+        {
+            g.RotateTransform(6+3*swing);
+            g.DrawImage(sheet,new RectangleF(-8,-33,15,42),new RectangleF(128,70,187.5f,525),GraphicsUnit.Pixel);
+            float pulse = .5f+.5f*MathF.Sin(4*pose.Time);
+            Ellipse(g,Color.FromArgb((int)(86*pulse),0,241,255),0,-25,4,6);
+            using var ring = new Pen(Color.FromArgb((int)(130+90*pulse),Color.Cyan),.42f);
+            g.DrawEllipse(ring,-5,-26+3*pulse,10,1.3f);
+        }
+        else
+        {
+            g.RotateTransform(7*swing+4*MathF.Sin(pose.Time*2.6f));
+            g.DrawImage(sheet,new RectangleF(-10,-1,20,27),new RectangleF(315,130,285,385),GraphicsUnit.Pixel);
+        }
+        g.Restore(state);
+    }
+
     private static void DrawPoliceItem(Graphics g, in Pose pose, float x, float y)
     {
         var state = g.Save();

@@ -257,7 +257,8 @@ internal sealed partial class CostumeEditor : Form
             {
                 string[] items = { "Ohne", "Lolli", "Blumenstrauß", "Geschenk", "Kranz", "Hasenkopf · Pink", "Sack",
                     "Tablett · Bier", "Tablett · Burger und Pommes", "Tablett · Kaffee und Kuchen",
-                    "Spritze", "Stethoskop", "Irrigator", "Entersäbel", "Schlagstock", "Handschellen" };
+                    "Spritze", "Stethoskop", "Irrigator", "Entersäbel", "Schlagstock", "Handschellen",
+                    "Energieklinge", "Holo-Projektor", "Cyberhelm" };
                 var allowed = Enumerable.Range(0, items.Length).Where(i => Costume.SupportsItem(Index, i)).ToArray();
                 Choice("Hand-Accessoire", List(allowed.Select(i => items[i]).ToArray()),
                     Array.IndexOf(allowed, c.Hand(Index)), v => Current with { Accessory = allowed[v] });

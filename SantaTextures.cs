@@ -51,6 +51,7 @@ public sealed record Costume(int Legs = 100, int Boot = 100, int Heel = 100, int
         >= 10 and <= 12 => id == Wardrobe.Nurse,
         13 => id == Wardrobe.Pirate,
         14 or 15 => id == Wardrobe.Police,
+        16 or 17 or 18 => id == Wardrobe.Cyber,
         _ => false
     };
     public int Hand(int id) => SupportsItem(id, Accessory) ? Accessory :

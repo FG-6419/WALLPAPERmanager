@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.099 · 2026-12-22 17:57
+
+- Energieklinge, Holo-Projektor und Cyberhelm für Cybergirl zu Fuß und auf dem Neonboard.
+- Neongleiter in Neon City mit wechselnder Flugrichtung, Leuchtspur und einstellbarem Tempo und Flugabstand.
+
 ## 1.0.098 · 2026-12-22 17:30
 
 - Welten speichern, laden und gemeinsam mit Figuren in Bewegung ansehen.

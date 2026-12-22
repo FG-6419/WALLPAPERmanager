@@ -80,8 +80,10 @@ internal static partial class SantaArt
             g.InterpolationMode = InterpolationMode.Bilinear;
             float reach = (p.Outfit!.Arms - 100) * .045f;
             float handY = index is Wardrobe.Cyber or Wardrobe.Police ? -19 : index == Wardrobe.Pirate ? -18 : index == Wardrobe.Cat ? -9 : index == Wardrobe.Nurse && !p.Outfit.Clinic ? -18 : -15;
-            bool behindHand = index == Wardrobe.Police && p.Outfit.Hand(index) is 14 or 15;
-            if (behindHand) DrawPoliceItem(g, p, 37 + reach, handY + reach);
+            int item = p.Outfit.Hand(index);
+            bool behindHand = item is >= 14 and <= 18;
+            if (item is 14 or 15) DrawPoliceItem(g, p, 37 + reach, handY + reach);
+            if (item is 16 or 17 or 18) DrawCyberItem(g, p, item, 29 + reach, handY + reach);
             g.DrawImage(p.Textures!.DisplayBody(index, p.Outfit!), new RectangleF(left, -76, 76, 76));
             if (!behindHand) DrawAccessory(g, p, index, (index == Wardrobe.Cyber ? 29 : index == Wardrobe.Police ? 37 : index is Wardrobe.Cat or Wardrobe.Pirate ? 30 : 28) + reach, handY + reach);
             g.Restore(state);

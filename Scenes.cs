@@ -24,7 +24,7 @@ public sealed record SceneAnimation(int Speed = 100, int Frequency = 100, int We
     internal static int Period(SceneKind kind) => kind switch
     {
         SceneKind.Ocean => 100, SceneKind.Diner => 13, SceneKind.Hospital => 42,
-        SceneKind.Gotham => 35, SceneKind.Alley => 17, SceneKind.Christmas => 23,
+        SceneKind.Gotham => 35, SceneKind.Alley => 17, SceneKind.Christmas => 23, SceneKind.Cyber => 19,
         _ => 0
     };
 
@@ -38,7 +38,7 @@ public sealed record SceneAnimation(int Speed = 100, int Frequency = 100, int We
             SceneKind.Ocean => "Piratenschiff", SceneKind.Diner => "Oldtimer",
             SceneKind.Hospital => "Yacht", SceneKind.Gotham => "Hubschrauber",
             SceneKind.Alley => "Taxi", SceneKind.Christmas => "Schneefall und Sternschnuppen bei Nacht",
-            SceneKind.Cyber => "Neonimpulse und Funken", SceneKind.Cabin => "Wolken vor den Fenstern", SceneKind.Witch => "Glühwürmchen",
+            SceneKind.Cyber => "Neongleiter", SceneKind.Cabin => "Wolken vor den Fenstern", SceneKind.Witch => "Glühwürmchen",
             _ => "Lichtschimmer und schwebende Partikel"
         };
         if (Density == 0) return $"{effect} aus. Die Grundanimation läuft weiter.";
@@ -222,7 +222,7 @@ internal sealed class SceneRenderer : IDisposable
         double offset = kind switch
         {
             SceneKind.Ocean => .064, SceneKind.Hospital => .25, SceneKind.Gotham => .15,
-            SceneKind.Diner or SceneKind.Alley => .04, _ => 0
+            SceneKind.Cyber => .055, SceneKind.Diner or SceneKind.Alley => .04, _ => 0
         };
         if (period > 0 && kind is not (SceneKind.Ocean or SceneKind.Christmas)) offset += seed * 17 / period;
         double cycle = period == 0 ? 0 : time * events / period + offset;
@@ -251,9 +251,9 @@ internal sealed class SceneRenderer : IDisposable
         _backdrop ??= LoadTexture(kind == SceneKind.Ocean ? "SeaCastle.png" : $"World{kind}.png");
         _ctx.PSSetSampler(0, _sampler);
         _ctx.PSSetShaderResource(0, _backdrop);
-        if (kind is SceneKind.Ocean or SceneKind.Diner or SceneKind.Hospital or SceneKind.Gotham or SceneKind.Alley)
+        if (kind is SceneKind.Ocean or SceneKind.Diner or SceneKind.Hospital or SceneKind.Gotham or SceneKind.Alley or SceneKind.Cyber)
         {
-            _movingObjects ??= LoadTexture(kind == SceneKind.Ocean ? "SeaShip.png" : "WorldTraffic.png");
+            _movingObjects ??= LoadTexture(kind switch { SceneKind.Ocean => "SeaShip.png", SceneKind.Cyber => "WorldSpeeder.png", _ => "WorldTraffic.png" });
             _ctx.PSSetShaderResource(1, _movingObjects);
         }
         _ctx.Draw(3, 0);
@@ -929,6 +929,39 @@ float3 vehicle(float3 scene, float2 uv, float night, float u, float dir)
     return lerp(scene,c,mask);
 }
 
+// Kurvenflug mit perspektivischer Größenänderung und pulsierendem Ionenstrahl.
+float3 speeder(float3 c, float2 uv, float night)
+{
+    if (Gap<=0 || uv.y>.56) return c;
+    float u=frac(Cycle)*Gap*1.55;
+    if (u>.5) return c;
+    float dir = Cycle<1 ? 1 : -1;
+    float x=.5+dir*(u*4-1);
+    float y=.235+.083*sin(u*10+.4)+.036*dir;
+    float w=.175+.075*sin(u*6.283);
+    float2 q=(uv-float2(x,y))*float2(dir,.563)/w;
+    float slope=.117*cos(u*10+.4);
+    q.y-=q.x*slope;
+    if (q.x< -1.65 || q.x>.57 || abs(q.y)>.245) return c;
+    float tail=max(0,-q.x-.43);
+    float power=.86+.09*sin(Time*17)+.05*sin(Time*27);
+    float jet=q.y-.023+.014*sin(tail*12-Time*6)*tail;
+    float core=Bell(jet*41)*exp(-tail*5);
+    float plume=Bell(jet*14)*exp(-tail*3);
+    c+=power*float3(.15,.83,1)*(core+plume*.65)*smoothstep(.38,.47,-q.x);
+    float2 tex=float2(q.x+.5,.5+3*q.y);
+    if(all(tex>=0) && all(tex<=1))
+    {
+        float lod=max(0,log2(2172/(w*min(Res.x,Res.y*1.777))));
+        float4 ship=MovingObjects.SampleLevel(SeaFilter,tex,lod);
+        float neon=saturate(abs(ship.r-ship.b)*3+abs(ship.g-ship.r)*2);
+        float3 tint=lerp(float3(1,.99,1),float3(.49,.54,.79),night);
+        c=c*(1-ship.a)+ship.rgb*lerp(tint,float3(1.25,1.2,1.4),neon);
+    }
+    c+=float3(.12,.83,1)*power*glowAt(q,float2(-.458,.02),float2(.112,.085));
+    return c;
+}
+
 float3 traffic(float3 scene, float2 uv, float night)
 {
     if (Gap<=0) return scene;
@@ -1060,6 +1093,7 @@ float4 PS_World(V2P i) : SV_Target
     }
     else if (World == 14)
     {
+        c = speeder(c,uv,nightLights);
         float beam = frac(t*.094)-uv.x;
         float3 neon = lerp(float3(.08,.72,1),float3(1,.04,.57),.5+.5*sin(t*.91));
         float rail = .59-.49*(uv.x-.65);
