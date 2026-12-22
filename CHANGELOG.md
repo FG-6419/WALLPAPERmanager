@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.095 · 2026-12-22 16:31
+
+- Weiße Metallic-Stiefel erhalten einen hellen Lackglanz mit weichen Schatten. Silber bleibt separat auswählbar.
+
 ## 1.0.094 · 2026-12-22 14:08
 
 - Laufplätze mit eigener Gangart, Schrittlänge, Standzeit, Laufbereich und Pausenaktion. Figuren können einander grüßen.

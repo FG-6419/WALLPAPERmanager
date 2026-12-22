@@ -369,6 +369,39 @@ internal static partial class SantaArt
             return leg;
         }
 
+        private static void BootFinish(Costume c, ref float r, ref float g, ref float b, float across = 0, int row = 724)
+        {
+            // Weißer Lack reflektiert auch im Schatten viel Streulicht.
+            // Die Glanzlichter folgen den Falten und Nähten der Originaltextur.
+            var tint = Color.FromArgb(c.BootColor);
+            int white = Math.Min(tint.R, Math.Min(tint.G, tint.B));
+            if (c.BootMode != 1 || !c.MetallicShoes() || white <= 220)
+            {
+                ShoeColor(c, ref r, ref g, ref b);
+                return;
+            }
+
+            float light = (r + g + b) / 3;
+            float diffuse = .75f + .13f * light / (light + 10);
+            float gloss = 41 * Math.Clamp((light - 56) / 86, 0, 1);
+            // Breites Fensterlicht auf der Rundung, schmaler Reflex zur Stiefelspitze hin auslaufend.
+            if (row < 550)
+            {
+                float shaft = Math.Clamp((550 - row) / 90f, 0, 1);
+                float reflection = across - .28f - .09f * MathF.Sin(row * .018f);
+                gloss += shaft * (15 * MathF.Exp(-Square((across + .28f) * 1.8f))
+                    + 24 * MathF.Exp(-Square(reflection * 13)) * Math.Clamp(light / 52, 0, 1));
+            }
+            float weight = Math.Min(1, (white - 220) / 30f);
+            weight *= weight * (3 - 2 * weight);
+            ShoeColor(c, ref r, ref g, ref b);
+            float Coat(float metal, byte channel) =>
+                Math.Min(255, metal) * (1 - weight) + (channel * diffuse + gloss) * weight;
+            r = Coat(r, tint.R);
+            g = Coat(g, tint.G);
+            b = Coat(b, tint.B);
+        }
+
         private static void FitBoot(Bitmap image, int style, Costume c)
         {
             using var canvas = Graphics.FromImage(image);
@@ -588,7 +621,7 @@ internal static partial class SantaArt
                         }
                         else if (legs && (c.BootMode != 0 || c.MetallicShoes()) && sy >= (i == 0 ? 405 : cuff))
                         {
-                            ShoeColor(c, ref r, ref g, ref b);
+                            BootFinish(c, ref r, ref g, ref b, (sx - axisX) / 75f, sy);
                         }
                         else if ((c.Fabric != 0 || c.ClothMode != 0 || c.Transparency != 0) && (!legs || i == 0 && sy < cuff)
                             && (i == 3 && !legs ? g > r * 1.4f && g > b * 1.12f :
