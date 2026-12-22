@@ -17,7 +17,7 @@ internal sealed partial class CostumeEditor : Form
     private readonly SantaArt.Textures textures = new();
     private readonly System.Windows.Forms.Timer clock = new() { Interval = 15 };
     private readonly string[] names;
-    private readonly ComboBox section = List("Figur und Größe", "Aussehen", "Kleidung und Schuhe", "Proportionen", "Vorlagenbibliothek");
+    private readonly ComboBox section = List("Figur und Größe", "Aussehen", "Kleidung und Schuhe", "Proportionen", "Bewegung und Verhalten", "Vorlagenbibliothek");
     private float time;
     private int Number => figure.SelectedIndex;
     private int Index => Result.Motif(Number, group, true);
@@ -85,13 +85,14 @@ internal sealed partial class CostumeEditor : Form
         top.Controls.Add(figure);
         section.Width = 190;
         section.SelectedIndex = 0;
-        section.SelectedIndexChanged += (_, _) => Populate();
+        section.SelectedIndexChanged += (_, _) => { Populate(); preview.Invalidate(); };
 
         top.Controls.Add(new Label { AutoSize = true, Text = "Alle Desktops", Padding = new Padding(8, 4, 0, 0) });
         Controls.AddRange(new Control[] { preview, top, Gallery(), controls, bottom });
         preview.Paint += PaintFigure;
         figure.SelectedIndexChanged += (_, _) =>
         {
+            if (Number >= Settings.MaxSantas && section.SelectedIndex == 4) section.SelectedIndex = 0;
             Highlight();
             Populate();
         };
@@ -128,6 +129,48 @@ internal sealed partial class CostumeEditor : Form
     }
 
     private void Change(Costume value) => UpdateSlot(Slot.Dress(Index, value));
+
+    private float actionStart;
+
+    private void Movement()
+    {
+        FigureMotion CurrentMotion() => Slot.Motion ?? FigureMotion.Default;
+        void Set(FigureMotion m) => UpdateSlot(Slot with { Motion = m });
+        void Select(string title, string[] options, int index, Action<int> change)
+        {
+            var box = List(options);
+            box.SelectedIndex = Math.Clamp(index,0,options.Length-1);
+            box.SelectedIndexChanged += (_,_) => change(box.SelectedIndex);
+            controls.Controls.Add(new Label { Text = title, AutoSize = true });
+            controls.Controls.Add(box);
+        }
+        void Range(int min, int max, int value, Func<int,string> caption, Action<int> change)
+        {
+            var bar = new TrackBar { Width = 290, Minimum = min, Maximum = max, TickStyle = TickStyle.None,
+                AutoSize = false, Height = 22, Value = Math.Clamp(value,min,max) };
+            var label = new Label { Text = caption(bar.Value), AutoSize = true };
+            bar.ValueChanged += (_,_) => { label.Text = caption(bar.Value); change(bar.Value); };
+            controls.Controls.AddRange(new Control[]{ label, bar });
+        }
+        var m = CurrentMotion();
+        Range(10,300,Slot.SpeedPercent == 0 ? 100 : Slot.SpeedPercent, v => $"Laufgeschwindigkeit   {v} %",
+            v => UpdateSlot(Slot with { SpeedPercent = v }));
+        Range(50,160,m.Stride,v => $"Schrittlänge   {v} %",v => Set(CurrentMotion() with { Stride = v }));
+        Select("Gangart", new[] { "Normal", "Schlendern", "Marschieren", "Hüpfen" }, (int)m.Gait,
+            v => Set(CurrentMotion() with { Gait = (Gait)v }));
+        Select("Laufbereich", new[] { "Ganzer Desktop", "Unteres Drittel", "Mittleres Drittel", "Oberes Drittel",
+            "Linke Hälfte", "Rechte Hälfte", "Am unteren Rand" }, (int)m.Zone, v => Set(CurrentMotion() with { Zone = (WalkZone)v }));
+        Range(-1,60,m.RestSeconds,v => v switch { -1 => "Standzeit   Zufällig (1,5–5 s)", 0 => "Standzeit   Ohne Pause",
+            _ => $"Standzeit   {v} s" },v => Set(CurrentMotion() with { RestSeconds = v }));
+        Select("Aktion beim Stehenbleiben", new[] { "Zufällig", "Stillstehen", "Winken", "Drehen", "Springen", "Tanzen", "Luftküsse" },
+            (int)m.Action, v => { actionStart = time; Set(CurrentMotion() with { Action = (Gesture)v }); });
+        var greet = new CheckBox { Text = "Bei Begegnungen grüßen", Checked = m.Greet, AutoSize = true };
+        greet.CheckedChanged += (_,_) => Set(CurrentMotion() with { Greet = greet.Checked });
+        controls.Controls.Add(greet);
+        controls.Controls.Add(new Label { Width = 284, Height = 60,
+            Text = "Die Vorschau wechselt zwischen Aktion und Gangart. Für Begegnungen müssen beide Figuren das Grüßen erlauben." });
+        actionStart = time;
+    }
 
     private void Populate()
     {
@@ -225,13 +268,17 @@ internal sealed partial class CostumeEditor : Form
             size.SelectedIndex = Math.Clamp(Slot.Percent / 10, 0, size.Items.Count - 1);
             size.SelectedIndexChanged += (_, _) => UpdateSlot(Slot with { Percent = size.SelectedIndex * 10 });
             controls.Controls.Add(size);
-            LabelFor("Geschwindigkeit");
-            int fallback = Number < Settings.MaxSantas ? 100 : specials.Speed;
-            var speed = List($"Vorgabe · {fallback} %");
-            for (int n = 10; n <= 300; n += 10) speed.Items.Add($"{n} %");
-            speed.SelectedIndex = Math.Clamp(Slot.SpeedPercent / 10, 0, 30);
-            speed.SelectedIndexChanged += (_, _) => UpdateSlot(Slot with { SpeedPercent = speed.SelectedIndex * 10 });
-            controls.Controls.Add(speed);
+            if (Number >= Settings.MaxSantas)
+            {
+                LabelFor("Geschwindigkeit");
+                var speed = List($"Vorgabe · {specials.Speed} %");
+                for (int n = 10; n <= 300; n += 10) speed.Items.Add($"{n} %");
+                int original = Slot.SpeedPercent;
+                if (original % 10 != 0) speed.Items.Add($"{original} %");
+                speed.SelectedIndex = original % 10 != 0 ? 31 : Math.Clamp(original / 10, 0, 30);
+                speed.SelectedIndexChanged += (_, _) => UpdateSlot(Slot with { SpeedPercent = speed.SelectedIndex == 31 ? original : speed.SelectedIndex * 10 });
+                controls.Controls.Add(speed);
+            }
             if (Index is >= 2 and <= 4)
             {
                 LabelFor("Name auf der Mütze");
@@ -295,7 +342,8 @@ internal sealed partial class CostumeEditor : Form
                 Slider("Höhe der Oberweite", c.ChestHeight - 100, -100, v => Current with { ChestHeight = v + 100 }, 300);
             }
         }
-        else if (section.SelectedIndex == 4) Library();
+        else if (section.SelectedIndex == 5) Library();
+        else if (section.SelectedIndex == 4) Movement();
         else if (section.SelectedIndex == 2)
         {
             if (Number < Settings.MaxSantas || Number >= Wardrobe.CannonSlot)
@@ -469,9 +517,15 @@ internal sealed partial class CostumeEditor : Form
         g.TranslateTransform(w / 2f, h / 2f);
         g.ScaleTransform(scale, scale);
         g.TranslateTransform(driver ? -196 : -55, driver ? -75 : -58 + pose.Extension / 2);
-        if (driver) SantaArt.DrawSleigh(g, pose);
-        else if (id < 2) SantaArt.DrawWalker(g, pose);
-        else SantaArt.DrawWoman(g, pose);
+        if (driver) { SantaArt.DrawSleigh(g, pose); return; }
+        var behavior = Result.Slot(number).Motion ?? FigureMotion.Default;
+        pose.Phase = motion * 6.86f * behavior.Pace / behavior.Reach;
+        float cycle = Math.Max(0, phase-actionStart);
+        bool show = cache == textures && section.SelectedIndex == 4 && behavior.RestSeconds != 0 && cycle % 6 < 3;
+        var action = show ? behavior.Action : Gesture.Still;
+        if (action == Gesture.Random) action = (Gesture)(1 + ((int)(cycle/6)+1)%6);
+        if (show) pose.Walk = 0;
+        behavior.Draw(g,pose,id >= 2,action,cycle % 3 / 3);
     }
 
     protected override void Dispose(bool disposing)

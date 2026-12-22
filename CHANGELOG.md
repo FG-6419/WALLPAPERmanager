@@ -2,6 +2,11 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.094 · 2026-12-22 14:08
+
+- Laufplätze mit eigener Gangart, Schrittlänge, Standzeit, Laufbereich und Pausenaktion. Figuren können einander grüßen.
+- Vorschau, Kopierfunktion und Vorlagen übernehmen das Bewegungsverhalten.
+
 ## 1.0.093 · 2026-12-22 13:46
 
 - Tageslicht, Dämmerung und Nacht für Himmel, Fenster und Umgebung der acht Themenwelten getrennt berechnet.

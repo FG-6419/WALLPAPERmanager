@@ -3,6 +3,7 @@ namespace WALLPAPERmanager;
 internal sealed class FigureCopyDialog : Form
 {
     private readonly CheckedListBox targets = new() { Dock = DockStyle.Fill, CheckOnClick = true, IntegralHeight = false };
+    private readonly CheckBox behavior = Option("Bewegung und Verhalten", false);
     private readonly CheckBox speed = Option("Geschwindigkeit");
     private readonly CheckBox size = Option("Größe");
     private readonly CheckBox appearance = Option("Aussehen");
@@ -66,7 +67,8 @@ internal sealed class FigureCopyDialog : Form
         Shortcut("Keine", _ => false);
 
         choices.Controls.Add(new Label { Text = "Was übernehmen?", AutoSize = true, Height = 30 });
-        choices.Controls.AddRange(new Control[] { size, speed, appearance, clothing, proportions, motif });
+        behavior.Enabled = source < Settings.MaxSantas;
+        choices.Controls.AddRange(new Control[] { size, speed, behavior, appearance, clothing, proportions, motif });
         motif.Visible = source < Settings.MaxSantas;
         choices.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(216, 0), Padding = new Padding(0, 10, 0, 0),
             Text = "Eigene Namen bleiben erhalten. Nur passende Einstellungen werden übertragen. Sonderszenen behalten ihr Motiv.\n\nDie Kopien lassen sich danach einzeln bearbeiten." });
@@ -81,8 +83,9 @@ internal sealed class FigureCopyDialog : Form
                 total++;
                 walker |= ((Target)targets.Items[i]).Number < Settings.MaxSantas;
             }
+            behavior.Enabled = walker && source < Settings.MaxSantas;
             motif.Enabled = walker && source < Settings.MaxSantas;
-            apply.Enabled = total > 0 && (size.Checked || speed.Checked || appearance.Checked || clothing.Checked ||
+            apply.Enabled = total > 0 && (size.Checked || speed.Checked || behavior.Enabled && behavior.Checked || appearance.Checked || clothing.Checked ||
                 proportions.Checked || motif.Enabled && motif.Checked);
             apply.Text = total == 0 ? "Kopieren" : $"Auf {total} kopieren";
         }
@@ -101,6 +104,7 @@ internal sealed class FigureCopyDialog : Form
                 bool replace = motif.Checked && source < Settings.MaxSantas && n < Settings.MaxSantas;
                 int to = replace ? from : initial.Motif(n, group, true);
                 if (replace) slot = slot with { Motif = from };
+                if (behavior.Checked && n < Settings.MaxSantas) slot = slot with { Motion = initial.Slot(source).Motion };
                 if (speed.Checked) slot = slot with { SpeedPercent = initial.Slot(source).SpeedPercent };
                 if (size.Checked) slot = slot with { Percent = initial.Slot(source).Percent };
                 if (appearance.Checked || clothing.Checked || proportions.Checked)

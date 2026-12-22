@@ -170,7 +170,7 @@ public sealed record Wardrobe(Costume? Sack = null, Costume? Gift = null, Costum
     }
 }
 
-public sealed record FigureSlot(int Motif = -1, int Percent = 0, string? Name = null, Dictionary<int, Costume>? Outfits = null, int SpeedPercent = 0)
+public sealed record FigureSlot(int Motif = -1, int Percent = 0, string? Name = null, Dictionary<int, Costume>? Outfits = null, int SpeedPercent = 0, FigureMotion? Motion = null)
 {
     public float SpeedFactor(int fallback) => Math.Clamp(SpeedPercent == 0 ? fallback : SpeedPercent, 10, 300) / 100f;
 

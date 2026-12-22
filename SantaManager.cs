@@ -95,7 +95,7 @@ internal sealed class SantaManager : IDisposable
             else
                 Add(new Walker(areas, size, motif < 2 ? -1 : motif - 2, motif == 1,
                     costumes.Name(number, s.SantaFigures, names), delay: number == 0 ? 0 : 0.5f + number * Math.Min(3f, 18f / count))
-                    { Outfit = outfit, Textures = images, SpeedFactor = speed });
+                    { Outfit = outfit, Textures = images, SpeedFactor = speed, Motion = costumes.Slot(number).Motion ?? FigureMotion.Default });
         }
         _retryAfter = _figures.Count == expected ? 0 : Environment.TickCount64 + 5000;
         UpdateTimer();
@@ -151,6 +151,10 @@ internal sealed class SantaManager : IDisposable
                 f.ReduceRedraws = _reduceRedraws;
                 f.Step(dt);
             }
+            for (int i = 0; i < _figures.Count; i++)
+                if (_figures[i] is Walker a && a.CanGreet)
+                    for (int j = i + 1; j < _figures.Count; j++)
+                        if (_figures[j] is Walker b && a.TryGreet(b)) break;
             // Bei teuren Posen zuerst Zeichenvorgänge sparen, die Fenster weiter flüssig bewegen.
             double cost = Math.Min(30, (_clock.Elapsed.TotalSeconds - now) * 1000);
             _renderMs += (cost - _renderMs) * .08;
@@ -363,19 +367,47 @@ internal sealed class SantaManager : IDisposable
     /// <summary>Kommt vom Rand, wandert zu zufälligen Punkten, bleibt stehen, winkt und geht nach einer Weile wieder.</summary>
     private sealed class Walker : Figure
     {
-        private enum Mode { Away, Walk, Rest }
+        private enum Mode { Away, Walk, Rest, Greeting }
         private Mode _mode = Mode.Away;
         private readonly bool _woman, _gift;
         private readonly int _style;       // welche Weihnachtsfrau
         private readonly string? _name;
-        private enum Show { None, Wave, Spin, Hop }
-        private Show _show;                // was beim Stehenbleiben passiert
+        public FigureMotion Motion { get; init; } = FigureMotion.Default;
+        private RectangleF _limits;
+        private Gesture _show;
+        private float _cooldown, _look;
+        public bool CanGreet => Motion.Greet && _mode == Mode.Walk && !_leaving && _cooldown <= 0;
+
+        public bool TryGreet(Walker other)
+        {
+            if (!CanGreet || !other.CanGreet || Area != other.Area) return false;
+            var position = other._pos;
+            var target = other._target;
+            float dx = position.X - _pos.X, scale = (K + other.K) / 2;
+            if (Math.Abs(dx) < 40*scale || Math.Abs(dx) > 102*scale ||
+                Math.Abs(_pos.Y-position.Y) > 46*scale ||
+                (_target.X-_pos.X)*dx <= 0 || (target.X-position.X)*dx >= 0) return false;
+            var action = Rnd.Next(3) switch { 0 => Gesture.Dance, 1 => Gesture.Kiss, _ => Gesture.Wave };
+            BeginGreeting(Math.Sign(dx), action);
+            other.BeginGreeting(-Math.Sign(dx), action == Gesture.Kiss ? Gesture.Wave : action);
+            return true;
+        }
+
+        private void BeginGreeting(int direction, Gesture action)
+        {
+            _mode = Mode.Greeting;
+            _look = direction;
+            _rest = 0;
+            _restLen = 2.8f;
+            _show = action;
+            _cooldown = 18;
+        }
         private float _wait, _rest, _restLen;
         public bool FirstFrame { get; private set; }
         private bool _leaving;
         private int _stops;
         private PointF _pos, _target;   // Füße
-        private float _facing = 1, _phase, _walk, _wave, _speed = 45;
+        private float _facing = 1, _phase, _walk, _speed = 45;
 
         public Walker(Rectangle[] areas, int size, int womanStyle, bool gift, string? name, float delay) : base(areas, size, SantaArt.WalkerSize)
         {
@@ -391,35 +423,35 @@ internal sealed class SantaManager : IDisposable
 
         private float RandomY(float near = float.NaN)
         {
-            float bottom = Area.Bottom - 8 * K;
-            float top = Math.Min(bottom, Area.Top + SantaArt.WalkerSize.Height * K + 10);
-            if (float.IsNaN(near)) return top + Rnd.NextSingle() * (bottom - top);
-            return Math.Clamp(near + (Rnd.NextSingle() - 0.5f) * Area.Height * 0.35f, top, bottom);
+            if (float.IsNaN(near)) return _limits.Top + Rnd.NextSingle() * _limits.Height;
+            return Math.Clamp(near + (Rnd.NextSingle() - .5f) * _limits.Height * .5f, _limits.Top, _limits.Bottom);
         }
 
         private void NextTarget()
         {
             // nicht zu nah: mindestens ein Fünftel der Bildschirmbreite laufen
             float x = _pos.X;
-            for (int i = 0; i < 12 && MathF.Abs(x - _pos.X) < Area.Width * 0.2f; i++)
-                x = Area.Left + HalfW + Rnd.NextSingle() * Math.Max(1, Area.Width - 2 * HalfW);
+            for (int i = 0; i < 12 && MathF.Abs(x - _pos.X) < Math.Max(1, _limits.Width * .2f); i++)
+                x = _limits.Left + Rnd.NextSingle() * _limits.Width;
             _target = new PointF(x, RandomY(_pos.Y));
         }
 
         public override void Step(float dt)
         {
             Time += dt;
+            _cooldown -= dt;
             switch (_mode)
             {
                 case Mode.Away:
                     if ((_wait -= dt) > 0) return;
                     PickArea();
-                    bool left = Rnd.Next(2) == 0;
+                    _limits = Motion.Limits(Area, K);
+                    bool left = Motion.Zone == WalkZone.Left || (Motion.Zone != WalkZone.Right && Rnd.Next(2) == 0);
                     float inset = FirstFrame ? Math.Min(HalfW, Area.Width / 2f) : -HalfW;
                     FirstFrame = false;
                     _pos = new PointF(left ? Area.Left + inset : Area.Right - inset, RandomY());
                     _facing = left ? 1 : -1;
-                    _speed = (38 + Rnd.NextSingle() * 22) * SpeedFactor;
+                    _speed = 49 * SpeedFactor * Motion.Pace;
                     _stops = Rnd.Next(3, 8);
                     _leaving = false;
                     NextTarget();
@@ -434,17 +466,27 @@ internal sealed class SantaManager : IDisposable
                     {
                         _pos = _target;
                         if (_leaving) { Hide(); _mode = Mode.Away; _wait = 3 + Rnd.NextSingle() * 12; return; }
+                        if (Motion.RestSeconds == 0 && _stops > 1)
+                        {
+                            _stops--;
+                            NextTarget();
+                            break;
+                        }
                         _mode = Mode.Rest;
                         _rest = 0;
-                        _restLen = 1.5f + Rnd.NextSingle() * 3.5f;
-                        _show = _woman ? (Show)Rnd.Next(4) : Rnd.Next(3) > 0 ? Show.Wave : Show.None;
-                        if (_show is Show.Spin or Show.Hop) _restLen = MathF.Max(_restLen, 2.4f);
+                        _restLen = Motion.RestSeconds < 0 ? 1.5f + Rnd.NextSingle() * 3.5f : Math.Min(60, Motion.RestSeconds);
+                        _show = Motion.Action == Gesture.Random ? (Gesture)Rnd.Next(1,7) : Motion.Action;
                         break;
                     }
                     _pos.X += dx / dist * step;
                     _pos.Y += dy / dist * step;
                     _facing = Toward(_facing, dx >= 0 ? 1 : -1, dt * 6);
-                    _phase = (_phase + dt * _speed * 0.14f) % MathF.Tau;
+                    _phase = (_phase + dt * _speed * 0.14f / Motion.Reach) % MathF.Tau;
+                    break;
+
+                case Mode.Greeting:
+                    _facing = Toward(_facing, _look, dt * 7);
+                    if ((_rest += dt) >= _restLen) _mode = Mode.Walk;
                     break;
 
                 case Mode.Rest:
@@ -454,32 +496,33 @@ internal sealed class SantaManager : IDisposable
                     else
                     {
                         _leaving = true;
-                        bool toLeft = _pos.X - Area.Left < Area.Width / 2f;
+                        bool toLeft = Motion.Zone == WalkZone.Left ||
+                            (Motion.Zone != WalkZone.Right && _pos.X - Area.Left < Area.Width / 2f);
                         _target = new PointF(toLeft ? Area.Left - HalfW : Area.Right + HalfW, RandomY(_pos.Y));
                     }
                     break;
             }
             _walk = Toward(_walk, _mode == Mode.Walk ? 1 : 0, dt * 5);
-            bool waving = _mode == Mode.Rest && _show == Show.Wave && _rest > 0.3f && _rest < _restLen - 0.4f;
-            _wave = Toward(_wave, waving ? 1 : 0, dt * 4);
-
-            float facing = _facing, hop = 0, flare = 0, t = _rest - 0.5f;
-            if (_mode == Mode.Rest && _show == Show.Spin && t is > 0 and < 1.5f)
+            bool resting = _mode is Mode.Rest or Mode.Greeting;
+            var action = resting ? _show : Gesture.Still;
+            float progress = resting && _restLen > 0 ? _rest / _restLen : 0;
+            if (_restLen > 4 && resting)
             {
-                // zwei Drehungen, weich an- und auslaufend
-                float e = t / 1.5f;
-                e = e * e * (3 - 2 * e);
-                facing *= MathF.Cos(e * 2 * MathF.Tau);
-                flare = MathF.Sin(t / 1.5f * MathF.PI);
+                float cycles = MathF.Ceiling(_restLen / 4);
+                progress = progress * cycles % 1;
             }
-            if (_mode == Mode.Rest && _show == Show.Hop && t is > 0 and < 1.2f) hop = MathF.Abs(MathF.Sin(t / 0.6f * MathF.PI)) * 9;
             var pose = new SantaArt.Pose
             {
-                Outfit = Outfit.AtTime(_style + 2, MovingTime), Textures = Textures, Phase = _phase, Walk = _walk, Wave = _wave, Time = Time, Gift = _gift,
-                Style = _style, Name = _name, Hop = hop, Flare = flare, Mirror = facing < 0,
+                Outfit = Outfit.AtTime(_style + 2, MovingTime), Textures = Textures, Phase = _phase, Walk = _walk, Time = Time, Gift = _gift,
+                Style = _style, Name = _name, Mirror = _facing < 0,
             };
             // Zeichenfläche wird um die Mitte gespiegelt; die Füße stehen genau dort
-            Present(_pos.X - HalfW, _pos.Y - SantaArt.WalkerFeet.Y * K, facing, 0, everyFrame: hop > 0 || flare > 0 || MathF.Abs(_facing) < 1, g => { g.TranslateTransform(0, SantaArt.Headroom); if (_woman) SantaArt.DrawWoman(g, pose); else SantaArt.DrawWalker(g, pose); });
+            Present(_pos.X - HalfW, _pos.Y - SantaArt.WalkerFeet.Y * K, _facing, 0,
+                everyFrame: resting || MathF.Abs(_facing) < 1, g =>
+                {
+                    g.TranslateTransform(0, SantaArt.Headroom);
+                    Motion.Draw(g, pose, _woman, action, progress);
+                });
         }
     }
 

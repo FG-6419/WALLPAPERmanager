@@ -44,8 +44,8 @@ internal static partial class SantaArt
         var points = new PointF[3];
         for (int side = 1; side >= -1; side -= 2)
         {
-            float stride = -side * MathF.Sin(p.Phase) * p.Walk;
-            float lift = MathF.Max(0, -side * MathF.Cos(p.Phase)) * p.Walk;
+            float stride = -side * MathF.Sin(p.Phase) * p.Walk * (p.StepScale > 0 ? p.StepScale : 1);
+            float lift = MathF.Max(0, -side * MathF.Cos(p.Phase)) * p.Walk * (p.LiftScale > 0 ? p.LiftScale : 1);
             float hop = MathF.Min(5, p.Hop) * (side > 0 ? 1 : .2f);
             float hip = 55 + side * spread;
             if (cat)
