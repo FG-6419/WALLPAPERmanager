@@ -2,6 +2,10 @@
 
 Jede Version zählt die letzte Stelle hoch. Neueste Version oben.
 
+## 1.0.100 · 2026-12-22 18:24
+
+- Gespeicherte Welten werden beim Laden direkt aktiviert. Die beiden oberen Schaltflächen entfallen.
+
 ## 1.0.099 · 2026-12-22 17:57
 
 - Energieklinge, Holo-Projektor und Cyberhelm für Cybergirl zu Fuß und auf dem Neonboard.

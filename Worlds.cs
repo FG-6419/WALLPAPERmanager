@@ -26,6 +26,7 @@ public sealed record SavedWorld(SceneKind Scene, SceneTime Time, SceneAnimation 
 
 internal sealed partial class SettingsForm
 {
+    public event Action<SavedWorld>? WorldActivated;
     private readonly ListBox worlds = new() { Width=480, Height=145 };
     private void RefreshWorlds()
     {
@@ -50,30 +51,7 @@ internal sealed partial class SettingsForm
             try { using var preview=new WorldPreview(settings); preview.ShowDialog(this); }
             catch(Exception ex) { MessageBox.Show(this,ex.Message,"Vorschau nicht verfügbar"); }
         }
-        void Stage(SavedWorld world)
-        {
-            ReadValues();
-            world.Load(_s);
-            LoadValues();
-            Changed();
-        }
-        p.Controls.Add(Hint("Eine Welt verbindet das gewählte Szenenmotiv mit Wetter, Tageszeit, Figuren und Sonderszenen. Änderungen werden mit „Übernehmen“ aktiv."));
-        p.Controls.Add(Row(ButtonFor("Aktuelle Auswahl live ansehen",()=>{ReadValues();ShowWorld(_s.Copy());}),
-            ButtonFor("Neon City mit Cybergirl laden",()=>{
-                ReadValues();
-                var sample=_s.Copy();
-                sample.Scene=SceneKind.Cyber;
-                sample.SceneTime=SceneTime.Evening;
-                sample.SantaEnabled=true;
-                sample.SantaCount=1;
-                sample.SantaFigures=(SantaFigures)(Wardrobe.SelectionMarker | 1024);
-                sample.SantaSleigh=sample.FlyingWitch=sample.FlyingPirate=false;
-                sample.Specials=new SpecialScenes(Mask:1<<(SpecialScenes.Items.Length-1));
-                var slot=sample.Costumes.Slot(0);
-                sample.Costumes=sample.Costumes.Update(0,slot with { Motif=Wardrobe.Cyber,
-                    Motion=(slot.Motion ?? FigureMotion.Default) with { Zone=WalkZone.Ground } });
-                Stage(SavedWorld.Capture(sample));
-            })));
+        p.Controls.Add(Hint("Eine Welt verbindet Szenenmotiv, Wetter, Tageszeit, Figuren und Sonderszenen. Mit „Laden“ wird sie sofort auf dem aktuellen Desktop aktiv."));
         p.Controls.Add(Section("Aktuelle Auswahl speichern"));
         p.Controls.Add(Row(name,ButtonFor("Speichern",()=>{
             string key=name.Text.Trim();
@@ -88,7 +66,16 @@ internal sealed partial class SettingsForm
         p.Controls.Add(Section("Gespeicherte Welten"));
         p.Controls.Add(worlds);
         p.Controls.Add(Row(ButtonFor("Laden",()=>{
-            if(worlds.SelectedItem is string key) Stage(_s.Worlds[key]);
+            if (worlds.SelectedItem is not string key) return;
+            var world = _s.Worlds[key];
+            // Andere offene Änderungen bleiben im Entwurf.
+            bool autostart = _chkAutostart.Checked;
+            ReadValues();
+            WorldActivated?.Invoke(world);
+            world.Load(Baseline);
+            world.Load(_s);
+            LoadValues();
+            _chkAutostart.Checked = autostart;
         }),ButtonFor("Live-Vorschau",()=>{
             if(worlds.SelectedItem is not string key)return;
             var copy=_s.Copy();

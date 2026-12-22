@@ -1203,6 +1203,11 @@ internal sealed class App : ApplicationContext, IProfileHost
         }
         _settingsDesktop = _settingsHome = _s.Desktop;
         var f = new SettingsForm(_s, ApplyFromSettings, OpenEditor);
+        f.WorldActivated += world =>
+        {
+            world.Load(_s);
+            SetScene(_s.Scene);
+        };
         _settingsForm = f;
         f.FormClosed += (_, _) => { f.Dispose(); if (_settingsForm == f) _settingsForm = null; };
         f.Show();
